@@ -18,6 +18,10 @@
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypTimeSubsystem.h"
 #include "Save/YosypSaveSubsystem.h"
+#include "EngineUtils.h"
+#include "Orders/YosypClient.h"
+#include "Orders/YosypDrinkEffectComponent.h"
+#include "Production/YosypRecipeBookSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YosypHUD"
 
@@ -44,7 +48,7 @@ FText AYosypHUD::DescribeStack(const FYosypItemStack& Stack)
 	{
 		return LOCTEXT("EmptySlot", "—");
 	}
-	return FText::Format(LOCTEXT("StackFormat", "{0} ×{1}"), UYosypDataLibrary::GetItemDisplayName(Stack.ItemId), Stack.Count);
+	return FText::Format(LOCTEXT("StackFormat", "{0} ×{1}"), UYosypDataLibrary::GetStackDisplayName(Stack.ItemId, Stack.Quality), Stack.Count);
 }
 
 void AYosypHUD::DrawHUD()
@@ -91,6 +95,8 @@ void AYosypHUD::DrawHUD()
 	DrawPoliceAttention();
 	DrawHeldItem(*Character);
 	DrawOrderNotification();
+	DrawDrinkEffects();
+	DrawRecipeDiscovered();
 	DrawBargain(*Character);
 	if (bInventoryListVisible)
 	{
@@ -185,8 +191,10 @@ void AYosypHUD::DrawPhone()
 	const float LineHeight = FontSize * 1.6f;
 	const float Width = 520.f;
 	const FVector2D Origin(Canvas->ClipX - Width - 32.f, Canvas->ClipY * 0.2f);
-	DrawPanel(Origin - FVector2D(12.f, 12.f), FVector2D(Width + 24.f, LineHeight * (FMath::Max(1, Visible.Num()) + 1) + 24.f));
+	const float PanelHeight = LineHeight * (FMath::Max(1, Visible.Num()) + 1) + 24.f;
+	DrawPanel(Origin - FVector2D(12.f, 12.f), FVector2D(Width + 24.f, PanelHeight));
 	DrawLine(LOCTEXT("PhoneTitle", "Телефон: замовлення (Q — закрити)"), Origin, HighlightColor);
+	DrawRecipeBook(Origin.Y + PanelHeight + 12.f);
 
 	if (Visible.Num() == 0)
 	{
@@ -231,6 +239,72 @@ void AYosypHUD::DrawPhone()
 	}
 }
 
+void AYosypHUD::DrawRecipeBook(float Top)
+{
+	const UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this);
+	if (!Book)
+	{
+		return;
+	}
+	const TArray<FName> All = UYosypDataLibrary::GetAllRecipeIds();
+	const float LineHeight = FontSize * 1.6f;
+	const float Width = 520.f;
+	const FVector2D Origin(Canvas->ClipX - Width - 32.f, Top + 12.f);
+	DrawPanel(Origin - FVector2D(12.f, 12.f), FVector2D(Width + 24.f, LineHeight * (All.Num() + 1) + 24.f));
+	DrawLine(LOCTEXT("RecipeBookTitle", "Записник рецептів"), Origin, HighlightColor);
+	for (int32 Index = 0; Index < All.Num(); ++Index)
+	{
+		const FYosypRecipeRow* Recipe = UYosypDataLibrary::FindRecipe(All[Index]);
+		const FVector2D Position = Origin + FVector2D(0.f, LineHeight * (Index + 1));
+		if (!Recipe || !Book->IsKnown(All[Index]))
+		{
+			DrawLine(LOCTEXT("UnknownRecipe", "??? — ще не відкрито (експериментуй з чаном)"), Position, FLinearColor(0.5f, 0.5f, 0.5f));
+			continue;
+		}
+		TArray<FString> Parts;
+		for (const TPair<FName, int32>& Ingredient : Recipe->Ingredients)
+		{
+			Parts.Add(FString::Printf(TEXT("%s %d"), *UYosypDataLibrary::GetItemDisplayName(Ingredient.Key).ToString(), Ingredient.Value));
+		}
+		DrawLine(FText::Format(LOCTEXT("RecipeLine", "{0}: {1}"), UYosypDataLibrary::GetItemDisplayName(Recipe->Product),
+			FText::FromString(FString::Join(Parts, TEXT(", ")))), Position, TextColor);
+	}
+}
+
+void AYosypHUD::DrawDrinkEffects()
+{
+	const APawn* Pawn = PlayerOwner ? PlayerOwner->GetPawn() : nullptr;
+	if (!Pawn)
+	{
+		return;
+	}
+	for (TActorIterator<AYosypClient> It(GetWorld()); It; ++It)
+	{
+		const UYosypDrinkEffectComponent* Effect = It->GetDrinkEffect();
+		if (!Effect || !Effect->IsPlaying() || FVector::Dist(It->GetActorLocation(), Pawn->GetActorLocation()) > 3000.f)
+		{
+			continue;
+		}
+		const FVector Screen = Project(It->GetActorLocation() + FVector(0.f, 0.f, 230.f));
+		if (Screen.Z > 0.f)
+		{
+			DrawLine(Effect->GetLabel(), FVector2D(Screen.X, Screen.Y), FLinearColor(1.f, 0.85f, 0.2f), true, FontSize + 4);
+		}
+	}
+}
+
+void AYosypHUD::DrawRecipeDiscovered()
+{
+	const UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this);
+	const FYosypRecipeRow* Recipe = Book ? UYosypDataLibrary::FindRecipe(Book->GetLastDiscovered()) : nullptr;
+	if (!Recipe || GetWorld()->GetTimeSeconds() - Book->GetLastDiscoveredTime() > 5.f)
+	{
+		return;
+	}
+	DrawLine(FText::Format(LOCTEXT("RecipeDiscovered", "Новий рецепт: {0}! Записано в телефон."), UYosypDataLibrary::GetItemDisplayName(Recipe->Product)),
+		FVector2D(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.22f), FLinearColor(0.4f, 0.9f, 0.4f), true, FontSize + 4);
+}
+
 void AYosypHUD::DrawOrderNotification()
 {
 	const UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this);
@@ -268,7 +342,7 @@ void AYosypHUD::DrawBargain(const AYosypCharacter& Character)
 
 	const AYosypClient* Client = Bargain->GetClient();
 	const FYosypBargainOffer& Offer = Bargain->GetOffer();
-	const FText Drink = UYosypDataLibrary::GetItemDisplayName(Bargain->GetProduct());
+	const FText Drink = UYosypDataLibrary::GetStackDisplayName(Bargain->GetProduct(), Bargain->GetQuality());
 	const float Width = 560.f;
 	const FVector2D Origin(Canvas->ClipX * 0.5f - Width * 0.5f, Canvas->ClipY * 0.6f);
 	const int32 Lines = Bargain->IsWrongDrink() ? 6 : 5;

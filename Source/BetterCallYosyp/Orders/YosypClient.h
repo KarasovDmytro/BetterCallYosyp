@@ -7,6 +7,7 @@
 #include "YosypClient.generated.h"
 
 class UMaterialInstanceDynamic;
+class UYosypDrinkEffectComponent;
 class UStaticMeshComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYosypClientBoughtSignature, AYosypClient*, Client, FName, Product, int32, Price);
@@ -62,8 +63,11 @@ public:
 	/** Пауза після продажу «з рук» (або відмови на торгу). */
 	void StartCooldown();
 
-	/** Торг завершився покупкою: оновити вигляд і повідомити Blueprint (OnBought). */
-	void NotifyBought(FName Product, int32 Price);
+	/** Торг завершився покупкою: клієнт випиває й показує ефект напою (F-02), Blueprint отримує OnBought. */
+	void NotifyBought(FName Product, int32 Price, int32 Quality = 0);
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	UYosypDrinkEffectComponent* GetDrinkEffect() const { return DrinkEffect; }
 
 	/** Лізе битися? Лише запальні; Chance — імовірність, Roll у [0,1) для тестів (від'ємний — випадковий). */
 	bool TryBecomeAggressive(APawn* Target, float Chance, float Roll = -1.f);
@@ -88,6 +92,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
+	TObjectPtr<UYosypDrinkEffectComponent> DrinkEffect;
 
 	/** Архетип з Data/Clients.csv. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (GetOptions = "YosypDataLibrary.GetAllClientIds"))

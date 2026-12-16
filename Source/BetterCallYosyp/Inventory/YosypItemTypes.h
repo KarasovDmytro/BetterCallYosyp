@@ -18,6 +18,23 @@ enum class EYosypItemCategory : uint8
 	Misc
 };
 
+/** Основний косметичний ефект напою (F-02). Агресія — окремий ефект, лише в запальних клієнтів. */
+UENUM(BlueprintType)
+enum class EYosypDrinkEffect : uint8
+{
+	None,
+	/** Звичайний самогон: синє обличчя («синька»). */
+	BlueFace,
+	/** Перцівка: вогонь з рота. */
+	FireBreath,
+	/** Горілка з салом: гопак. */
+	Hopak,
+	/** Медова з перцем: дим з вух. */
+	EarSmoke,
+	/** Хрінівка: великі зіниці й червоні очі. */
+	RedEyes
+};
+
 /** Рядок таблиці предметів Data/Items.csv → /Game/Data/DT_Items. Назва рядка — ID предмета. */
 USTRUCT(BlueprintType)
 struct BETTERCALLYOSYP_API FYosypItemRow : public FTableRowBase
@@ -76,6 +93,14 @@ struct BETTERCALLYOSYP_API FYosypRecipeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recipe", meta = (ClampMin = "1"))
 	int32 Bottles = 1;
 
+	/** Косметичний ефект, який показує клієнт після покупки (F-02). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recipe")
+	EYosypDrinkEffect Effect = EYosypDrinkEffect::None;
+
+	/** Чи знає Йосип рецепт від початку гри; решту відкриває експериментами (F-02). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recipe")
+	bool KnownAtStart = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recipe")
 	FString Comment;
 };
@@ -93,8 +118,8 @@ struct BETTERCALLYOSYP_API FYosypItemStack
 	int32 Count = 0;
 
 	/**
-	 * Якість напою (F-01.5). Стопки з різною якістю не змішуються.
-	 * Формула якості визначається пізніше; поки всюди 0.
+	 * Якість напою 1–5 (F-01.5); 0 — «звичайна» (як QualityBase), для старих збережень і читів.
+	 * Стопки з різною якістю не змішуються. Див. UYosypDataLibrary::GetEffectiveQuality.
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Item", meta = (ClampMin = "0"))
 	int32 Quality = 0;

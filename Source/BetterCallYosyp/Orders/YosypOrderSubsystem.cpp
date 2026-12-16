@@ -6,6 +6,7 @@
 #include "EngineUtils.h"
 #include "Orders/YosypClient.h"
 #include "Orders/YosypReputationSubsystem.h"
+#include "Production/YosypRecipeBookSubsystem.h"
 #include "World/YosypTimeSubsystem.h"
 
 UYosypOrderSubsystem* UYosypOrderSubsystem::Get(const UObject* WorldContext)
@@ -103,22 +104,22 @@ int32 UYosypOrderSubsystem::AddOrder(FName ClientId, FName Product, float Arrive
 	if (Product.IsNone())
 	{
 		// Найчастіше — улюблений напій; інколи будь-який інший (F-04: гравець, що знає вподобання, у виграші).
-		Product = Client->Favorite;
-		if (Random.FRand() >= UYosypDataLibrary::GetBalanceValue(TEXT("OrderFavoriteChance"), 0.7f))
+		// Замовляють лише те, що Йосип уміє варити (F-02: записник рецептів).
+		const UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this);
+		TArray<FName> Products;
+		for (const FName ItemId : UYosypDataLibrary::GetAllItemIds())
 		{
-			TArray<FName> Products;
-			for (const FName ItemId : UYosypDataLibrary::GetAllItemIds())
+			const FYosypItemRow* Item = UYosypDataLibrary::FindItemRow(ItemId);
+			if (Item && Item->Category == EYosypItemCategory::Product && (!Book || Book->IsProductKnown(ItemId)))
 			{
-				const FYosypItemRow* Item = UYosypDataLibrary::FindItemRow(ItemId);
-				if (Item && Item->Category == EYosypItemCategory::Product)
-				{
-					Products.Add(ItemId);
-				}
+				Products.Add(ItemId);
 			}
-			if (Products.Num() > 0)
-			{
-				Product = Products[Random.RandRange(0, Products.Num() - 1)];
-			}
+		}
+		const bool bFavoriteKnown = Products.Contains(Client->Favorite);
+		Product = Client->Favorite;
+		if (Products.Num() > 0 && (!bFavoriteKnown || Random.FRand() >= UYosypDataLibrary::GetBalanceValue(TEXT("OrderFavoriteChance"), 0.7f)))
+		{
+			Product = Products[Random.RandRange(0, Products.Num() - 1)];
 		}
 	}
 

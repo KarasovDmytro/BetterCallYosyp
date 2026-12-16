@@ -77,6 +77,10 @@ public:
 	UPROPERTY()
 	int32 OrdersFailed = 0;
 
+	// --- Записник рецептів (F-02) ---
+	UPROPERTY()
+	TArray<FName> KnownRecipes;
+
 	// --- Майно ---
 	UPROPERTY()
 	TArray<FYosypEquipmentSave> Equipment;

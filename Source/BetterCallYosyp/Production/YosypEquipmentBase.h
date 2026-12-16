@@ -33,6 +33,10 @@ struct BETTERCALLYOSYP_API FYosypEquipmentSave
 	UPROPERTY()
 	int32 Quality = 0;
 
+	/** Апарат: коли напій став готовим, ігрові години (GetTotalHours). */
+	UPROPERTY()
+	float ReadyAtHours = 0.f;
+
 	/** Скільки секунд лишалося до кінця бродіння чи перегону. */
 	UPROPERTY()
 	float TimerRemaining = 0.f;

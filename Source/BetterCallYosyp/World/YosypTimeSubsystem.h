@@ -37,6 +37,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Time")
 	float GetHour() const { return Hour; }
 
+	/** Ігрові години від початку гри (день × 24 + година): для «скільки часу минуло» між днями. */
+	float GetTotalHours() const { return Day * 24.f + Hour; }
+
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Time")
 	EYosypDayPeriod GetPeriod() const { return PeriodForHour(Hour); }
 

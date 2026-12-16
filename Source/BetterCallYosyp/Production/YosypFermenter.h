@@ -73,6 +73,10 @@ private:
 	UPROPERTY(VisibleInstanceOnly, Category = "Yosyp|Production")
 	FName BatchRecipe;
 
+	/** Якість партії (F-01.5): база + «щедра порція» (+ обладнання — F-07). */
+	UPROPERTY(VisibleInstanceOnly, Category = "Yosyp|Production")
+	int32 BatchQuality = 0;
+
 	FTimerHandle FermentTimer;
 	FTimerHandle RetryTransferTimer;
 };

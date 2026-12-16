@@ -4,6 +4,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/YosypDataLibrary.h"
 #include "Orders/YosypBargainComponent.h"
+#include "Orders/YosypDrinkEffectComponent.h"
 #include "Orders/YosypOrderSubsystem.h"
 #include "Orders/YosypReputationSubsystem.h"
 #include "Player/YosypHealthComponent.h"
@@ -41,6 +42,8 @@ AYosypClient::AYosypClient()
 	// Людина-заглушка: 60 см у діаметрі, 180 см заввишки, стоїть на підлозі.
 	Mesh->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.8f));
 	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 90.f));
+
+	DrinkEffect = CreateDefaultSubobject<UYosypDrinkEffectComponent>(TEXT("DrinkEffect"));
 }
 
 void AYosypClient::BeginPlay()
@@ -49,6 +52,7 @@ void AYosypClient::BeginPlay()
 	UE_CLOG(!UYosypDataLibrary::FindClient(ClientId), LogYosyp, Error, TEXT("%s: unknown ClientId '%s' (not in Data/Clients.csv)"),
 		*GetName(), *ClientId.ToString());
 	DynamicMaterial = Mesh->CreateAndSetMaterialInstanceDynamic(0);
+	DrinkEffect->SetBody(Mesh);
 	UpdateColor();
 
 	if (UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this))
@@ -79,6 +83,10 @@ void AYosypClient::HandlePeriodChanged(EYosypDayPeriod NewPeriod)
 void AYosypClient::SetPresent(bool bInPresent)
 {
 	bPresent = bInPresent;
+	if (!bPresent)
+	{
+		DrinkEffect->Stop();
+	}
 	// Прихований актор без колізії не потрапляє під приціл, тож взаємодія неможлива.
 	SetActorHiddenInGame(!bPresent);
 	SetActorEnableCollision(bPresent);
@@ -217,9 +225,13 @@ void AYosypClient::StartCooldown()
 	UpdateColor();
 }
 
-void AYosypClient::NotifyBought(FName Product, int32 Price)
+void AYosypClient::NotifyBought(FName Product, int32 Price, int32 Quality)
 {
-	UE_LOG(LogYosyp, Log, TEXT("%s bought %s for %d"), *ClientId.ToString(), *Product.ToString(), Price);
+	UE_LOG(LogYosyp, Log, TEXT("%s bought %s (quality %d) for %d"), *ClientId.ToString(), *Product.ToString(), Quality, Price);
+	if (const FYosypRecipeRow* Recipe = UYosypDataLibrary::FindRecipeForProduct(Product))
+	{
+		DrinkEffect->Play(Recipe->Effect, Quality);
+	}
 	UpdateColor();
 	OnBought.Broadcast(this, Product, Price);
 }

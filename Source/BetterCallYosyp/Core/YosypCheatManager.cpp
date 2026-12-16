@@ -1,5 +1,7 @@
 #include "Core/YosypCheatManager.h"
 
+#include "Production/YosypRecipeBookSubsystem.h"
+
 #include "BetterCallYosyp.h"
 #include "Core/YosypDataLibrary.h"
 #include "Economy/YosypWalletComponent.h"
@@ -29,12 +31,23 @@ UYosypWalletComponent* UYosypCheatManager::GetWallet() const
 	return Pawn ? Pawn->FindComponentByClass<UYosypWalletComponent>() : nullptr;
 }
 
-void UYosypCheatManager::YosypGiveItem(FName ItemId, int32 Count)
+void UYosypCheatManager::YosypGiveItem(FName ItemId, int32 Count, int32 Quality)
 {
 	if (UYosypInventoryComponent* Inventory = GetInventory())
 	{
-		const int32 Added = Inventory->AddItem(ItemId, Count);
+		const int32 Added = Inventory->AddItem(ItemId, Count, Quality);
 		UE_LOG(LogYosyp, Log, TEXT("YosypGiveItem: added %d of %d %s"), Added, Count, *ItemId.ToString());
+	}
+}
+
+void UYosypCheatManager::YosypLearnRecipes()
+{
+	if (UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(GetOuterAPlayerController()))
+	{
+		for (const FName Id : UYosypDataLibrary::GetAllRecipeIds())
+		{
+			Book->Discover(Id);
+		}
 	}
 }
 

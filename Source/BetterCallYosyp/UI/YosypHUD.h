@@ -60,6 +60,11 @@ private:
 	void DrawClock();
 	void DrawReputation();
 	void DrawPhone();
+	/** Записник рецептів під замовленнями на телефоні (F-02). */
+	void DrawRecipeBook(float Top);
+	/** Підписи ефектів над клієнтами й повідомлення про новий рецепт. */
+	void DrawDrinkEffects();
+	void DrawRecipeDiscovered();
 	void DrawOrderNotification();
 	void DrawBargain(const AYosypCharacter& Character);
 	void DrawDaySummary();
