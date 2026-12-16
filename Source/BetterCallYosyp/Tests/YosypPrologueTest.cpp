@@ -15,6 +15,8 @@
 #include "Orders/YosypClient.h"
 #include "Orders/YosypOrderSubsystem.h"
 #include "Player/YosypCharacter.h"
+#include "Player/YosypPlacementComponent.h"
+#include "Production/YosypEquipmentBase.h"
 #include "Production/YosypFermenter.h"
 #include "Production/YosypStill.h"
 #include "Save/YosypSaveSubsystem.h"
@@ -22,6 +24,7 @@
 #include "World/YosypItemPickup.h"
 #include "World/YosypMoldPatch.h"
 #include "World/YosypPrologueSubsystem.h"
+#include "World/YosypPropertySubsystem.h"
 #include "World/YosypShopItem.h"
 #include "World/YosypTimeSubsystem.h"
 
@@ -164,8 +167,34 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Repaired"), Still->IsBroken());
 	TestEqual(TEXT("Coil used"), Inventory.CountItem(UYosypPrologueSubsystem::CoilId), 0);
 
-	// --- 4–5. Чан (з карти, бо в тестовій карті немає зони халупи) і бродіння ---
+	// --- 4–5. Чан (поставити за сіткою в халупі, якщо на карті є зона Shack) і бродіння ---
 	Prologue->Evaluate();
+	AYosypFermenter* PlacedFermenter = nullptr;
+	if (Prologue->GetStep() == EYosypPrologueStep::PlaceFermenter)
+	{
+		TestEqual(TEXT("Starter fermenter kit in inventory"), Inventory.CountItem(TEXT("FermenterWood")), 1);
+		const TArray<FYosypItemStack>& Slots = Inventory.GetSlots();
+		for (int32 Index = 0; Index < Slots.Num(); ++Index)
+		{
+			if (!Slots[Index].IsEmpty() && Slots[Index].ItemId == TEXT("FermenterWood"))
+			{
+				Inventory.SelectSlot(Index);
+				break;
+			}
+		}
+		UYosypPlacementComponent* Placement = Player->GetPlacement();
+		if (TestNotNull(TEXT("Placement component"), Placement))
+		{
+			Placement->EvaluateAt(Still->GetActorLocation() + FVector(0.f, 250.f, 0.f));
+			PlacedFermenter = Cast<AYosypFermenter>(Placement->TryPlace());
+		}
+		if (!TestNotNull(TEXT("Placed starter fermenter"), PlacedFermenter))
+		{
+			return false;
+		}
+		Fermenter = PlacedFermenter;
+		Prologue->Evaluate();
+	}
 	TestEqual(TEXT("Load the fermenter"), Prologue->GetStep(), EYosypPrologueStep::LoadFermenter);
 	YosypPrologueTest::PressE(*Player, Fermenter, TEXT("Sugar"), 2);
 	YosypPrologueTest::PressE(*Player, Fermenter, TEXT("Yeast"));
@@ -189,6 +218,18 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 	Prologue->RestoreState(EYosypPrologueStep::Done);
 	TestTrue(TEXT("Loaded"), Save->LoadGame());
 	TestEqual(TEXT("Step restored"), Prologue->GetStep(), EYosypPrologueStep::BuyBottles);
+	if (PlacedFermenter)
+	{
+		PlacedFermenter = YosypPrologueTest::FindActor<AYosypFermenter>(World, [](const AYosypFermenter& F)
+		{
+			return F.IsPlacedByPlayer();
+		});
+		if (!TestNotNull(TEXT("Placed fermenter respawned after load"), PlacedFermenter))
+		{
+			return false;
+		}
+		Fermenter = PlacedFermenter;
+	}
 	Save->DeleteSave();
 
 	// --- 7. Перегін і розлив ---
@@ -247,6 +288,17 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 
 	// Прибрати за собою.
 	Prologue->RestoreState(EYosypPrologueStep::None);
+	for (TActorIterator<AYosypEquipmentBase> It(World); It; ++It)
+	{
+		if (IsValid(*It) && It->IsPlacedByPlayer())
+		{
+			It->Destroy();
+		}
+	}
+	if (UYosypPropertySubsystem* Properties = UYosypPropertySubsystem::Get(World))
+	{
+		Properties->ResetToDefaults();
+	}
 	Inventory.Clear();
 	Orders->ExpireAll();
 	Player->SetActorLocation(PlayerStart, false, nullptr, ETeleportType::TeleportPhysics);
