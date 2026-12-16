@@ -11,6 +11,7 @@
 #include "Core/YosypArtSettings.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypPrologueSubsystem.h"
+#include "World/YosypVendor.h"
 
 #define LOCTEXT_NAMESPACE "YosypShopItem"
 
@@ -96,18 +97,27 @@ void AYosypShopItem::Interact_Implementation(APawn* Interactor)
 	UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
 	if (Prologue && IsMarketStall() && Inventory && Inventory->GetSelectedStack().ItemId == TEXT("Pillow"))
 	{
-		Prologue->SellPillow(Interactor);
+		if (Prologue->SellPillow(Interactor))
+		{
+			AYosypVendor::NotifyNearby(this, EYosypVendorReaction::Angry); // «Подушку? Мені?!»
+		}
 		return;
 	}
 	if (Prologue && !Prologue->IsPurchaseAllowed(ItemId))
 	{
 		return;
 	}
-	if (!Wallet || !Inventory || Inventory->GetRoomFor(ItemId) == 0 || !Wallet->TrySpend(Price))
+	if (!Wallet || !Inventory || Inventory->GetRoomFor(ItemId) == 0)
 	{
 		return;
 	}
+	if (!Wallet->TrySpend(Price))
+	{
+		AYosypVendor::NotifyNearby(this, EYosypVendorReaction::Angry); // а грошей нема
+		return;
+	}
 	Inventory->AddItem(ItemId, 1);
+	AYosypVendor::NotifyNearby(this, EYosypVendorReaction::Talk);
 	UE_LOG(LogYosyp, Log, TEXT("Bought %s for %d"), *ItemId.ToString(), Price);
 }
 

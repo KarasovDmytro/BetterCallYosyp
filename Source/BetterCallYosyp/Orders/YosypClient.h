@@ -4,11 +4,33 @@
 #include "GameFramework/Actor.h"
 #include "World/YosypInteractable.h"
 #include "World/YosypTimeTypes.h"
+#include "Core/YosypArtSettings.h"
 #include "YosypClient.generated.h"
 
+class UAnimSequence;
 class UMaterialInstanceDynamic;
+class USkeletalMeshComponent;
 class UYosypDrinkEffectComponent;
 class UStaticMeshComponent;
+
+/** Що зараз грає анімований клієнт (Yosyp Art → Characters, ключ Client.<ClientId>). */
+UENUM(BlueprintType)
+enum class EYosypClientAnim : uint8
+{
+	/** Стоїть на своєму місці (IdleAnim). */
+	Idle,
+	/** Торгується з Йосипом (TalkAnim). */
+	Talk,
+	/** Лізе битися (AngryAnim, цикл). */
+	Angry,
+	/** Удар по Йосипу (AttackAnim, раз). */
+	Attack,
+	/** Отримав удар від Йосипа (StunnedAnim, раз). */
+	Hit,
+	/** Ефект горілки з салом (HopakAnim). */
+	Hopak,
+	Count UMETA(Hidden)
+};
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYosypClientBoughtSignature, AYosypClient*, Client, FName, Product, int32, Price);
 
@@ -21,6 +43,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYosypClientBoughtSignature, AYos
  * б'є Йосипа, поки той поруч; кілька ударів у відповідь (ЛКМ) його заспокоюють.
  * Колір заглушки: червоний — лізе битися, жовтий — чекає замовлення, зелений — готовий купити,
  * сірий — щойно купив, темний — ще не знає Йосипа.
+ *
+ * Анімований персонаж (дід Михайло): Yosyp Art → Characters за ключем Client.<ClientId>, потім Client — Skeletal Mesh
+ * (ступні в точці актора, yaw −90°), предмет у правій руці (ціпок), анімації за станом (EYosypClientAnim), слот обличчя
+ * з FaceTint (червоніє в бійці, синіє від самогону). Тоді клієнт повертається обличчям до Йосипа, а гопак танцює
+ * анімацією, а не підскоками заглушки. Поки персонажа не імпортовано — статичний Art або циліндр, як раніше.
  */
 UCLASS()
 class BETTERCALLYOSYP_API AYosypClient : public AActor, public IYosypInteractable
@@ -87,6 +114,17 @@ public:
 	/** Заспокоївся: більше не б'ється. */
 	void CalmDown();
 
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** Чи стоїть анімований персонаж (а не заглушка). */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	bool HasCharacter() const { return bHasCharacter; }
+
+	/** Яку анімацію клієнт показує зараз. Стан рахується й без персонажа, але тоді тік вимкнено: оновлюється на подіях
+	 *  (удар, отриманий удар) і в Tick, який автотест викликає сам. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	EYosypClientAnim GetCurrentAnim() const { return CurrentAnim; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void OnConstruction(const FTransform& Transform) override;
@@ -96,6 +134,29 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UYosypDrinkEffectComponent> DrinkEffect;
+
+	/** Анімований персонаж; прихований, поки його немає в Yosyp Art → Characters. Колізія лишається на Mesh. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
+	TObjectPtr<USkeletalMeshComponent> CharacterMesh;
+
+	/** Предмет у правій руці персонажа (ціпок діда Михайла). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
+	TObjectPtr<UStaticMeshComponent> HandProp;
+
+	/** З якої відстані (см) анімований клієнт повертається обличчям до Йосипа. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (ClampMin = "0"))
+	float FaceRadius = 500.f;
+
+	/** Градусів за секунду. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (ClampMin = "1"))
+	float TurnSpeed = 180.f;
+
+	/** Відтінок обличчя (FaceTint) у бійці й від самогону («синька»). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client")
+	FLinearColor AngryFaceTint = FLinearColor(1.f, 0.62f, 0.56f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client")
+	FLinearColor BlueFaceTint = FLinearColor(0.45f, 0.62f, 1.f);
 
 	/** Архетип з Data/Clients.csv. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (GetOptions = "YosypDataLibrary.GetAllClientIds"))
@@ -114,6 +175,30 @@ private:
 	void HandleReputationChanged(int32 NewReputation, int32 Delta);
 
 	void SetPresent(bool bInPresent);
+
+	bool ApplyCharacterArt();
+	void LoadCharacterAnimations();
+	void AttachHandProp();
+	/** Вибрати анімацію за станом; одноразові (Attack, Hit) догравають до кінця. */
+	void UpdateAnimState(float DeltaSeconds);
+	void PlayOneShot(EYosypClientAnim Anim);
+	bool PlayClientAnim(EYosypClientAnim Anim, bool bLoop);
+	void UpdateFaceTint();
+	void UpdateFacing(float DeltaSeconds);
+	bool IsTalkingWithPlayer() const;
+
+	FYosypCharacterArtEntry CharacterArt;
+	bool bHasCharacter = false;
+	EYosypClientAnim CurrentAnim = EYosypClientAnim::Idle;
+	/** Скільки ще грає одноразова анімація (Attack/Hit), с. */
+	float OneShotLeft = 0.f;
+
+	/** Індекс = EYosypClientAnim. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAnimSequence>> Anims;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> FaceMaterial;
 
 	bool bPresent = true;
 	bool bAggressive = false;

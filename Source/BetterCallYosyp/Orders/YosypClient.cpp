@@ -1,7 +1,13 @@
 #include "Orders/YosypClient.h"
 
+#include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
 #include "BetterCallYosyp.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
 #include "Core/YosypDataLibrary.h"
 #include "Orders/YosypBargainComponent.h"
 #include "Orders/YosypDrinkEffectComponent.h"
@@ -21,9 +27,37 @@
 
 #define LOCTEXT_NAMESPACE "YosypClient"
 
+namespace
+{
+	const FName ClientHandBone(TEXT("hand_r"));
+	const FName ClientForearmBone(TEXT("lowerarm_r"));
+	const FName ClientFaceTintParam(TEXT("FaceTint"));
+
+	/** Завантажити ассет, лише якщо його пакет існує: поки персонажа не імпортовано, без попереджень у лозі. */
+	template <typename T>
+	T* LoadClientAssetIfExists(const TSoftObjectPtr<T>& Asset)
+	{
+		if (Asset.IsNull())
+		{
+			return nullptr;
+		}
+		if (T* Loaded = Asset.Get())
+		{
+			return Loaded;
+		}
+		if (!FPackageName::DoesPackageExist(Asset.ToSoftObjectPath().GetLongPackageName()))
+		{
+			return nullptr;
+		}
+		return Asset.LoadSynchronous();
+	}
+}
+
 AYosypClient::AYosypClient()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// Тік потрібен лише анімованому персонажу (вибір анімації, поворот до Йосипа); вмикається в BeginPlay.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
@@ -46,6 +80,200 @@ AYosypClient::AYosypClient()
 	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 90.f));
 
 	DrinkEffect = CreateDefaultSubobject<UYosypDrinkEffectComponent>(TEXT("DrinkEffect"));
+
+	// Анімований персонаж: ступні в точці актора (на підлозі); Skeletal Mesh дивиться в +Y, тож -90° дає погляд уздовж +X.
+	CharacterMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("CharacterMesh"));
+	CharacterMesh->SetupAttachment(Root);
+	CharacterMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	CharacterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CharacterMesh->SetGenerateOverlapEvents(false);
+	CharacterMesh->SetVisibility(false);
+
+	HandProp = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HandProp"));
+	HandProp->SetupAttachment(CharacterMesh);
+	HandProp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HandProp->SetGenerateOverlapEvents(false);
+	HandProp->SetVisibility(false);
+}
+
+bool AYosypClient::ApplyCharacterArt()
+{
+	const FYosypCharacterArtEntry* Entry = UYosypArtSettings::FindCharacter({UYosypArtSettings::Key(TEXT("Client"), ClientId), TEXT("Client")});
+	USkeletalMesh* SkeletalMesh = Entry ? LoadClientAssetIfExists(Entry->Mesh) : nullptr;
+	if (!SkeletalMesh)
+	{
+		Mesh->SetVisibility(true);
+		CharacterMesh->SetVisibility(false);
+		HandProp->SetVisibility(false);
+		return false;
+	}
+	CharacterArt = *Entry;
+	if (CharacterMesh->GetSkeletalMeshAsset() != SkeletalMesh)
+	{
+		CharacterMesh->SetSkeletalMeshAsset(SkeletalMesh);
+	}
+	CharacterMesh->SetVisibility(true);
+	// Заглушку не видно, але її колізія лишається: по ній Йосип наводиться на клієнта (E, ЛКМ).
+	Mesh->SetVisibility(false);
+	UStaticMesh* PropMesh = LoadClientAssetIfExists(CharacterArt.HandProp);
+	HandProp->SetStaticMesh(PropMesh);
+	HandProp->SetVisibility(PropMesh != nullptr);
+	return true;
+}
+
+void AYosypClient::AttachHandProp()
+{
+	if (!HandProp->GetStaticMesh() || CharacterMesh->GetBoneIndex(ClientHandBone) == INDEX_NONE
+		|| CharacterMesh->GetBoneIndex(ClientForearmBone) == INDEX_NONE)
+	{
+		HandProp->SetVisibility(false);
+		return;
+	}
+	// Як у AYosypPolice: положення з пози кісток у просторі меша, тож не залежить від осей кісток після імпорту.
+	const FTransform Hand = CharacterMesh->GetSocketTransform(ClientHandBone, RTS_Component);
+	const FTransform Forearm = CharacterMesh->GetSocketTransform(ClientForearmBone, RTS_Component);
+	const FVector ArmDirection = (Hand.GetLocation() - Forearm.GetLocation()).GetSafeNormal();
+	if (ArmDirection.IsNearlyZero())
+	{
+		return;
+	}
+	// Хват посередині кулака (~10 см від зап'ястя); ціпок продовжує передпліччя (анімації ставлять кінчик на підлогу).
+	const FVector Grip = Hand.GetLocation() + ArmDirection * 10.f;
+	const FTransform PropInMesh(FQuat::FindBetweenNormals(FVector::UpVector, ArmDirection), Grip);
+	HandProp->AttachToComponent(CharacterMesh, FAttachmentTransformRules::KeepRelativeTransform, ClientHandBone);
+	HandProp->SetRelativeTransform(PropInMesh.GetRelativeTransform(Hand));
+}
+
+void AYosypClient::LoadCharacterAnimations()
+{
+	// Порядок — як у EYosypClientAnim. Hit бере StunnedAnim (у поліції це оглушення).
+	const TSoftObjectPtr<UAnimSequence>* Sources[] = {
+		&CharacterArt.IdleAnim, &CharacterArt.TalkAnim, &CharacterArt.AngryAnim,
+		&CharacterArt.AttackAnim, &CharacterArt.StunnedAnim, &CharacterArt.HopakAnim };
+	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypClientAnim::Count), "one entry per EYosypClientAnim");
+
+	const USkeletalMesh* SkeletalMesh = CharacterMesh->GetSkeletalMeshAsset();
+	const USkeleton* Skeleton = SkeletalMesh ? SkeletalMesh->GetSkeleton() : nullptr;
+	Anims.Reset();
+	for (const TSoftObjectPtr<UAnimSequence>* Source : Sources)
+	{
+		UAnimSequence* Anim = LoadClientAssetIfExists(*Source);
+		if (Anim && Anim->GetSkeleton() != Skeleton)
+		{
+			UE_LOG(LogYosyp, Warning, TEXT("%s: %s uses another skeleton, skipped"), *GetName(), *Anim->GetName());
+			Anim = nullptr;
+		}
+		Anims.Add(Anim);
+	}
+}
+
+bool AYosypClient::PlayClientAnim(EYosypClientAnim Anim, bool bLoop)
+{
+	const int32 Index = static_cast<int32>(Anim);
+	UAnimSequence* Sequence = Anims.IsValidIndex(Index) ? Anims[Index].Get() : nullptr;
+	if (!bHasCharacter || !Sequence)
+	{
+		return false;
+	}
+	CharacterMesh->PlayAnimation(Sequence, bLoop);
+	return true;
+}
+
+bool AYosypClient::IsTalkingWithPlayer() const
+{
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	const UYosypBargainComponent* Bargain = Player ? Player->FindComponentByClass<UYosypBargainComponent>() : nullptr;
+	return Bargain && Bargain->GetClient() == this;
+}
+
+void AYosypClient::PlayOneShot(EYosypClientAnim Anim)
+{
+	const int32 Index = static_cast<int32>(Anim);
+	const UAnimSequence* Sequence = Anims.IsValidIndex(Index) ? Anims[Index].Get() : nullptr;
+	CurrentAnim = Anim;
+	OneShotLeft = Sequence ? Sequence->GetPlayLength() : 1.f;
+	PlayClientAnim(Anim, false);
+}
+
+void AYosypClient::UpdateAnimState(float DeltaSeconds)
+{
+	if (OneShotLeft > 0.f)
+	{
+		OneShotLeft -= DeltaSeconds;
+		if (OneShotLeft > 0.f)
+		{
+			return; // удар чи реакцію на удар догравати до кінця
+		}
+	}
+	EYosypClientAnim Wanted = EYosypClientAnim::Idle;
+	if (DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak)
+	{
+		Wanted = EYosypClientAnim::Hopak;
+	}
+	else if (bAggressive)
+	{
+		Wanted = EYosypClientAnim::Angry;
+	}
+	else if (IsTalkingWithPlayer())
+	{
+		Wanted = EYosypClientAnim::Talk;
+	}
+	// Після Attack/Hit CurrentAnim завжди відрізняється від циклічної, тож цикл перезапуститься.
+	if (Wanted != CurrentAnim)
+	{
+		CurrentAnim = Wanted;
+		PlayClientAnim(Wanted, true);
+	}
+	OneShotLeft = 0.f;
+	UpdateFaceTint();
+}
+
+void AYosypClient::UpdateFaceTint()
+{
+	if (!FaceMaterial)
+	{
+		return;
+	}
+	FLinearColor Tint = FLinearColor::White;
+	if (DrinkEffect->GetEffect() == EYosypDrinkEffect::BlueFace)
+	{
+		Tint = BlueFaceTint;
+	}
+	else if (bAggressive)
+	{
+		Tint = AngryFaceTint;
+	}
+	FaceMaterial->SetVectorParameterValue(ClientFaceTintParam, Tint);
+}
+
+void AYosypClient::UpdateFacing(float DeltaSeconds)
+{
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (!Player || !bPresent || DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak)
+	{
+		return;
+	}
+	const FVector ToPlayer = Player->GetActorLocation() - GetActorLocation();
+	if (ToPlayer.SizeSquared2D() > FMath::Square(FaceRadius) || ToPlayer.IsNearlyZero())
+	{
+		return;
+	}
+	const FRotator Current = GetActorRotation();
+	const float NewYaw = FMath::FixedTurn(Current.Yaw, ToPlayer.Rotation().Yaw, TurnSpeed * DeltaSeconds);
+	if (!FMath::IsNearlyEqual(FRotator::NormalizeAxis(NewYaw - Current.Yaw), 0.f, 0.01f))
+	{
+		SetActorRotation(FRotator(Current.Pitch, NewYaw, Current.Roll));
+	}
+}
+
+void AYosypClient::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UpdateAnimState(DeltaSeconds);
+	if (bHasCharacter)
+	{
+		UpdateFacing(DeltaSeconds);
+	}
 }
 
 void AYosypClient::OnConstruction(const FTransform& Transform)
@@ -53,6 +281,10 @@ void AYosypClient::OnConstruction(const FTransform& Transform)
 	Super::OnConstruction(Transform);
 	bool bTint = true;
 	UYosypArtSettings::Apply(Mesh, {UYosypArtSettings::Key(TEXT("Client"), ClientId), TEXT("Client")}, bTint);
+	if (ApplyCharacterArt())
+	{
+		AttachHandProp();
+	}
 }
 
 void AYosypClient::BeginPlay()
@@ -64,7 +296,21 @@ void AYosypClient::BeginPlay()
 	UYosypArtSettings::Apply(Mesh, {UYosypArtSettings::Key(TEXT("Client"), ClientId), TEXT("Client")}, bTint);
 	// Справжня модель — у своїх кольорах, якщо художник не попросив підфарбовувати станом.
 	DynamicMaterial = bTint ? Mesh->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
-	DrinkEffect->SetBody(Mesh);
+	bHasCharacter = ApplyCharacterArt();
+	if (bHasCharacter)
+	{
+		const int32 FaceSlot = CharacterArt.FaceSlot.IsNone() ? INDEX_NONE : CharacterMesh->GetMaterialIndex(CharacterArt.FaceSlot);
+		if (FaceSlot != INDEX_NONE && CharacterMesh->GetMaterial(FaceSlot))
+		{
+			FaceMaterial = CharacterMesh->CreateAndSetMaterialInstanceDynamic(FaceSlot);
+		}
+		LoadCharacterAnimations();
+		AttachHandProp();
+		PlayClientAnim(EYosypClientAnim::Idle, true);
+		SetActorTickEnabled(true);
+	}
+	// Гопак заглушки — підскоки й оберти циліндра; анімований персонаж танцює анімацією HopakAnim.
+	DrinkEffect->SetBody(bHasCharacter ? nullptr : Mesh.Get());
 	UpdateColor();
 
 	if (UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this))
@@ -317,6 +563,7 @@ bool AYosypClient::TryAttack()
 		return false;
 	}
 	Health->ApplyDamage(FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("ClientHitDamage"), 15.f)), EYosypDamageSource::Client);
+	PlayOneShot(EYosypClientAnim::Attack);
 	return true;
 }
 
@@ -326,6 +573,7 @@ void AYosypClient::ReceivePunch(APawn* Attacker)
 	{
 		return;
 	}
+	PlayOneShot(EYosypClientAnim::Hit);
 	if (!bAggressive)
 	{
 		// Ні з того ні з сього вдарив клієнта: той дає здачі, а смт це запам'ятає.

@@ -54,6 +54,26 @@ bool UYosypArtSettings::Apply(UStaticMeshComponent* Component, std::initializer_
 	return true;
 }
 
+const FYosypCharacterArtEntry* UYosypArtSettings::FindCharacter(std::initializer_list<FName> Keys)
+{
+	const UYosypArtSettings* Settings = GetDefault<UYosypArtSettings>();
+	for (const FName Key : Keys)
+	{
+		if (Key.IsNone())
+		{
+			continue;
+		}
+		for (const FYosypCharacterArtEntry& Entry : Settings->Characters)
+		{
+			if (Entry.Key == Key && !Entry.Mesh.IsNull())
+			{
+				return &Entry;
+			}
+		}
+	}
+	return nullptr;
+}
+
 FName UYosypArtSettings::Key(const TCHAR* Prefix, FName Id)
 {
 	return Id.IsNone() ? NAME_None : FName(FString::Printf(TEXT("%s.%s"), Prefix, *Id.ToString()));

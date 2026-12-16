@@ -4,11 +4,13 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/YosypArtSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Engine/Engine.h"
 #include "Engine/HitResult.h"
+#include "Engine/SkeletalMesh.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -34,9 +36,27 @@ namespace YosypArtTest
 		return nullptr;
 	}
 
+	/** Компонент моделі актора: перший статичний меш, крім предмета в руці анімованого персонажа (HandProp). */
+	const UStaticMeshComponent* BodyOf(const AActor* Actor)
+	{
+		if (!Actor)
+		{
+			return nullptr;
+		}
+		TInlineComponentArray<UStaticMeshComponent*> Components(Actor);
+		for (const UStaticMeshComponent* Component : Components)
+		{
+			if (Component->GetFName() != TEXT("HandProp"))
+			{
+				return Component;
+			}
+		}
+		return nullptr;
+	}
+
 	UStaticMesh* MeshOf(const AActor* Actor)
 	{
-		const UStaticMeshComponent* Component = Actor ? Actor->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+		const UStaticMeshComponent* Component = BodyOf(Actor);
 		return Component ? Component->GetStaticMesh() : nullptr;
 	}
 }
@@ -53,6 +73,7 @@ bool FYosypArtTest::RunTest(const FString& Parameters)
 	}
 	UYosypArtSettings* Settings = GetMutableDefault<UYosypArtSettings>();
 	const TMap<FName, FYosypArtEntry> Saved = Settings->Art;
+	const TArray<FYosypCharacterArtEntry> SavedCharacters = Settings->Characters;
 	const FSoftObjectPath SpherePath(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UStaticMesh* Sphere = Cast<UStaticMesh>(SpherePath.TryLoad());
 	if (!TestNotNull(TEXT("Sphere mesh"), Sphere))
@@ -60,11 +81,22 @@ bool FYosypArtTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// Заглушки без арту лишаються.
+	// Заглушки без арту лишаються; анімований персонаж, якого ще не імпортовано, теж не заміняє заглушку.
 	Settings->Art.Reset();
+	Settings->Characters.Reset();
+	FYosypCharacterArtEntry Missing;
+	Missing.Key = TEXT("Police");
+	Missing.Mesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(TEXT("/Game/NotImported/SK_None.SK_None")));
+	Settings->Characters.Add(Missing);
 	const FVector Far(0.f, 0.f, -50000.f);
 	AYosypPolice* Placeholder = World->SpawnActor<AYosypPolice>(Far, FRotator::ZeroRotator);
 	TestNotEqual(TEXT("Police stays a placeholder without art"), YosypArtTest::MeshOf(Placeholder), Sphere);
+	if (Placeholder)
+	{
+		TestTrue(TEXT("Placeholder visible while the character is not imported"), YosypArtTest::BodyOf(Placeholder)->IsVisible());
+		TestNull(TEXT("No skeletal mesh while the character is not imported"), Placeholder->GetMesh()->GetSkeletalMeshAsset());
+	}
+	Settings->Characters.Reset();
 
 	// Поліція: загальний ключ, без підфарбовування.
 	FYosypArtEntry Entry;
@@ -83,7 +115,7 @@ bool FYosypArtTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Police uses art mesh"), YosypArtTest::MeshOf(Police), Sphere);
 	if (Police)
 	{
-		TestEqual(TEXT("Art scale"), Police->FindComponentByClass<UStaticMeshComponent>()->GetRelativeScale3D(), FVector(2.f));
+		TestEqual(TEXT("Art scale"), YosypArtTest::BodyOf(Police)->GetRelativeScale3D(), FVector(2.f));
 	}
 
 	AYosypFermenter* Fermenter = World->SpawnActorDeferred<AYosypFermenter>(AYosypFermenter::StaticClass(), FTransform(Far));
@@ -110,6 +142,7 @@ bool FYosypArtTest::RunTest(const FString& Parameters)
 		}
 	}
 	Settings->Art = Saved;
+	Settings->Characters = SavedCharacters;
 	return true;
 }
 

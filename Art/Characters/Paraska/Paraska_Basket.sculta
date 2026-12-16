@@ -1,0 +1,11 @@
+# Кошик баби Параски: окремий статичний меш (SM_Paraska_Basket), pivot у хваті (верх ручки), дно на Z = -0.36.
+_body = revolve([(0.0,0.0),(0.150,0.0),(0.175,0.05),(0.190,0.15),(0.195,0.17),(0.180,0.17),(0.172,0.06),(0.150,0.02),(0.0,0.02)], segs=24)
+_rim = torus(0.192, 0.014, segs=24, rings=8) | move(0, 0, 0.168)
+_handle = arc_tube(center=(0, 0, 0.16), rx=0.180, rz=0.20, start=0, end=180, r=0.013)
+_weave = [torus(0.176 + 0.012 * k, 0.008, segs=24, rings=6) | move(0, 0, 0.045 + 0.042 * k) for k in range(3)]
+_wicker = _body | add(_rim) | add(_handle) | add(_weave) | mat("wicker", color=(0.66,0.46,0.24))
+_cabbage = sphere(0.075, segs=14, rings=10) | scale(1, 1, 0.9) | move(-0.06, 0.03, 0.14) | mat("cabbage", color=(0.48,0.70,0.30))
+_beet = sphere(0.045, segs=12, rings=8) | move(0.07, -0.05, 0.13) | mat("beet", color=(0.50,0.10,0.20))
+_carrot = cone(0.022, 0.004, 0.20) | rot(0, 55, 20) | move(0.06, 0.06, 0.14) | mat("carrot", color=(0.95,0.48,0.10))
+_greens = union([cone(0.012, 0.003, 0.09) | rot(0, 55 + 18 * k, 20 + 25 * k) | move(0.155, 0.115, 0.215) | mat("greens", color=(0.25,0.55,0.18)) for k in range(3)])
+SM_Paraska_Basket = union([_wicker, _cabbage, _beet, _carrot, _greens]) | move(0, 0, -0.36) | smooth(angle=50)
