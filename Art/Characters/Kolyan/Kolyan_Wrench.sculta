@@ -1,0 +1,8 @@
+# Газовий ключ Коляна: півот у хваті (середина кулака), вісь +Z — від хвату до губок.
+# Червона ручка, сталева голова з гачком-губкою й рифленою гайкою; торець ручки трохи виступає з кулака.
+_handle = cyl(0.0160, 0.36, segs=10, z0=-0.060) | scale(1.0, 0.75, 1.0)
+_neck = cyl(0.0130, 0.050, segs=10, z0=0.300)
+_nut = cyl(0.0240, 0.028, segs=12, z0=0.318)
+_jaw = box(0.026, 0.030, 0.110, z0=0.330) | move(0.012, 0, 0) | bevel(all, 0.004)
+_hook = box(0.060, 0.030, 0.026, z0=0.414) | move(-0.012, 0, 0) | bevel(all, 0.004)
+SM_Kolyan_Wrench = union([_handle | mat("handle", color=(0.66,0.09,0.06), roughness=0.6), _neck | mat("steel", color=(0.55,0.56,0.58), metallic=0.8, roughness=0.4), _nut | mat("steel_dark", color=(0.36,0.37,0.39), metallic=0.8, roughness=0.5), _jaw | mat("steel", color=(0.55,0.56,0.58), metallic=0.8, roughness=0.4), _hook | mat("steel", color=(0.55,0.56,0.58), metallic=0.8, roughness=0.4)]) | smooth(angle=40)

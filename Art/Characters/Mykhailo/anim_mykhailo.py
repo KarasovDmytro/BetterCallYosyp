@@ -10,14 +10,20 @@ A_Mykhailo_<Name>.fbx поруч із SK_Mykhailo.fbx. Усі на місці, �
   Attack — удар ціпком згори (раз), починається й закінчується позою Angry;
   Hit    — отримав удар від Йосипа (раз): голова назад, похитнувся, знову Angry;
   Hopak  — ефект горілки з салом (цикл): присядка з викиданням ніг, ціпок над головою.
+  Woozy, SitDown, Sit, LieDown, Sleep, GetUp — «синька» від самогону: Shared/drunk_sleep_anims.py.
 
 Руки й ноги ставляться через aim()/leg_ik(): кістка повертається так, щоб її кінець дивився на точку (метри, простір
 персонажа: обличчя в -Y, ліва сторона +X, угору +Z). Повороти rot() — у «світових» осях відносно пози спокою батька:
   X- : стегно/плече вперед;  X+ : коліно згинається, корпус і голова нахиляються вперед;  Z+ : поворот уліво.
 """
 import math
+import os
+import sys
 import bpy
 from mathutils import Quaternion, Vector
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+import drunk_sleep_anims as drunk  # noqa: E402  (Woozy, SitDown, Sit, LieDown, Sleep, GetUp — «синька» від самогону)
 
 FPS = 30
 
@@ -313,6 +319,12 @@ def pose_hopak(p, t):
     p.arm("_l", (e[0], e[1], e[2] - drop), (w[0], w[1], w[2] - drop), (h[0], h[1], h[2] - drop))
 
 
+def _right_stand(p, t, fwd):
+    p.cane_arm((CANE_ELBOW[0], CANE_ELBOW[1] - fwd, CANE_ELBOW[2]))
+
+
+DRUNK = drunk.Char(k=1.0, butt=0.09, lie_z=0.57, prop_len=CANE_LEN, right_stand=_right_stand)
+
 POSES = dict(Idle=pose_idle, Talk=pose_talk, Angry=pose_angry, Hopak=pose_hopak)
 ONCE = dict(Attack=pose_attack, Hit=pose_hit)
 
@@ -336,6 +348,7 @@ def build(rig):
             p.key(f + 1)                                     # кадри 1..n+1; для циклу останній = перший
         act.use_fake_user = True
         actions[name] = act
+    drunk.build_into(p, DRUNK, "A_Mykhailo_", actions, p.key)
     # перевірка: кінчик ціпка на підлозі в Idle
     p.clear()
     legs_stand(p, 0.0)
@@ -359,7 +372,8 @@ def export(rig, actions, out_dir, fbx_kwargs):
     files = []
     for name, act in actions.items():
         rig.animation_data.action = act
-        sc.frame_start, sc.frame_end = 1, ANIMS[name]["frames"] + 1
+        frames = (ANIMS.get(name) or drunk.ANIMS[name])["frames"]
+        sc.frame_start, sc.frame_end = 1, frames + 1
         path = os.path.join(out_dir, "A_Mykhailo_%s.fbx" % name)
         kw = dict(fbx_kwargs)
         kw.update(filepath=path, object_types={"ARMATURE"}, bake_anim=True, bake_anim_use_all_actions=False,
@@ -367,6 +381,6 @@ def export(rig, actions, out_dir, fbx_kwargs):
                   bake_anim_step=1.0, bake_anim_simplify_factor=0.0, embed_textures=False, path_mode="AUTO")
         bpy.ops.export_scene.fbx(**{k: v for k, v in kw.items() if k in props})
         files.append(path)
-        print("ANIM", name, ANIMS[name]["frames"], "frames", "->", path, os.path.getsize(path), "bytes")
+        print("ANIM", name, frames, "frames", "->", path, os.path.getsize(path), "bytes")
     rig.animation_data.action = None
     return files
