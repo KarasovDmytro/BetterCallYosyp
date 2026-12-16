@@ -1,0 +1,215 @@
+#include "Production/YosypFermenter.h"
+
+#include "BetterCallYosyp.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/YosypDataLibrary.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "Inventory/YosypInventoryComponent.h"
+#include "Production/YosypStill.h"
+#include "TimerManager.h"
+#include "UObject/ConstructorHelpers.h"
+
+#define LOCTEXT_NAMESPACE "YosypFermenter"
+
+AYosypFermenter::AYosypFermenter()
+{
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (CylinderMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(CylinderMesh.Object);
+	}
+	// Заглушка: діжка діаметром 80 см і висотою 100 см.
+	Mesh->SetRelativeScale3D(FVector(0.8f, 0.8f, 1.f));
+	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 50.f));
+
+	DisplayName = LOCTEXT("DefaultName", "Чан");
+}
+
+void AYosypFermenter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!Still)
+	{
+		float BestDistSq = TNumericLimits<float>::Max();
+		for (TActorIterator<AYosypStill> It(GetWorld()); It; ++It)
+		{
+			const float DistSq = FVector::DistSquared(It->GetActorLocation(), GetActorLocation());
+			if (DistSq < BestDistSq)
+			{
+				BestDistSq = DistSq;
+				Still = *It;
+			}
+		}
+		UE_CLOG(!Still, LogYosyp, Warning, TEXT("%s: no still on the level, fermented braga will wait"), *GetName());
+	}
+	SetState(State);
+}
+
+void AYosypFermenter::SetState(EYosypFermenterState NewState)
+{
+	State = NewState;
+	FLinearColor Color(0.3f, 0.3f, 0.32f);
+	switch (State)
+	{
+	case EYosypFermenterState::Loaded:          Color = FLinearColor(0.1f, 0.25f, 0.6f); break;
+	case EYosypFermenterState::Fermenting:      Color = FLinearColor(0.75f, 0.55f, 0.05f); break;
+	case EYosypFermenterState::WaitingForStill: Color = FLinearColor(0.8f, 0.3f, 0.05f); break;
+	default: break;
+	}
+	NotifyStateChanged(Color);
+}
+
+AYosypFermenter::EAction AYosypFermenter::GetAction(const APawn* Interactor, FName& OutIngredient) const
+{
+	if (State != EYosypFermenterState::Empty && State != EYosypFermenterState::Loaded)
+	{
+		return EAction::None;
+	}
+
+	const UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
+	if (Inventory)
+	{
+		const FYosypItemStack Held = Inventory->GetSelectedStack();
+		const FYosypItemRow* Row = Held.IsEmpty() ? nullptr : UYosypDataLibrary::FindItemRow(Held.ItemId);
+		if (Row && Row->Category == EYosypItemCategory::Ingredient)
+		{
+			OutIngredient = Held.ItemId;
+			return EAction::AddIngredient;
+		}
+	}
+
+	if (State == EYosypFermenterState::Loaded)
+	{
+		return UYosypDataLibrary::FindRecipeByIngredients(Contents) ? EAction::StartFermentation : EAction::TakeBack;
+	}
+	return EAction::None;
+}
+
+FText AYosypFermenter::DescribeContents() const
+{
+	TArray<FString> Parts;
+	for (const TPair<FName, int32>& Pair : Contents)
+	{
+		Parts.Add(FString::Printf(TEXT("%s %d"), *UYosypDataLibrary::GetItemDisplayName(Pair.Key).ToString(), Pair.Value));
+	}
+	return FText::FromString(FString::Join(Parts, TEXT(", ")));
+}
+
+FText AYosypFermenter::GetInteractionPrompt_Implementation(APawn* Interactor) const
+{
+	switch (State)
+	{
+	case EYosypFermenterState::Fermenting:
+		return FText::Format(LOCTEXT("Fermenting", "{0}: брага бродить, ще {1}"),
+			DisplayName, FormatSeconds(GetTimerRemaining(FermentTimer)));
+	case EYosypFermenterState::WaitingForStill:
+		return FText::Format(LOCTEXT("Waiting", "{0}: брага готова, чекає на вільний апарат"), DisplayName);
+	default:
+		break;
+	}
+
+	FName Ingredient;
+	const EAction Action = GetAction(Interactor, Ingredient);
+	if (Action == EAction::AddIngredient)
+	{
+		const FText Add = FText::Format(LOCTEXT("Add", "Засипати в чан: {0}"), UYosypDataLibrary::GetItemDisplayName(Ingredient));
+		return Contents.IsEmpty() ? Add : FText::Format(LOCTEXT("AddWithContents", "{0}  (у чані: {1})"), Add, DescribeContents());
+	}
+	if (Action == EAction::StartFermentation)
+	{
+		const FYosypRecipeRow* Recipe = UYosypDataLibrary::FindRecipeByIngredients(Contents);
+		return FText::Format(LOCTEXT("Start", "Запустити бродіння: {0}  (у чані: {1})"),
+			UYosypDataLibrary::GetItemDisplayName(Recipe->Product), DescribeContents());
+	}
+	if (Action == EAction::TakeBack)
+	{
+		return FText::Format(LOCTEXT("TakeBack", "Невідома суміш, забрати назад  (у чані: {0})"), DescribeContents());
+	}
+	return FText::Format(LOCTEXT("Empty", "{0}: порожній — візьми інгредієнт у руку"), DisplayName);
+}
+
+void AYosypFermenter::Interact_Implementation(APawn* Interactor)
+{
+	UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
+	FName Ingredient;
+	switch (GetAction(Interactor, Ingredient))
+	{
+	case EAction::AddIngredient:
+		if (Inventory && Inventory->RemoveFromSlot(Inventory->GetSelectedIndex(), 1) == 1)
+		{
+			Contents.FindOrAdd(Ingredient) += 1;
+			SetState(EYosypFermenterState::Loaded);
+		}
+		break;
+
+	case EAction::StartFermentation:
+	{
+		UYosypDataLibrary::FindRecipeByIngredients(Contents, &BatchRecipe);
+		Contents.Reset();
+		const float Duration = UYosypDataLibrary::GetBalanceValue(TEXT("FermentationSeconds"), 120.f);
+		GetWorldTimerManager().SetTimer(FermentTimer, this, &AYosypFermenter::FinishFermentation, FMath::Max(0.1f, Duration));
+		SetState(EYosypFermenterState::Fermenting);
+		UE_LOG(LogYosyp, Log, TEXT("%s: fermenting %s for %.0f s"), *GetName(), *BatchRecipe.ToString(), Duration);
+		break;
+	}
+
+	case EAction::TakeBack:
+		if (Inventory)
+		{
+			// Що не влізло в інвентар, лишається в чані.
+			for (auto It = Contents.CreateIterator(); It; ++It)
+			{
+				It.Value() -= Inventory->AddItem(It.Key(), It.Value());
+				if (It.Value() <= 0)
+				{
+					It.RemoveCurrent();
+				}
+			}
+			SetState(Contents.IsEmpty() ? EYosypFermenterState::Empty : EYosypFermenterState::Loaded);
+		}
+		break;
+
+	default:
+		break;
+	}
+}
+
+void AYosypFermenter::FinishFermentation()
+{
+	GetWorldTimerManager().ClearTimer(FermentTimer);
+	SetState(EYosypFermenterState::WaitingForStill);
+	TryTransferToStill();
+}
+
+void AYosypFermenter::TryTransferToStill()
+{
+	if (State != EYosypFermenterState::WaitingForStill)
+	{
+		return;
+	}
+	if (Still && Still->StartDistillation(BatchRecipe, /*Quality*/ 0))
+	{
+		BatchRecipe = NAME_None;
+		GetWorldTimerManager().ClearTimer(RetryTransferTimer);
+		SetState(EYosypFermenterState::Empty);
+		return;
+	}
+	// Апарат зайнятий: перевіряємо щосекунди, поки не звільниться.
+	if (!GetWorldTimerManager().IsTimerActive(RetryTransferTimer))
+	{
+		GetWorldTimerManager().SetTimer(RetryTransferTimer, this, &AYosypFermenter::TryTransferToStill, 1.f, /*bLoop*/ true);
+	}
+}
+
+void AYosypFermenter::FinishTimerNow()
+{
+	if (State == EYosypFermenterState::Fermenting)
+	{
+		FinishFermentation();
+	}
+}
+
+#undef LOCTEXT_NAMESPACE

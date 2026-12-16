@@ -1,0 +1,146 @@
+#include "Production/YosypStill.h"
+
+#include "BetterCallYosyp.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/YosypDataLibrary.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/Pawn.h"
+#include "Inventory/YosypInventoryComponent.h"
+#include "TimerManager.h"
+#include "UObject/ConstructorHelpers.h"
+
+#define LOCTEXT_NAMESPACE "YosypStill"
+
+namespace
+{
+	const FName EmptyBottleId(TEXT("EmptyBottle"));
+}
+
+AYosypStill::AYosypStill()
+{
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (CubeMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(CubeMesh.Object);
+	}
+	// Заглушка 60 x 60 x 120 см, що стоїть на підлозі.
+	Mesh->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.2f));
+	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
+
+	DisplayName = LOCTEXT("DefaultName", "Апарат");
+}
+
+void AYosypStill::BeginPlay()
+{
+	Super::BeginPlay();
+	SetState(State);
+}
+
+void AYosypStill::SetState(EYosypStillState NewState)
+{
+	State = NewState;
+	FLinearColor Color(0.3f, 0.3f, 0.32f);
+	switch (State)
+	{
+	case EYosypStillState::Distilling:    Color = FLinearColor(0.7f, 0.15f, 0.05f); break;
+	case EYosypStillState::ReadyToBottle: Color = FLinearColor(0.1f, 0.6f, 0.15f); break;
+	default: break;
+	}
+	NotifyStateChanged(Color);
+}
+
+bool AYosypStill::StartDistillation(FName RecipeId, int32 InQuality)
+{
+	const FYosypRecipeRow* Recipe = UYosypDataLibrary::FindRecipe(RecipeId);
+	if (!CanAcceptBatch() || !Recipe)
+	{
+		return false;
+	}
+	Product = Recipe->Product;
+	BottlesLeft = Recipe->Bottles;
+	Quality = InQuality;
+
+	const float Duration = UYosypDataLibrary::GetBalanceValue(TEXT("DistillationSeconds"), 30.f);
+	GetWorldTimerManager().SetTimer(DistillTimer, this, &AYosypStill::FinishDistillation, FMath::Max(0.1f, Duration));
+	SetState(EYosypStillState::Distilling);
+	UE_LOG(LogYosyp, Log, TEXT("%s: distilling %s (%d bottles)"), *GetName(), *Product.ToString(), BottlesLeft);
+	return true;
+}
+
+void AYosypStill::FinishDistillation()
+{
+	GetWorldTimerManager().ClearTimer(DistillTimer);
+	SetState(EYosypStillState::ReadyToBottle);
+	UE_LOG(LogYosyp, Log, TEXT("%s: %s ready to bottle"), *GetName(), *Product.ToString());
+}
+
+void AYosypStill::FinishTimerNow()
+{
+	if (State == EYosypStillState::Distilling)
+	{
+		FinishDistillation();
+	}
+}
+
+FText AYosypStill::GetInteractionPrompt_Implementation(APawn* Interactor) const
+{
+	const FText ProductName = UYosypDataLibrary::GetItemDisplayName(Product);
+	switch (State)
+	{
+	case EYosypStillState::Distilling:
+		return FText::Format(LOCTEXT("Distilling", "{0}: жене {1}, ще {2}"),
+			DisplayName, ProductName, FormatSeconds(GetTimerRemaining(DistillTimer)));
+
+	case EYosypStillState::ReadyToBottle:
+	{
+		const UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
+		const int32 Empty = Inventory ? Inventory->CountItem(EmptyBottleId) : 0;
+		if (Empty == 0)
+		{
+			return FText::Format(LOCTEXT("NeedBottles", "{0}: {1} готова ({2} пл.) — потрібні порожні пляшки"),
+				DisplayName, ProductName, BottlesLeft);
+		}
+		if (Inventory->GetRoomFor(Product, Quality) == 0)
+		{
+			return FText::Format(LOCTEXT("NoRoom", "{0}: {1} готова — немає місця в інвентарі"), DisplayName, ProductName);
+		}
+		return FText::Format(LOCTEXT("Bottle", "Розлити {0}: {1} пл. (порожніх: {2})"),
+			ProductName, FMath::Min(BottlesLeft, Empty), Empty);
+	}
+
+	default:
+		return FText::Format(LOCTEXT("Idle", "{0}: порожній, чекає на брагу з чана"), DisplayName);
+	}
+}
+
+void AYosypStill::Interact_Implementation(APawn* Interactor)
+{
+	UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
+	if (State != EYosypStillState::ReadyToBottle || !Inventory)
+	{
+		return;
+	}
+
+	// Пляшка за пляшкою: порожню забираємо, повну кладемо. Якщо повна не влізла — повертаємо порожню.
+	int32 Filled = 0;
+	while (BottlesLeft > 0 && Inventory->RemoveItem(EmptyBottleId, 1))
+	{
+		if (Inventory->AddItem(Product, 1, Quality) == 0)
+		{
+			Inventory->AddItem(EmptyBottleId, 1);
+			break;
+		}
+		--BottlesLeft;
+		++Filled;
+	}
+	UE_LOG(LogYosyp, Log, TEXT("%s: bottled %d %s, %d left"), *GetName(), Filled, *Product.ToString(), BottlesLeft);
+
+	if (BottlesLeft == 0)
+	{
+		Product = NAME_None;
+		Quality = 0;
+		SetState(EYosypStillState::Idle);
+	}
+}
+
+#undef LOCTEXT_NAMESPACE
