@@ -17,6 +17,7 @@
 #include "Player/YosypInteractionComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypTimeSubsystem.h"
+#include "Save/YosypSaveSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YosypHUD"
 
@@ -73,6 +74,12 @@ void AYosypHUD::DrawHUD()
 	{
 		DrawMoney(*Character);
 		DrawDaySummary();
+		return;
+	}
+
+	if (Character->IsPauseMenuOpen())
+	{
+		DrawPauseMenu(*Character);
 		return;
 	}
 
@@ -357,6 +364,43 @@ void AYosypHUD::DrawClock()
 		DrawLine(FText::Format(LOCTEXT("Clock", "День {0} · {1} · {2}"), Time->GetDay(), Time->GetClockText(),
 			UYosypTimeSubsystem::GetPeriodName(Time->GetPeriod())), FVector2D(32.f, 28.f + FontSize * 1.8f), TextColor);
 	}
+}
+
+void AYosypHUD::DrawPauseMenu(const AYosypCharacter& Character)
+{
+	FCanvasTileItem Backdrop(FVector2D::ZeroVector, FVector2D(Canvas->ClipX, Canvas->ClipY), FLinearColor(0.f, 0.f, 0.f, 0.75f));
+	Backdrop.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Backdrop);
+
+	const float X = Canvas->ClipX * 0.5f;
+	float Y = Canvas->ClipY * 0.3f;
+	const float Step = FontSize * 2.f;
+	DrawLine(LOCTEXT("PauseTitle", "Пауза"), FVector2D(X, Y), HighlightColor, true, FontSize + 10);
+	Y += Step * 1.5f;
+	if (const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this))
+	{
+		DrawLine(FText::Format(LOCTEXT("PauseDay", "День {0}, {1}"), Time->GetDay(), Time->GetClockText()), FVector2D(X, Y), TextColor, true);
+		Y += Step * 1.5f;
+	}
+	const UYosypSaveSubsystem* Save = UYosypSaveSubsystem::Get(this);
+	DrawLine(LOCTEXT("PauseResume", "[Esc / P]  Продовжити"), FVector2D(X, Y), TextColor, true);
+	Y += Step;
+	DrawLine(LOCTEXT("PauseSave", "[1]  Зберегти"), FVector2D(X, Y), TextColor, true);
+	Y += Step;
+	DrawLine(LOCTEXT("PauseLoad", "[2]  Завантажити останнє збереження"), FVector2D(X, Y),
+		Save && Save->HasSave() ? TextColor : FLinearColor(0.5f, 0.5f, 0.5f), true);
+	Y += Step;
+	DrawLine(LOCTEXT("PauseNew", "[3]  Нова гра"), FVector2D(X, Y),
+		Character.IsNewGamePending() ? FLinearColor(1.f, 0.45f, 0.35f) : TextColor, true);
+	Y += Step;
+	DrawLine(LOCTEXT("PauseQuit", "[4]  Зберегти й вийти"), FVector2D(X, Y), TextColor, true);
+	Y += Step * 1.5f;
+	if (!Character.GetPauseMenuMessage().IsEmpty())
+	{
+		DrawLine(Character.GetPauseMenuMessage(), FVector2D(X, Y), HighlightColor, true);
+		Y += Step;
+	}
+	DrawLine(LOCTEXT("PauseAutosave", "Гра зберігається сама на початку кожного дня."), FVector2D(X, Y), FLinearColor(0.6f, 0.6f, 0.6f), true);
 }
 
 void AYosypHUD::DrawDaySummary()

@@ -44,6 +44,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Reputation")
 	void SetReputation(int32 NewReputation);
 
+	/** Відновити зі збереження (F-09). */
+	void RestoreState(int32 InReputation, int32 InDeltaToday);
+
 	/** Обнулити денну статистику; викликається на початку нового дня. */
 	void ResetDailyStats() { DeltaToday = 0; }
 

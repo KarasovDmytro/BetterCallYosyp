@@ -61,6 +61,11 @@ public:
 	/** Провалено. Репутацію знімає той, хто викликає. */
 	void FailOrder(int32 OrderId);
 
+	/** Відновити зі збереження (F-09); замовлення дня вже не генеруються. */
+	void RestoreState(const TArray<FYosypOrder>& InOrders, int32 InNextId, int32 InCompletedToday, int32 InFailedToday);
+
+	int32 GetNextId() const { return NextId; }
+
 	/** Кінець дня: усе недоставлене провалено (−RepOrderMissed). */
 	void ExpireAll();
 

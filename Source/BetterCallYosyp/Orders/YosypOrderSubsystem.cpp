@@ -277,3 +277,14 @@ const FYosypOrder* UYosypOrderSubsystem::GetLastReceived(float& OutWorldTime) co
 	OutWorldTime = LastReceivedTime;
 	return FindOrder(LastReceivedId);
 }
+
+void UYosypOrderSubsystem::RestoreState(const TArray<FYosypOrder>& InOrders, int32 InNextId, int32 InCompletedToday, int32 InFailedToday)
+{
+	bNeedsGeneration = false;
+	Orders = InOrders;
+	NextId = FMath::Max(InNextId, 1);
+	CompletedToday = InCompletedToday;
+	FailedToday = InFailedToday;
+	LastReceivedId = INDEX_NONE;
+	OnOrdersChanged.Broadcast();
+}

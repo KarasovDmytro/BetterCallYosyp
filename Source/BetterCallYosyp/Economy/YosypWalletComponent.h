@@ -40,6 +40,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Money")
 	int32 GetSpentToday() const { return SpentToday; }
 
+	/** Відновити зі збереження (F-09). */
+	void RestoreState(int32 InMoney, int32 InEarnedToday, int32 InSpentToday);
+
 	/** Обнулити денну статистику; викликається на початку нового дня. */
 	void ResetDailyStats() { EarnedToday = 0; SpentToday = 0; }
 

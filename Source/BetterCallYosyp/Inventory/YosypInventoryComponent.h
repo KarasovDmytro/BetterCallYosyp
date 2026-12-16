@@ -53,6 +53,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Inventory")
 	void Clear();
 
+	/** Відновити зі збереження (F-09). Зайві слоти відкидаються, відсутні — порожні. */
+	void RestoreState(const TArray<FYosypItemStack>& InSlots, int32 InSelectedIndex);
+
 	// --- Предмет у руці ---
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Inventory")

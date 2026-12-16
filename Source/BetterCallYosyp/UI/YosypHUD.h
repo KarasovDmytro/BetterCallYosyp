@@ -63,6 +63,7 @@ private:
 	void DrawOrderNotification();
 	void DrawBargain(const AYosypCharacter& Character);
 	void DrawDaySummary();
+	void DrawPauseMenu(const AYosypCharacter& Character);
 	void DrawPanel(FVector2D Origin, FVector2D Size);
 	void DrawBar(FVector2D Origin, FVector2D Size, float Fraction, const FLinearColor& Color);
 	void DrawHealth(const AYosypCharacter& Character);

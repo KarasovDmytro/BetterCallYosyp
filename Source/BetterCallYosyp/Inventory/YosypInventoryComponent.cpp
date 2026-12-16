@@ -182,3 +182,13 @@ void UYosypInventoryComponent::SelectNext(int32 Direction)
 	const int32 Step = Direction > 0 ? 1 : -1;
 	SelectSlot((SelectedIndex + Step + Num) % Num);
 }
+
+void UYosypInventoryComponent::RestoreState(const TArray<FYosypItemStack>& InSlots, int32 InSelectedIndex)
+{
+	for (int32 Index = 0; Index < Slots.Num(); ++Index)
+	{
+		Slots[Index] = InSlots.IsValidIndex(Index) && UYosypDataLibrary::FindItemRow(InSlots[Index].ItemId) ? InSlots[Index] : FYosypItemStack();
+	}
+	OnInventoryChanged.Broadcast();
+	SelectSlot(FMath::Clamp(InSelectedIndex, 0, Slots.Num() - 1));
+}

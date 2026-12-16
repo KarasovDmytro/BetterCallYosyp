@@ -20,6 +20,9 @@
 #include "Player/YosypInteractionComponent.h"
 #include "UI/YosypHUD.h"
 #include "World/YosypTimeSubsystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Save/YosypSaveSubsystem.h"
 
 AYosypCharacter::AYosypCharacter()
 {
@@ -89,6 +92,13 @@ void AYosypCharacter::EnsureDefaultInput()
 	if (!BargainNeighborlyAction) { BargainNeighborlyAction = MakeAction(TEXT("IA_BargainNeighborly"), EInputActionValueType::Boolean); }
 	if (!BargainFairAction) { BargainFairAction = MakeAction(TEXT("IA_BargainFair"), EInputActionValueType::Boolean); }
 	if (!BargainGreedyAction) { BargainGreedyAction = MakeAction(TEXT("IA_BargainGreedy"), EInputActionValueType::Boolean); }
+	if (!PauseAction) { PauseAction = MakeAction(TEXT("IA_Pause"), EInputActionValueType::Boolean); }
+	if (!MenuOption4Action) { MenuOption4Action = MakeAction(TEXT("IA_MenuOption4"), EInputActionValueType::Boolean); }
+	// Меню паузи працює, коли гра на паузі: клавіші 1–4 і Esc мають спрацьовувати й тоді.
+	for (UInputAction* Action : { BargainNeighborlyAction.Get(), BargainFairAction.Get(), BargainGreedyAction.Get(), PauseAction.Get(), MenuOption4Action.Get() })
+	{
+		Action->bTriggerWhenPaused = true;
+	}
 
 	if (DefaultMappingContext)
 	{
@@ -127,6 +137,9 @@ void AYosypCharacter::EnsureDefaultInput()
 	Context->MapKey(BargainNeighborlyAction, EKeys::One);
 	Context->MapKey(BargainFairAction, EKeys::Two);
 	Context->MapKey(BargainGreedyAction, EKeys::Three);
+	Context->MapKey(PauseAction, EKeys::Escape); // у PIE Esc зупиняє гру — там користуйся P
+	Context->MapKey(PauseAction, EKeys::P);
+	Context->MapKey(MenuOption4Action, EKeys::Four);
 
 	DefaultMappingContext = Context;
 }
@@ -178,6 +191,8 @@ void AYosypCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	Input->BindAction(BargainNeighborlyAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseNeighborly);
 	Input->BindAction(BargainFairAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseFair);
 	Input->BindAction(BargainGreedyAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseGreedy);
+	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AYosypCharacter::TogglePauseMenu);
+	Input->BindAction(MenuOption4Action, ETriggerEvent::Started, this, &AYosypCharacter::ChooseMenuOption4);
 }
 
 void AYosypCharacter::Move(const FInputActionValue& Value)
@@ -245,17 +260,85 @@ void AYosypCharacter::TogglePhone()
 
 void AYosypCharacter::ChooseNeighborly()
 {
-	Bargain->Choose(EYosypBargainOption::Neighborly);
+	if (bPauseMenuOpen) { ChoosePauseOption(1); return; }
+	if (!GetWorld()->IsPaused()) { Bargain->Choose(EYosypBargainOption::Neighborly); }
 }
 
 void AYosypCharacter::ChooseFair()
 {
-	Bargain->Choose(EYosypBargainOption::Fair);
+	if (bPauseMenuOpen) { ChoosePauseOption(2); return; }
+	if (!GetWorld()->IsPaused()) { Bargain->Choose(EYosypBargainOption::Fair); }
 }
 
 void AYosypCharacter::ChooseGreedy()
 {
-	Bargain->Choose(EYosypBargainOption::Greedy);
+	if (bPauseMenuOpen) { ChoosePauseOption(3); return; }
+	if (!GetWorld()->IsPaused()) { Bargain->Choose(EYosypBargainOption::Greedy); }
+}
+
+void AYosypCharacter::ChooseMenuOption4()
+{
+	if (bPauseMenuOpen) { ChoosePauseOption(4); }
+}
+
+void AYosypCharacter::TogglePauseMenu()
+{
+	const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
+	if (Time && Time->IsShowingSummary())
+	{
+		return; // підсумок дня — своя пауза, з неї виходять клавішею E
+	}
+	bPauseMenuOpen = !bPauseMenuOpen;
+	bConfirmNewGame = false;
+	PauseMenuMessage = FText::GetEmpty();
+	if (bPauseMenuOpen)
+	{
+		Bargain->Cancel();
+	}
+	UGameplayStatics::SetGamePaused(this, bPauseMenuOpen);
+}
+
+void AYosypCharacter::ChoosePauseOption(int32 Option)
+{
+	if (!bPauseMenuOpen)
+	{
+		return;
+	}
+	UYosypSaveSubsystem* Save = UYosypSaveSubsystem::Get(this);
+	const bool bWasConfirming = bConfirmNewGame;
+	bConfirmNewGame = false;
+	switch (Option)
+	{
+	case 1:
+		PauseMenuMessage = Save && Save->SaveGame()
+			? NSLOCTEXT("YosypMenu", "Saved", "Збережено.")
+			: NSLOCTEXT("YosypMenu", "SaveFailed", "Не вдалося зберегти.");
+		break;
+	case 2:
+		PauseMenuMessage = Save && Save->LoadGame()
+			? NSLOCTEXT("YosypMenu", "Loaded", "Завантажено останнє збереження.")
+			: NSLOCTEXT("YosypMenu", "NoSave", "Збереження немає.");
+		break;
+	case 3:
+		if (bWasConfirming && Save)
+		{
+			bPauseMenuOpen = false;
+			Save->StartNewGame();
+			return;
+		}
+		bConfirmNewGame = true;
+		PauseMenuMessage = NSLOCTEXT("YosypMenu", "ConfirmNewGame", "Увесь прогрес буде втрачено. Натисни 3 ще раз.");
+		break;
+	case 4:
+		if (Save)
+		{
+			Save->SaveGame();
+		}
+		UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false);
+		break;
+	default:
+		break;
+	}
 }
 
 void AYosypCharacter::ToggleInventory()

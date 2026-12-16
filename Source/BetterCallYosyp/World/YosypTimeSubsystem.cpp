@@ -12,6 +12,7 @@
 #include "Orders/YosypReputationSubsystem.h"
 #include "Player/YosypHealthComponent.h"
 #include "Police/YosypPoliceSubsystem.h"
+#include "Save/YosypSaveSubsystem.h"
 #include "Production/YosypEquipmentBase.h"
 #include "World/YosypBed.h"
 
@@ -98,6 +99,12 @@ void UYosypTimeSubsystem::SetHour(float NewHour)
 	ApplyHour(NewHour < DayStart ? NewHour + 24.f : NewHour);
 }
 
+void UYosypTimeSubsystem::RestoreState(int32 InDay, float InHour)
+{
+	Day = FMath::Max(1, InDay);
+	ApplyHour(FMath::Clamp(InHour, DayStart, DayEnd - 0.01f));
+}
+
 FText UYosypTimeSubsystem::GetClockText() const
 {
 	const int32 TotalMinutes = FMath::FloorToInt(Hour * 60.f);
@@ -181,7 +188,6 @@ void UYosypTimeSubsystem::StartNextDay()
 		It->ResetCooldown();
 	}
 
-	// TODO(F-09): автозбереження на початку дня.
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (UYosypWalletComponent* Wallet = Player ? Player->FindComponentByClass<UYosypWalletComponent>() : nullptr)
 	{
@@ -204,6 +210,10 @@ void UYosypTimeSubsystem::StartNextDay()
 		Orders->GenerateForDay(); // нові дзвінки: хто й що замовить сьогодні
 	}
 	MovePlayerToBed();
+	if (UYosypSaveSubsystem* Save = UYosypSaveSubsystem::Get(this))
+	{
+		Save->SaveGame(); // F-09: автозбереження на початку нового дня
+	}
 
 	UGameplayStatics::SetGamePaused(this, false);
 	UE_LOG(LogYosyp, Log, TEXT("Day %d started"), Day);

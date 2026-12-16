@@ -43,6 +43,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Health")
 	void ApplyDamage(int32 Amount, EYosypDamageSource Source);
 
+	/** Відновити зі збереження (F-09). */
+	void RestoreState(int32 InHealth);
+
 	/** Повне здоров'я (новий день). */
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Health")
 	void RestoreFull();
