@@ -111,6 +111,9 @@ public:
 	/** Йосип ударив клієнта (ЛКМ). */
 	void ReceivePunch(APawn* Attacker);
 
+	/** Скільки ударів у відповідь уже отримав агресивний клієнт (до ClientHitsToCalm). */
+	int32 GetPunchesTaken() const { return PunchesTaken; }
+
 	/** Заспокоївся: більше не б'ється. */
 	void CalmDown();
 

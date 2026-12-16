@@ -2,6 +2,8 @@
 
 #include "BetterCallYosyp.h"
 #include "Camera/CameraComponent.h"
+#include "Player/YosypCombatFeedbackSubsystem.h"
+#include "Player/YosypHandsComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -26,6 +28,8 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Save/YosypSaveSubsystem.h"
 #include "World/YosypPrologueSubsystem.h"
+
+#define LOCTEXT_NAMESPACE "YosypCharacter"
 
 AYosypCharacter::AYosypCharacter()
 {
@@ -52,6 +56,7 @@ AYosypCharacter::AYosypCharacter()
 	Bargain = CreateDefaultSubobject<UYosypBargainComponent>(TEXT("Bargain"));
 	Health = CreateDefaultSubobject<UYosypHealthComponent>(TEXT("Health"));
 	Placement = CreateDefaultSubobject<UYosypPlacementComponent>(TEXT("Placement"));
+	Hands = CreateDefaultSubobject<UYosypHandsComponent>(TEXT("Hands"));
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = WalkSpeed;
@@ -417,7 +422,8 @@ void AYosypCharacter::DoPunch()
 		return;
 	}
 	LastPunchTime = Now;
-	Punch();
+	const AActor* Target = Punch();
+	Hands->PlayPunch(Target != nullptr);
 }
 
 AActor* AYosypCharacter::Punch()
@@ -438,17 +444,51 @@ AActor* AYosypCharacter::Punch()
 		return nullptr;
 	}
 	AActor* Target = Hit.GetActor();
+	// Над головою — скільки ще бити: до оглушення поліцейського чи до того, як заспокоїться клієнт.
+	FText Label;
+	FLinearColor LabelColor(1.f, 0.9f, 0.3f);
 	if (AYosypPolice* Police = Cast<AYosypPolice>(Target))
 	{
 		Police->ReceivePunch(this);
+		if (Police->GetState() == EYosypPoliceState::Stunned)
+		{
+			Label = LOCTEXT("PoliceStunned", "Оглушено!");
+			LabelColor = FLinearColor(0.4f, 0.8f, 1.f);
+		}
+		else
+		{
+			Label = FText::Format(LOCTEXT("PoliceHits", "Удар {0}/{1}"), Police->GetPunchesTaken(),
+				FMath::Max(1, FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("PoliceHitsToStun"), 2.f))));
+		}
 	}
 	else if (AYosypClient* Client = Cast<AYosypClient>(Target))
 	{
+		const bool bWasAggressive = Client->IsAggressive();
+		const int32 PunchesBefore = Client->GetPunchesTaken();
 		Client->ReceivePunch(this);
+		if (!bWasAggressive && Client->IsAggressive())
+		{
+			Label = LOCTEXT("ClientAngry", "Розлютився!");
+			LabelColor = FLinearColor(1.f, 0.25f, 0.2f);
+		}
+		else if (bWasAggressive && !Client->IsAggressive())
+		{
+			Label = LOCTEXT("ClientCalm", "Заспокоївся");
+			LabelColor = FLinearColor(0.4f, 0.9f, 0.4f);
+		}
+		else if (Client->GetPunchesTaken() != PunchesBefore)
+		{
+			Label = FText::Format(LOCTEXT("ClientHits", "Удар {0}/{1}"), Client->GetPunchesTaken(),
+				FMath::Max(1, FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("ClientHitsToCalm"), 3.f))));
+		}
 	}
 	else
 	{
 		return nullptr;
+	}
+	if (UYosypCombatFeedbackSubsystem* Feedback = UYosypCombatFeedbackSubsystem::Get(this))
+	{
+		Feedback->OnPunchLanded(Target, this, Label, LabelColor);
 	}
 	UE_LOG(LogYosyp, Log, TEXT("Punched %s"), *Target->GetName());
 	return Target;
@@ -481,3 +521,5 @@ void AYosypCharacter::HandleHealthDepleted(EYosypDamageSource Source)
 		Time->EndDay(bArrested ? EYosypDayEndReason::Arrested : EYosypDayEndReason::Hospital, MoneyLost, Confiscated);
 	}
 }
+
+#undef LOCTEXT_NAMESPACE

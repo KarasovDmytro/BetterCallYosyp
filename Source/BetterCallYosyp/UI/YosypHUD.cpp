@@ -5,6 +5,8 @@
 #include "Economy/YosypWalletComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
+#include "Player/YosypCombatFeedbackSubsystem.h"
+#include "Player/YosypHandsComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Inventory/YosypInventoryComponent.h"
 #include "Orders/YosypBargainComponent.h"
@@ -119,9 +121,11 @@ void AYosypHUD::DrawHUD()
 	{
 		// Новий інтерфейс малює UMG; тут лишаються лише підписи над головами клієнтів (прив'язані до світу).
 		DrawDrinkEffects();
+		DrawCombatFeedback();
 		return;
 	}
 
+	DrawCombatFeedback();
 	const FVector2D Center(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
 
 	// Приціл: квадрат 4x4 px у центрі екрана.
@@ -366,6 +370,62 @@ void AYosypHUD::DrawDrinkEffects()
 		{
 			DrawLine(Effect->GetLabel(), FVector2D(Screen.X, Screen.Y), FLinearColor(1.f, 0.85f, 0.2f), true, FontSize + 4);
 		}
+	}
+}
+
+void AYosypHUD::DrawCombatFeedback()
+{
+	const APawn* Pawn = PlayerOwner ? PlayerOwner->GetPawn() : nullptr;
+	const float Now = GetWorld()->GetTimeSeconds();
+
+	if (const UYosypCombatFeedbackSubsystem* Feedback = UYosypCombatFeedbackSubsystem::Get(this))
+	{
+		for (const FYosypCombatLabel& Label : Feedback->GetLabels())
+		{
+			const AActor* Target = Label.Target.Get();
+			if (!Target)
+			{
+				continue;
+			}
+			// Підпис спливає вгору й тане.
+			const float Age = (Now - Label.StartTime) / UYosypCombatFeedbackSubsystem::LabelSeconds;
+			const FVector Screen = Project(Target->GetActorLocation() + FVector(0.f, 0.f, 100.f + 60.f * Age));
+			if (Screen.Z > 0.f)
+			{
+				// Ціль поруч — голова вилазить за верх екрана; підпис тримаємо під банером погоні.
+				FLinearColor Color = Label.Color;
+				Color.A = 1.f - FMath::Square(FMath::Clamp(Age, 0.f, 1.f));
+				DrawLine(Label.Text, FVector2D(Screen.X, FMath::Max(Screen.Y, Canvas->ClipY * 0.14f)), Color, true, FontSize + 8);
+			}
+		}
+	}
+
+	const UYosypHandsComponent* Hands = Pawn ? Pawn->FindComponentByClass<UYosypHandsComponent>() : nullptr;
+	const float Alpha = Hands ? Hands->GetHurtAlpha() : 0.f;
+	if (Alpha <= 0.01f)
+	{
+		return;
+	}
+	// Червона віньєтка: смуги від країв екрана до центру, що слабшають.
+	const float W = Canvas->ClipX;
+	const float H = Canvas->ClipY;
+	const int32 Steps = 48;
+	const float Depth = FMath::Min(W, H) * 0.22f;
+	for (int32 Step = 0; Step < Steps; ++Step)
+	{
+		const float Inset = Depth * Step / Steps;
+		const float Thick = Depth / Steps;
+		const FLinearColor Color(0.75f, 0.f, 0.f, Alpha * 0.5f * FMath::Square(1.f - float(Step) / Steps));
+		auto Tile = [this, &Color](float X, float Y, float TileW, float TileH)
+		{
+			FCanvasTileItem Item(FVector2D(X, Y), FVector2D(TileW, TileH), Color);
+			Item.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Item);
+		};
+		Tile(Inset, Inset, W - 2.f * Inset, Thick);
+		Tile(Inset, H - Inset - Thick, W - 2.f * Inset, Thick);
+		Tile(Inset, Inset + Thick, Thick, H - 2.f * (Inset + Thick));
+		Tile(W - Inset - Thick, Inset + Thick, Thick, H - 2.f * (Inset + Thick));
 	}
 }
 

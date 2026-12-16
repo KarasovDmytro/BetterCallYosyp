@@ -22,6 +22,10 @@
 #include "Production/YosypFermenter.h"
 #include "Production/YosypRecipeBookSubsystem.h"
 #include "Production/YosypStill.h"
+#include "Player/YosypHandsComponent.h"
+#include "Player/YosypHealthComponent.h"
+#include "Police/YosypPolice.h"
+#include "Engine/StaticMesh.h"
 #include "World/YosypBed.h"
 #include "World/YosypItemPickup.h"
 #include "Tests/AutomationCommon.h"
@@ -210,6 +214,51 @@ bool FYosypUIScreensTest::RunTest(const FString& Parameters)
 	{
 		Yosyp()->GetController()->SetControlRotation(FRotator(-35.f, Forward.Rotation().Yaw, 0.f));
 	}, TEXT("13_items_close"));
+
+	// Бійка: кулак у випаді, поліцейський червоніє, над ним «Удар 1/2»; потім Йосипа б'ють — червона віньєтка.
+	static TWeakObjectPtr<AYosypPolice> Target;
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([]()
+	{
+		AYosypCharacter* Player = Yosyp();
+		FVector Eye;
+		FRotator View;
+		Player->GetActorEyesViewPoint(Eye, View);
+		const FVector Ahead = FRotator(0.f, View.Yaw, 0.f).Vector();
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Target = GetScreensWorld()->SpawnActor<AYosypPolice>(Eye + Ahead * 130.f - FVector(0.f, 0.f, 60.f), FRotator(0.f, View.Yaw + 180.f, 0.f), Params);
+		Player->GetController()->SetControlRotation(FRotator(-8.f, View.Yaw, 0.f));
+		Player->GetInventory()->SelectSlot(0);
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([]()
+	{
+		Yosyp()->GetController()->SetControlRotation((Target->GetActorLocation() + FVector(0.f, 0.f, 50.f) - Yosyp()->GetPawnViewLocation()).Rotation());
+		Yosyp()->GetHands()->PlayPunch(Yosyp()->Punch() != nullptr);
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.06f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([]() { Shot(TEXT("14_punch")); return true; }));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.8f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([]()
+	{
+		Yosyp()->GetHealth()->ApplyDamage(25, EYosypDamageSource::Client);
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.12f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([]() { Shot(TEXT("15_hurt")); return true; }));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.6f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([]()
+	{
+		Yosyp()->GetHealth()->RestoreFull();
+		if (Target.IsValid())
+		{
+			Target->Destroy();
+		}
+		return true;
+	}));
+
 	return true;
 }
 
