@@ -45,6 +45,10 @@ struct BETTERCALLYOSYP_API FYosypClientRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
 	EYosypDayPeriod Period = EYosypDayPeriod::Day;
 
+	/** З якої репутації клієнт починає мати справу з Йосипом (F-04: репутація відкриває клієнтів). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	int32 MinReputation = 0;
+
 	/** Опис розкладу з GDD 7.3, напр. «ввечері між рейсами». */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
 	FString Schedule;

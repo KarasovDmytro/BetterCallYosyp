@@ -7,6 +7,7 @@
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
+class UYosypBargainComponent;
 class UYosypInteractionComponent;
 class UYosypInventoryComponent;
 class UYosypWalletComponent;
@@ -15,7 +16,7 @@ struct FInputActionValue;
 /**
  * Йосип: персонаж від першої особи (GDD 4.3 «Керування»).
  * WASD — рух, миша — огляд, Left Shift — біг, Left Ctrl — присісти, Space — стрибок, E — взаємодія,
- * Tab — інвентар, колесо миші — предмет у руці.
+ * Tab — інвентар, колесо миші — предмет у руці, Q — телефон із замовленнями, 1–3 — варіант ціни на торгу.
  * Стрибка в GDD 4.3 немає; його додано за рішенням команди.
  *
  * Input Actions і Mapping Context можна призначити в Blueprint-нащадку.
@@ -42,6 +43,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Money")
 	UYosypWalletComponent* GetWallet() const { return Wallet; }
 
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Orders")
+	UYosypBargainComponent* GetBargain() const { return Bargain; }
+
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Camera")
 	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
 
@@ -59,6 +63,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Money")
 	TObjectPtr<UYosypWalletComponent> Wallet;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Orders")
+	TObjectPtr<UYosypBargainComponent> Bargain;
 
 	/** Швидкість ходьби, см/с. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Movement", meta = (ClampMin = "0"))
@@ -99,6 +106,19 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> SelectItemAction;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> PhoneAction;
+
+	/** Клавіші 1, 2, 3 — варіанти ціни на торгу. */
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> BargainNeighborlyAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> BargainFairAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> BargainGreedyAction;
+
 private:
 	/** Створює відсутні Input Actions і Mapping Context з розкладкою GDD 4.3. */
 	void EnsureDefaultInput();
@@ -112,4 +132,8 @@ private:
 	void DoInteract();
 	void ToggleInventory();
 	void SelectItem(const FInputActionValue& Value);
+	void TogglePhone();
+	void ChooseNeighborly();
+	void ChooseFair();
+	void ChooseGreedy();
 };

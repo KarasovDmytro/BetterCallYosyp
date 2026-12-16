@@ -3,7 +3,9 @@
 #include "BetterCallYosyp.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/YosypDataLibrary.h"
-#include "Economy/YosypWalletComponent.h"
+#include "Orders/YosypBargainComponent.h"
+#include "Orders/YosypOrderSubsystem.h"
+#include "Orders/YosypReputationSubsystem.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Pawn.h"
 #include "Inventory/YosypInventoryComponent.h"
@@ -53,6 +55,14 @@ void AYosypClient::BeginPlay()
 		Time->OnPeriodChanged.AddDynamic(this, &AYosypClient::HandlePeriodChanged);
 		HandlePeriodChanged(Time->GetPeriod());
 	}
+	if (UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this))
+	{
+		Orders->OnOrdersChanged.AddDynamic(this, &AYosypClient::HandleOrdersChanged);
+	}
+	if (UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(this))
+	{
+		Reputation->OnReputationChanged.AddDynamic(this, &AYosypClient::HandleReputationChanged);
+	}
 }
 
 void AYosypClient::HandlePeriodChanged(EYosypDayPeriod NewPeriod)
@@ -71,12 +81,35 @@ void AYosypClient::SetPresent(bool bInPresent)
 
 void AYosypClient::UpdateColor()
 {
-	if (DynamicMaterial)
+	if (!DynamicMaterial)
 	{
-		// Зелений — готовий купити, сірий — щойно купив.
-		DynamicMaterial->SetVectorParameterValue(TEXT("Color"),
-			IsReadyToBuy() ? FLinearColor(0.15f, 0.55f, 0.2f) : FLinearColor(0.35f, 0.35f, 0.35f));
+		return;
 	}
+	const UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this);
+	FLinearColor Color(0.15f, 0.55f, 0.2f); // зелений — готовий купити
+	if (!IsUnlocked())
+	{
+		Color = FLinearColor(0.08f, 0.08f, 0.1f); // темний — ще не знає Йосипа
+	}
+	else if (Orders && Orders->FindActiveOrder(ClientId))
+	{
+		Color = FLinearColor(0.9f, 0.7f, 0.1f); // жовтий — чекає замовлення
+	}
+	else if (!IsReadyToBuy())
+	{
+		Color = FLinearColor(0.35f, 0.35f, 0.35f); // сірий — щойно купив
+	}
+	DynamicMaterial->SetVectorParameterValue(TEXT("Color"), Color);
+}
+
+void AYosypClient::HandleOrdersChanged()
+{
+	UpdateColor();
+}
+
+void AYosypClient::HandleReputationChanged(int32 NewReputation, int32 Delta)
+{
+	UpdateColor();
 }
 
 FText AYosypClient::GetClientName() const
@@ -85,64 +118,97 @@ FText AYosypClient::GetClientName() const
 	return Row ? Row->DisplayName : FText::FromName(ClientId);
 }
 
+int32 AYosypClient::GetMinReputation() const
+{
+	const FYosypClientRow* Row = UYosypDataLibrary::FindClient(ClientId);
+	return Row ? Row->MinReputation : 0;
+}
+
+bool AYosypClient::IsUnlocked() const
+{
+	const UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(this);
+	return !Reputation || Reputation->GetReputation() >= GetMinReputation();
+}
+
 bool AYosypClient::IsReadyToBuy() const
 {
 	return !GetWorldTimerManager().IsTimerActive(CooldownTimer);
 }
 
-int32 AYosypClient::GetOfferFor(FName Product) const
-{
-	const FYosypItemRow* Item = UYosypDataLibrary::FindItemRow(Product);
-	const FYosypClientRow* Client = UYosypDataLibrary::FindClient(ClientId);
-	if (!Item || !Client || Item->Category != EYosypItemCategory::Product)
-	{
-		return 0;
-	}
-	return FMath::Min(Item->SellPrice, UYosypDataLibrary::GetBudgetAmount(Client->Budget));
-}
-
 FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 {
 	const FText Name = GetClientName();
-	if (!IsReadyToBuy())
+	if (!IsUnlocked())
 	{
-		const int32 Seconds = FMath::CeilToInt(GetWorldTimerManager().GetTimerRemaining(CooldownTimer));
-		return FText::Format(LOCTEXT("Cooldown", "{0}: вже купив, приходь за {1} с"), Name, Seconds);
+		return FText::Format(LOCTEXT("Locked", "{0} тебе ще не знає (потрібна репутація {1})"), Name, GetMinReputation());
+	}
+
+	const UYosypBargainComponent* Bargain = Interactor ? Interactor->FindComponentByClass<UYosypBargainComponent>() : nullptr;
+	if (Bargain && Bargain->IsOpen())
+	{
+		return LOCTEXT("CloseTalk", "Закінчити розмову");
 	}
 
 	const UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
 	const FYosypItemStack Held = Inventory ? Inventory->GetSelectedStack() : FYosypItemStack();
-	const int32 Offer = Held.IsEmpty() ? 0 : GetOfferFor(Held.ItemId);
-	if (Offer <= 0)
+	const FYosypItemRow* HeldRow = Held.IsEmpty() ? nullptr : UYosypDataLibrary::FindItemRow(Held.ItemId);
+	const bool bHoldsDrink = HeldRow && HeldRow->Category == EYosypItemCategory::Product;
+
+	const UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this);
+	if (const FYosypOrder* Order = Orders ? Orders->FindActiveOrder(ClientId) : nullptr)
+	{
+		const FText Ordered = UYosypDataLibrary::GetItemDisplayName(Order->Product);
+		if (!bHoldsDrink)
+		{
+			return FText::Format(LOCTEXT("WaitsOrder", "{0} чекає замовлення: {1}"), Name, Ordered);
+		}
+		if (Held.ItemId != Order->Product)
+		{
+			return FText::Format(LOCTEXT("WrongOrder", "Віддати {0} замість {1} — {2} (не те, що замовив!)"),
+				UYosypDataLibrary::GetItemDisplayName(Held.ItemId), Ordered, Name);
+		}
+		return FText::Format(LOCTEXT("DeliverOrder", "Віддати замовлення — {0}: {1}"), Name, Ordered);
+	}
+
+	if (!IsReadyToBuy())
+	{
+		const int32 Seconds = FMath::CeilToInt(GetWorldTimerManager().GetTimerRemaining(CooldownTimer));
+		return FText::Format(LOCTEXT("Cooldown", "{0}: поки нічого не треба, приходь за {1} с"), Name, Seconds);
+	}
+	if (!bHoldsDrink)
 	{
 		return FText::Format(LOCTEXT("NeedDrink", "{0}: візьми напій у руку, щоб продати"), Name);
 	}
-	return FText::Format(LOCTEXT("Sell", "Продати {0} — {1}: {2} грн"),
-		UYosypDataLibrary::GetItemDisplayName(Held.ItemId), Name, Offer);
+	return FText::Format(LOCTEXT("Sell", "Запропонувати {0} — {1}"), UYosypDataLibrary::GetItemDisplayName(Held.ItemId), Name);
 }
 
 void AYosypClient::Interact_Implementation(APawn* Interactor)
 {
-	UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
-	UYosypWalletComponent* Wallet = Interactor ? Interactor->FindComponentByClass<UYosypWalletComponent>() : nullptr;
-	if (!Inventory || !Wallet || !bPresent || !IsReadyToBuy())
+	UYosypBargainComponent* Bargain = Interactor ? Interactor->FindComponentByClass<UYosypBargainComponent>() : nullptr;
+	if (!Bargain || !bPresent)
 	{
 		return;
 	}
-
-	const FYosypItemStack Held = Inventory->GetSelectedStack();
-	const int32 Offer = Held.IsEmpty() ? 0 : GetOfferFor(Held.ItemId);
-	if (Offer <= 0 || Inventory->RemoveFromSlot(Inventory->GetSelectedIndex(), 1) != 1)
+	if (Bargain->IsOpen())
 	{
+		Bargain->Cancel();
 		return;
 	}
-	Wallet->AddMoney(Offer);
-	UE_LOG(LogYosyp, Log, TEXT("%s bought %s for %d"), *ClientId.ToString(), *Held.ItemId.ToString(), Offer);
+	Bargain->StartBargain(this);
+}
 
+void AYosypClient::StartCooldown()
+{
 	const float Cooldown = UYosypDataLibrary::GetBalanceValue(TEXT("ClientCooldownSeconds"), 60.f);
 	GetWorldTimerManager().SetTimer(CooldownTimer, this, &AYosypClient::UpdateColor, FMath::Max(0.1f, Cooldown));
 	UpdateColor();
-	OnBought.Broadcast(this, Held.ItemId, Offer);
+}
+
+void AYosypClient::NotifyBought(FName Product, int32 Price)
+{
+	UE_LOG(LogYosyp, Log, TEXT("%s bought %s for %d"), *ClientId.ToString(), *Product.ToString(), Price);
+	UpdateColor();
+	OnBought.Broadcast(this, Product, Price);
 }
 
 void AYosypClient::ResetCooldown()

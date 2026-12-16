@@ -8,6 +8,8 @@
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "Orders/YosypClient.h"
+#include "Orders/YosypOrderSubsystem.h"
+#include "Orders/YosypReputationSubsystem.h"
 #include "Production/YosypEquipmentBase.h"
 #include "World/YosypBed.h"
 
@@ -123,8 +125,25 @@ void UYosypTimeSubsystem::EndDay(bool bPassedOut)
 		return;
 	}
 
+	// Недоставлене до кінця дня — провалено (знімає репутацію ще до підсумку).
+	UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this);
+	if (Orders)
+	{
+		Orders->ExpireAll();
+	}
+
 	LastSummary = FYosypDaySummary();
 	LastSummary.Day = Day;
+	if (Orders)
+	{
+		LastSummary.OrdersCompleted = Orders->GetCompletedToday();
+		LastSummary.OrdersFailed = Orders->GetFailedToday();
+	}
+	if (const UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(this))
+	{
+		LastSummary.Reputation = Reputation->GetReputation();
+		LastSummary.ReputationDelta = Reputation->GetDeltaToday();
+	}
 	LastSummary.bPassedOut = bPassedOut;
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (const UYosypWalletComponent* Wallet = Player ? Player->FindComponentByClass<UYosypWalletComponent>() : nullptr)
@@ -163,6 +182,14 @@ void UYosypTimeSubsystem::StartNextDay()
 	if (UYosypWalletComponent* Wallet = Player ? Player->FindComponentByClass<UYosypWalletComponent>() : nullptr)
 	{
 		Wallet->ResetDailyStats();
+	}
+	if (UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(this))
+	{
+		Reputation->ResetDailyStats();
+	}
+	if (UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this))
+	{
+		Orders->GenerateForDay(); // нові дзвінки: хто й що замовить сьогодні
 	}
 	MovePlayerToBed();
 
