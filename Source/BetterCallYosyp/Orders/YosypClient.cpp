@@ -155,7 +155,7 @@ void AYosypClient::LoadCharacterAnimations()
 		&CharacterArt.IdleAnim, &CharacterArt.TalkAnim, &CharacterArt.AngryAnim,
 		&CharacterArt.AttackAnim, &HitSource, &CharacterArt.HopakAnim,
 		&CharacterArt.WoozyAnim, &CharacterArt.SitDownAnim, &CharacterArt.SitAnim,
-		&CharacterArt.LieDownAnim, &CharacterArt.SleepAnim, &CharacterArt.GetUpAnim };
+		&CharacterArt.LieDownAnim, &CharacterArt.SleepAnim, &CharacterArt.GetUpAnim, &CharacterArt.ShuffleAnim };
 	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypClientAnim::Count), "one entry per EYosypClientAnim");
 
 	const USkeletalMesh* SkeletalMesh = CharacterMesh->GetSkeletalMeshAsset();
@@ -173,7 +173,7 @@ void AYosypClient::LoadCharacterAnimations()
 	}
 }
 
-bool AYosypClient::PlayClientAnim(EYosypClientAnim Anim, bool bLoop)
+bool AYosypClient::PlayClientAnim(EYosypClientAnim Anim, bool bLoop, float PlayRate)
 {
 	const int32 Index = static_cast<int32>(Anim);
 	UAnimSequence* Sequence = Anims.IsValidIndex(Index) ? Anims[Index].Get() : nullptr;
@@ -182,6 +182,7 @@ bool AYosypClient::PlayClientAnim(EYosypClientAnim Anim, bool bLoop)
 		return false;
 	}
 	CharacterMesh->PlayAnimation(Sequence, bLoop);
+	CharacterMesh->SetPlayRate(PlayRate);
 	return true;
 }
 
@@ -829,6 +830,14 @@ void AYosypClient::SetDrunkPhase(EYosypDrunkPhase Phase)
 		PlayClientAnim(EYosypClientAnim::Woozy, true);
 		break;
 	case EYosypDrunkPhase::ToBench:
+		SetActorRotation(FRotator(0.f, RestYaw, 0.f));
+		// дрібними кроками назад (без ShuffleAnim — хитаючись, як стояв)
+		if (HasAnim(EYosypClientAnim::Shuffle))
+		{
+			CurrentAnim = EYosypClientAnim::Shuffle;
+			PlayClientAnim(EYosypClientAnim::Shuffle, true);
+		}
+		break;
 	case EYosypDrunkPhase::Return:
 		SetActorRotation(FRotator(0.f, RestYaw, 0.f));
 		break;
@@ -865,8 +874,10 @@ void AYosypClient::SetDrunkPhase(EYosypDrunkPhase Phase)
 		// GetUp закінчується стоячи на SitStepForward попереду: переносимо актора туди, тіло лишається де було.
 		SetActorLocation(FVector(StandPoint.X, StandPoint.Y, GetActorLocation().Z));
 		SetSeatOffset(0.f);
-		CurrentAnim = EYosypClientAnim::Woozy;
-		PlayClientAnim(EYosypClientAnim::Woozy, true);
+		// ті самі дрібні кроки, задом наперед — уперед, на своє місце
+		const bool bShuffle = HasAnim(EYosypClientAnim::Shuffle);
+		CurrentAnim = bShuffle ? EYosypClientAnim::Shuffle : EYosypClientAnim::Woozy;
+		PlayClientAnim(CurrentAnim, true, bShuffle ? -1.f : 1.f);
 	}
 }
 
@@ -891,7 +902,10 @@ void AYosypClient::TickDrunk(float DeltaSeconds)
 	}
 	else
 	{
-		BlueAmount = FMath::Min(1.f, BlueAmount + DeltaSeconds / BlueRampSeconds);
+		// трохи — одразу як випив, повністю — як сів на лавку
+		const bool bSeated = DrunkPhase == EYosypDrunkPhase::SitDown || DrunkPhase == EYosypDrunkPhase::Sit || DrunkPhase == EYosypDrunkPhase::LieDown;
+		const float Target = bSeated ? 1.f : WoozyBlueAmount;
+		BlueAmount = FMath::FInterpConstantTo(BlueAmount, Target, DeltaSeconds, 1.f / BlueRampSeconds);
 	}
 
 	switch (DrunkPhase)

@@ -132,6 +132,11 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> GetUpAnim;
 
+	/** Дрібні кроки назад, хитаючись (цикл): клієнт задкує до лавки; задом наперед — повертається на місце.
+	 *  Без неї задкує з WoozyAnim. Швидкість циклу — DrunkWalkSpeed у AYosypClient. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> ShuffleAnim;
+
 	/** Швидкість руху (см/с), під яку зроблено цикл ходьби: play rate = швидкість / це значення, щоб ступні не ковзали. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations", meta = (ClampMin = "1"))
 	float WalkAnimSpeed = 150.f;

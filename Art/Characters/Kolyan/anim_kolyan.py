@@ -327,7 +327,7 @@ def _right_stand(p, t, fwd):
     p.arm("_r", (e[0], e[1] - fwd, e[2]), (w[0], w[1] - fwd, w[2]), (h[0], h[1] - fwd, h[2]))
 
 
-DRUNK = drunk.Char(k=1.12, butt=0.10, lie_z=0.60, prop_len=WRENCH_LEN, right_stand=_right_stand)
+DRUNK = drunk.Char(k=1.12, butt=0.10, lie_z=0.60, prop_len=WRENCH_LEN, right_stand=_right_stand, arm_out=0.11)
 
 POSES = dict(Idle=pose_idle, Talk=pose_talk, Angry=pose_angry, Hopak=pose_hopak)
 ONCE = dict(Attack=pose_attack, Hit=pose_hit)

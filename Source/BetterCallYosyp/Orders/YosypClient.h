@@ -41,6 +41,8 @@ enum class EYosypClientAnim : uint8
 	Sleep,
 	/** Встає з лавки (GetUpAnim, раз). */
 	GetUp,
+	/** Дрібні кроки до лавки й назад (ShuffleAnim). */
+	Shuffle,
 	Count UMETA(Hidden)
 };
 
@@ -221,7 +223,7 @@ protected:
 	FLinearColor AngryFaceTint = FLinearColor(1.f, 0.42f, 0.36f);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client")
-	FLinearColor BlueFaceTint = FLinearColor(0.35f, 0.5f, 1.f);
+	FLinearColor BlueFaceTint = FLinearColor(0.2f, 0.35f, 1.f);
 
 	/** Коротке яскраве почервоніння, коли Йосип б'є клієнта (с і колір). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (ClampMin = "0"))
@@ -238,9 +240,13 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
 	float WoozySeconds = 3.f;
 
-	/** За скільки секунд обличчя стає зовсім синім. */
+	/** За скільки секунд обличчя набирає синяву (зміна щабля). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0.01"))
 	float BlueRampSeconds = 1.5f;
+
+	/** Наскільки (0…1) синіє одразу, як випив; сівши на лавку — повністю. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0", ClampMax = "1"))
+	float WoozyBlueAmount = 0.45f;
 
 	/** Як далеко за спиною шукати лавку, см. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
@@ -255,7 +261,7 @@ protected:
 
 	/** Швидкість, з якою задкує до лавки й вертається, см/с. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "1"))
-	float DrunkWalkSpeed = 55.f;
+	float DrunkWalkSpeed = 45.f;
 
 	/** Скільки секунд сидить і куняє, перш ніж лягти. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
@@ -299,7 +305,7 @@ private:
 	/** Вибрати анімацію за станом; одноразові (Attack, Hit) догравають до кінця. */
 	void UpdateAnimState(float DeltaSeconds);
 	void PlayOneShot(EYosypClientAnim Anim);
-	bool PlayClientAnim(EYosypClientAnim Anim, bool bLoop);
+	bool PlayClientAnim(EYosypClientAnim Anim, bool bLoop, float PlayRate = 1.f);
 	void UpdateFaceTint();
 	void UpdateFacing(float DeltaSeconds);
 	bool IsTalkingWithPlayer() const;
