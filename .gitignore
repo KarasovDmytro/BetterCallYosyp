@@ -1,0 +1,22 @@
+# Unreal generated
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Plugins/**/Binaries/
+Plugins/**/Intermediate/
+.vs/
+.vscode/
+.idea/
+*.code-workspace
+compile_commands.json
+.cache/
+*.sln
+*.xcworkspace
+Makefile
+CMakeLists.txt
+*.pro
+*.pri
+.DS_Store
+# Claude local settings
+.claude/settings.local.json
