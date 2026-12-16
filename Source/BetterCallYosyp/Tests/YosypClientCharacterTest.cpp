@@ -209,10 +209,16 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 			}
 			return Client->GetDrunkPhase() == Phase;
 		};
-		TestTrue(TEXT("Face turns blue"), RunUntil(EYosypDrunkPhase::ToBench, 10.f) && Client->GetFaceTint().B > Client->GetFaceTint().R + 0.3f);
-		TestTrue(TEXT("Backs up and sits down"), RunUntil(EYosypDrunkPhase::SitDown, 10.f));
+		const bool bToBench = RunUntil(EYosypDrunkPhase::ToBench, 10.f);
+		const FLinearColor WoozyTint = Client->GetFaceTint();
+		TestTrue(TEXT("A little blue right after drinking"), bToBench && WoozyTint.B > WoozyTint.R + 0.2f && WoozyTint.R > 0.5f);
+		TestEqual(TEXT("Backs up in small steps"), Client->GetCurrentAnim(), EYosypClientAnim::Shuffle);
+		TestTrue(TEXT("Backs up and sits down"), RunUntil(EYosypDrunkPhase::SitDown, 15.f));
 		TestTrue(TEXT("Actor over the seat when sitting"), FVector::Dist2D(Client->GetActorLocation(), Sit) < 1.f);
 		TestTrue(TEXT("Dozes on the bench"), RunUntil(EYosypDrunkPhase::Sit, 5.f));
+		Client->Tick(2.f);
+		const FLinearColor SeatedTint = Client->GetFaceTint();
+		TestTrue(TEXT("Bluer once seated"), SeatedTint.R < WoozyTint.R - 0.2f && SeatedTint.B > SeatedTint.R + 0.6f);
 		TestTrue(TEXT("Lies down"), RunUntil(EYosypDrunkPhase::LieDown, 20.f));
 		TestTrue(TEXT("Falls asleep"), RunUntil(EYosypDrunkPhase::Sleep, 5.f));
 		TestEqual(TEXT("Sleep animation"), Client->GetCurrentAnim(), EYosypClientAnim::Sleep);
@@ -220,6 +226,7 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Sleeper ignores punches"), Client->GetDrunkPhase(), EYosypDrunkPhase::Sleep);
 		TestFalse(TEXT("Sleeper is not aggressive"), Client->IsAggressive());
 		TestTrue(TEXT("Gets up"), RunUntil(EYosypDrunkPhase::GetUp, 400.f));
+		TestTrue(TEXT("Gets up, then steps back home"), RunUntil(EYosypDrunkPhase::Return, 5.f) && Client->GetCurrentAnim() == EYosypClientAnim::Shuffle);
 		TestTrue(TEXT("Walks back"), RunUntil(EYosypDrunkPhase::None, 20.f));
 		TestTrue(TEXT("Back on its spot"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
 		TestTrue(TEXT("Normal face again"), Client->GetFaceTint().Equals(FLinearColor::White));
