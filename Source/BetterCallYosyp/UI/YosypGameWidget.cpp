@@ -117,11 +117,11 @@ UTextBlock* UYosypGameWidget::MakeText(const FText& Text, int32 Size, const FLin
 	return Block;
 }
 
-UBorder* UYosypGameWidget::MakePanel(const FLinearColor& FillColor, const FLinearColor& Outline, float Radius, const FMargin& Padding)
+UBorder* UYosypGameWidget::MakePanel(const FLinearColor& FillColor, const FLinearColor& Outline, float Radius, const FMargin& InPadding)
 {
 	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>();
 	Panel->SetBrush(FSlateRoundedBoxBrush(FillColor, Radius, Outline, Outline.A > 0.f ? 2.f : 0.f));
-	Panel->SetPadding(Padding);
+	Panel->SetPadding(InPadding);
 	return Panel;
 }
 
@@ -175,9 +175,9 @@ void UYosypGameWidget::SetLines(UVerticalBox* Box, const TArray<FYosypUILine>& L
 	for (const FYosypUILine& Line : Lines)
 	{
 		UTextBlock* Text = MakeText(Line.Text, Line.Size > 0 ? Line.Size : Size, Line.Color, Line.bBold, bWrap, bMono && !Line.bBold);
-		if (UVerticalBoxSlot* Slot = Box->AddChildToVerticalBox(Text))
+		if (UVerticalBoxSlot* BoxSlot = Box->AddChildToVerticalBox(Text))
 		{
-			Slot->SetPadding(FMargin(0.f, 2.f));
+			BoxSlot->SetPadding(FMargin(0.f, 2.f));
 		}
 	}
 }

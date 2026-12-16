@@ -83,7 +83,7 @@ private:
 
 	// --- Конструктори дрібних віджетів ---
 	UTextBlock* MakeText(const FText& Text, int32 Size, const FLinearColor& Color, bool bBold = false, bool bWrap = false, bool bMono = false);
-	UBorder* MakePanel(const FLinearColor& Fill, const FLinearColor& Outline, float Radius, const FMargin& Padding);
+	UBorder* MakePanel(const FLinearColor& Fill, const FLinearColor& Outline, float Radius, const FMargin& InPadding);
 	UButton* MakeButton(const FText& Label, UTextBlock*& OutLabel);
 	UProgressBar* MakeBar(const FLinearColor& Fill);
 	UCanvasPanel* Root() const { return RootCanvas; }
