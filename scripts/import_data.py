@@ -2,6 +2,9 @@
 
 CSV files are the source of truth: edit them, then run ./scripts/import-data.sh.
 Existing tables are refilled from CSV, so edits made to them in the editor are overwritten.
+
+DT_*.uasset are LFS-lockable, so git keeps them read-only until you `git lfs lock` them.
+Read-only tables are skipped with a warning: lock the ones whose CSV you changed, then rerun.
 """
 import os
 import unreal
@@ -17,7 +20,9 @@ DEST = "/Game/Data"
 
 assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
 tools = unreal.AssetToolsHelpers.get_asset_tools()
-data_dir = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Data")
+project_dir = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+data_dir = os.path.join(project_dir, "Data")
+content_dir = os.path.join(project_dir, "Content", "Data")
 
 
 def fail(msg):
@@ -34,6 +39,11 @@ for csv_name, asset_name, struct_path in TABLES:
         fail("row struct %s not found; build the project first" % struct_path)
 
     asset_path = DEST + "/" + asset_name
+    asset_file = os.path.join(content_dir, asset_name + ".uasset")
+    if os.path.isfile(asset_file) and not os.access(asset_file, os.W_OK):
+        unreal.log_warning("import_data: skipped %s: read-only (not locked). "
+                           "If %s changed: git lfs lock Content/Data/%s.uasset" % (asset_path, csv_name, asset_name))
+        continue
     if assets.does_asset_exist(asset_path):
         table = unreal.load_asset(asset_path)
     else:

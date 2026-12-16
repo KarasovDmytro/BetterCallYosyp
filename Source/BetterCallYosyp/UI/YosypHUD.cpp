@@ -7,6 +7,10 @@
 #include "Engine/Font.h"
 #include "GameFramework/PlayerController.h"
 #include "Inventory/YosypInventoryComponent.h"
+#include "Orders/YosypBargainComponent.h"
+#include "Orders/YosypClient.h"
+#include "Orders/YosypOrderSubsystem.h"
+#include "Orders/YosypReputationSubsystem.h"
 #include "Player/YosypCharacter.h"
 #include "Player/YosypInteractionComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -73,11 +77,163 @@ void AYosypHUD::DrawHUD()
 	DrawInteractionPrompt(*Character, Center);
 	DrawMoney(*Character);
 	DrawClock();
+	DrawReputation();
 	DrawHeldItem(*Character);
+	DrawOrderNotification();
+	DrawBargain(*Character);
 	if (bInventoryListVisible)
 	{
 		DrawInventoryList(*Character);
 	}
+	if (bPhoneVisible)
+	{
+		DrawPhone();
+	}
+}
+
+void AYosypHUD::DrawPanel(FVector2D Origin, FVector2D Size)
+{
+	FCanvasTileItem Panel(Origin, Size, FLinearColor(0.f, 0.f, 0.f, 0.6f));
+	Panel.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Panel);
+}
+
+FText AYosypHUD::FormatHour(float Hour)
+{
+	const int32 TotalMinutes = FMath::FloorToInt(Hour * 60.f);
+	return FText::FromString(FString::Printf(TEXT("%02d:%02d"), (TotalMinutes / 60) % 24, TotalMinutes % 60));
+}
+
+void AYosypHUD::DrawReputation()
+{
+	if (const UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(this))
+	{
+		DrawLine(FText::Format(LOCTEXT("Reputation", "Репутація: {0}/{1}"), Reputation->GetReputation(), Reputation->GetMaxReputation()),
+			FVector2D(32.f, 28.f + FontSize * 3.4f), TextColor);
+	}
+}
+
+void AYosypHUD::DrawPhone()
+{
+	const UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this);
+	const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
+	if (!Orders || !Time)
+	{
+		return;
+	}
+	const TArray<FYosypOrder> Visible = Orders->GetVisibleOrders();
+	const float LineHeight = FontSize * 1.6f;
+	const float Width = 520.f;
+	const FVector2D Origin(Canvas->ClipX - Width - 32.f, Canvas->ClipY * 0.2f);
+	DrawPanel(Origin - FVector2D(12.f, 12.f), FVector2D(Width + 24.f, LineHeight * (FMath::Max(1, Visible.Num()) + 1) + 24.f));
+	DrawLine(LOCTEXT("PhoneTitle", "Телефон: замовлення (Q — закрити)"), Origin, HighlightColor);
+
+	if (Visible.Num() == 0)
+	{
+		DrawLine(LOCTEXT("NoOrders", "Поки ніхто не дзвонив."), Origin + FVector2D(0.f, LineHeight), TextColor);
+		return;
+	}
+
+	const float Now = Time->GetHour();
+	for (int32 Index = 0; Index < Visible.Num(); ++Index)
+	{
+		const FYosypOrder& Order = Visible[Index];
+		const FYosypClientRow* Client = UYosypDataLibrary::FindClient(Order.ClientId);
+		const FText Name = Client ? Client->DisplayName : FText::FromName(Order.ClientId);
+		const FText Drink = UYosypDataLibrary::GetItemDisplayName(Order.Product);
+
+		FText Status;
+		FLinearColor Color = TextColor;
+		switch (Order.State)
+		{
+		case EYosypOrderState::Completed:
+			Status = LOCTEXT("Done", "виконано");
+			Color = FLinearColor(0.4f, 0.9f, 0.4f);
+			break;
+		case EYosypOrderState::Failed:
+			Status = LOCTEXT("Failed", "зірвано");
+			Color = FLinearColor(0.55f, 0.55f, 0.55f);
+			break;
+		default:
+			if (Now <= Order.DeadlineHour)
+			{
+				Status = FText::Format(LOCTEXT("Until", "до {0}"), FormatHour(Order.DeadlineHour));
+			}
+			else
+			{
+				Status = FText::Format(LOCTEXT("Late", "запізнюєшся! піде о {0}"), FormatHour(Order.ExpireHour));
+				Color = FLinearColor(1.f, 0.45f, 0.35f);
+			}
+			break;
+		}
+		DrawLine(FText::Format(LOCTEXT("OrderLine", "{0}: {1} — {2}"), Name, Drink, Status),
+			Origin + FVector2D(0.f, LineHeight * (Index + 1)), Color);
+	}
+}
+
+void AYosypHUD::DrawOrderNotification()
+{
+	const UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this);
+	float ReceivedAt = 0.f;
+	const FYosypOrder* Order = Orders ? Orders->GetLastReceived(ReceivedAt) : nullptr;
+	if (!Order || GetWorld()->GetTimeSeconds() - ReceivedAt > 6.f)
+	{
+		return;
+	}
+	const FYosypClientRow* Client = UYosypDataLibrary::FindClient(Order->ClientId);
+	const FText Name = Client ? Client->DisplayName : FText::FromName(Order->ClientId);
+	DrawLine(FText::Format(LOCTEXT("NewOrder", "Дзвінок! {0} замовляє: {1}   [Q] — телефон"), Name,
+		UYosypDataLibrary::GetItemDisplayName(Order->Product)), FVector2D(Canvas->ClipX * 0.5f, 32.f), HighlightColor, true, FontSize + 2);
+}
+
+void AYosypHUD::DrawBargain(const AYosypCharacter& Character)
+{
+	const UYosypBargainComponent* Bargain = Character.GetBargain();
+	if (!Bargain)
+	{
+		return;
+	}
+	const float LineHeight = FontSize * 1.7f;
+
+	if (!Bargain->IsOpen())
+	{
+		float Age = 0.f;
+		const FText Reply = Bargain->GetLastReply(Age);
+		if (Age < 4.f && !Reply.IsEmpty())
+		{
+			DrawLine(Reply, FVector2D(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.68f), HighlightColor, true);
+		}
+		return;
+	}
+
+	const AYosypClient* Client = Bargain->GetClient();
+	const FYosypBargainOffer& Offer = Bargain->GetOffer();
+	const FText Drink = UYosypDataLibrary::GetItemDisplayName(Bargain->GetProduct());
+	const float Width = 560.f;
+	const FVector2D Origin(Canvas->ClipX * 0.5f - Width * 0.5f, Canvas->ClipY * 0.6f);
+	const int32 Lines = Bargain->IsWrongDrink() ? 6 : 5;
+	DrawPanel(Origin - FVector2D(12.f, 12.f), FVector2D(Width + 24.f, LineHeight * Lines + 24.f));
+
+	float Y = Origin.Y;
+	DrawLine(FText::Format(LOCTEXT("BargainTitle", "{0}: «Ну, і скільки за {1}?»"), Client ? Client->GetClientName() : FText::GetEmpty(), Drink),
+		FVector2D(Origin.X, Y), HighlightColor);
+	Y += LineHeight;
+	if (Bargain->IsWrongDrink())
+	{
+		DrawLine(FText::Format(LOCTEXT("WrongWarn", "Він замовляв {0} — репутація впаде!"), UYosypDataLibrary::GetItemDisplayName(Bargain->GetOrderedProduct())),
+			FVector2D(Origin.X, Y), FLinearColor(1.f, 0.45f, 0.35f));
+		Y += LineHeight;
+	}
+	DrawLine(FText::Format(LOCTEXT("OptNeighborly", "[1] «Для вас — по-сусідськи»: {0} грн"), Offer.NeighborlyPrice), FVector2D(Origin.X, Y), TextColor);
+	Y += LineHeight;
+	DrawLine(FText::Format(LOCTEXT("OptFair", "[2] «Ціна як у всіх»: {0} грн"), Offer.FairPrice), FVector2D(Origin.X, Y), TextColor);
+	Y += LineHeight;
+	DrawLine(Offer.CanBeGreedy()
+		? FText::Format(LOCTEXT("OptGreedy", "[3] «Це ж елітна!»: {0} грн (може відмовитись)"), Offer.GreedyPrice)
+		: LOCTEXT("OptGreedyNo", "[3] — більше в нього грошей нема"),
+		FVector2D(Origin.X, Y), Offer.CanBeGreedy() ? TextColor : FLinearColor(0.5f, 0.5f, 0.5f));
+	Y += LineHeight;
+	DrawLine(LOCTEXT("BargainLeave", "[E] — піти без угоди"), FVector2D(Origin.X, Y), FLinearColor(0.7f, 0.7f, 0.7f));
 }
 
 void AYosypHUD::DrawInteractionPrompt(const AYosypCharacter& Character, const FVector2D& Center)
@@ -177,6 +333,12 @@ void AYosypHUD::DrawDaySummary()
 	DrawLine(FText::Format(LOCTEXT("Spent", "Витрачено: {0} грн"), FText::AsNumber(Summary.Spent)), FVector2D(X, Y), TextColor, true);
 	Y += Step;
 	DrawLine(FText::Format(LOCTEXT("Total", "У кишені: {0} грн"), FText::AsNumber(Summary.Money)), FVector2D(X, Y), TextColor, true);
+	Y += Step * 1.5f;
+	DrawLine(FText::Format(LOCTEXT("SummaryOrders", "Замовлення: виконано {0}, зірвано {1}"), Summary.OrdersCompleted, Summary.OrdersFailed),
+		FVector2D(X, Y), TextColor, true);
+	Y += Step;
+	DrawLine(FText::Format(LOCTEXT("SummaryRep", "Репутація: {0} ({1})"), Summary.Reputation,
+		FText::FromString(FString::Printf(TEXT("%+d"), Summary.ReputationDelta))), FVector2D(X, Y), TextColor, true);
 	Y += Step * 2.f;
 	DrawLine(LOCTEXT("Continue", "[E] — новий день"), FVector2D(X, Y), HighlightColor, true);
 }

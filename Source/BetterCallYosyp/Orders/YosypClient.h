@@ -12,11 +12,11 @@ class UStaticMeshComponent;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYosypClientBoughtSignature, AYosypClient*, Client, FName, Product, int32, Price);
 
 /**
- * Клієнт-заглушка для прототипу: стоїть на місці, купує напій, який Йосип тримає в руці.
- * Платить базову ціну напою (SellPrice), але не більше свого бюджету (F-03.4).
- * Після покупки якийсь час не купує (ClientCooldownSeconds).
- * Буває на місці лише у свій період доби (Period у Data/Clients.csv), решту часу його немає.
- * Замовлення через телефон, торг і вподобання (F-03) з'являться у вертикальному зрізі.
+ * Клієнт (F-03.1): стоїть на своєму місці у свій період доби (Period у Data/Clients.csv), решту часу його немає.
+ * Має справу з Йосипом лише з певної репутації (MinReputation, F-04).
+ * E з напоєм у руці відкриває торг (UYosypBargainComponent): якщо клієнт замовив напій на телефоні — це доставка,
+ * інакше — продаж «з рук», після якого клієнт якийсь час не купує (ClientCooldownSeconds).
+ * Колір заглушки: жовтий — чекає замовлення, зелений — готовий купити, сірий — щойно купив, темний — ще не знає Йосипа.
  */
 UCLASS()
 class BETTERCALLYOSYP_API AYosypClient : public AActor, public IYosypInteractable
@@ -29,9 +29,15 @@ public:
 	virtual FText GetInteractionPrompt_Implementation(APawn* Interactor) const override;
 	virtual void Interact_Implementation(APawn* Interactor) override;
 
-	/** Скільки клієнт заплатить за пляшку напою. */
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
-	int32 GetOfferFor(FName Product) const;
+	FName GetClientId() const { return ClientId; }
+
+	/** Чи вистачає репутації, щоб клієнт мав справу з Йосипом. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	bool IsUnlocked() const;
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	int32 GetMinReputation() const;
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
 	bool IsReadyToBuy() const;
@@ -50,6 +56,12 @@ public:
 	/** Зняти паузу після покупки (новий день, чит YosypResetClients). */
 	void ResetCooldown();
 
+	/** Пауза після продажу «з рук» (або відмови на торгу). */
+	void StartCooldown();
+
+	/** Торг завершився покупкою: оновити вигляд і повідомити Blueprint (OnBought). */
+	void NotifyBought(FName Product, int32 Price);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -65,6 +77,12 @@ private:
 
 	UFUNCTION()
 	void HandlePeriodChanged(EYosypDayPeriod NewPeriod);
+
+	UFUNCTION()
+	void HandleOrdersChanged();
+
+	UFUNCTION()
+	void HandleReputationChanged(int32 NewReputation, int32 Delta);
 
 	void SetPresent(bool bInPresent);
 

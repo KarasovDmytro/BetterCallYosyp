@@ -45,6 +45,14 @@ public:
 	UFUNCTION(Exec)
 	void YosypEndDay();
 
+	/** Встановити репутацію: YosypSetReputation 50 */
+	UFUNCTION(Exec)
+	void YosypSetReputation(int32 Value);
+
+	/** Замовлення одразу на телефон: YosypOrder Mykhailo [Samohon]. Без напою — улюблений клієнта. */
+	UFUNCTION(Exec)
+	void YosypOrder(FName ClientId, FName Product = NAME_None);
+
 	/** Вивести в лог усі ID предметів. */
 	UFUNCTION(Exec)
 	void YosypListItems();

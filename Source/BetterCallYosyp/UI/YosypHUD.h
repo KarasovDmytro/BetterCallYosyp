@@ -8,8 +8,8 @@ class UFont;
 
 /**
  * Тимчасовий HUD прототипу, малюється через Canvas, щоб не залежати від ассетів:
- * приціл і підказка «[E] …», гроші, час доби, предмет у руці, список інвентаря (Tab)
- * і підсумок дня.
+ * приціл і підказка «[E] …», гроші, репутація, час доби, предмет у руці, список інвентаря (Tab),
+ * телефон із замовленнями (Q), сповіщення про нове замовлення, вікно торгу (1–3) і підсумок дня.
  * Справжній HUD (гроші, здоров'я, час доби — GDD 9.2) буде UMG-віджетом.
  */
 UCLASS()
@@ -27,6 +27,12 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|HUD")
 	bool IsInventoryListVisible() const { return bInventoryListVisible; }
+
+	UFUNCTION(BlueprintCallable, Category = "Yosyp|HUD")
+	void TogglePhone() { bPhoneVisible = !bPhoneVisible; }
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|HUD")
+	bool IsPhoneVisible() const { return bPhoneVisible; }
 
 protected:
 	UPROPERTY(EditAnywhere, Category = "Yosyp|HUD")
@@ -52,9 +58,16 @@ private:
 	void DrawHeldItem(const AYosypCharacter& Character);
 	void DrawInventoryList(const AYosypCharacter& Character);
 	void DrawClock();
+	void DrawReputation();
+	void DrawPhone();
+	void DrawOrderNotification();
+	void DrawBargain(const AYosypCharacter& Character);
 	void DrawDaySummary();
+	void DrawPanel(FVector2D Origin, FVector2D Size);
 
 	static FText DescribeStack(const struct FYosypItemStack& Stack);
+	static FText FormatHour(float Hour);
 
 	bool bInventoryListVisible = false;
+	bool bPhoneVisible = false;
 };

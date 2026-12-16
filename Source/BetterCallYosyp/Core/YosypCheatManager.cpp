@@ -5,6 +5,8 @@
 #include "Economy/YosypWalletComponent.h"
 #include "EngineUtils.h"
 #include "Orders/YosypClient.h"
+#include "Orders/YosypOrderSubsystem.h"
+#include "Orders/YosypReputationSubsystem.h"
 #include "Production/YosypEquipmentBase.h"
 #include "World/YosypTimeSubsystem.h"
 #include "GameFramework/Pawn.h"
@@ -83,4 +85,20 @@ void UYosypCheatManager::YosypEndDay()
 	{
 		Time->EndDay(/*bPassedOut*/ false);
 	}
+}
+
+void UYosypCheatManager::YosypSetReputation(int32 Value)
+{
+	if (UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(GetWorld()))
+	{
+		Reputation->SetReputation(Value);
+	}
+}
+
+void UYosypCheatManager::YosypOrder(FName ClientId, FName Product)
+{
+	UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(GetWorld());
+	const int32 Id = Orders ? Orders->AddOrder(ClientId, Product) : INDEX_NONE;
+	UE_CLOG(Id == INDEX_NONE, LogYosyp, Warning, TEXT("YosypOrder: cannot order for '%s' (unknown client or already has an order)"),
+		*ClientId.ToString());
 }

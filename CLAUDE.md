@@ -8,6 +8,11 @@
 - Посилайся на фічі за їхніми ID: F-01…F-11, правила F-01.1 тощо.
 - **Обсяг MVP: лише Must** (GDD 10.1–10.2). Should, Could і Won't не реалізуй, поки команда прямо не попросить.
 - Погоджені відхилення від GDD: стрибок на Space (рішення команди 07.12.2026, у таблиці 4.3 його немає); за ніч (новий день) виробництво завершується повністю.
+- Погоджені рішення щодо відкритих питань GDD (16.12.2026):
+  - Торг (F-03): три репліки-ставки на клавішах 1–3 — «по-сусідськи» (дешевше, +репутація за замовлення), «як у всіх», «задерти» (дорожче, клієнт може відмовитися; шанс росте з репутацією). Ціни обмежені бюджетом клієнта.
+  - Прострочене замовлення можна довезти, поки клієнт ще на місці (у свій період доби), зі штрафом до репутації; після цього воно провалене.
+  - Репутація (F-04) — одна шкала 0–100 на все смт; поріг для кожного клієнта — `MinReputation` у `Data/Clients.csv`.
+  - Продаж «з рук» без замовлення лишається запасним каналом: через той самий торг, без впливу на репутацію.
 - Ідеї на майбутнє — у `docs/BACKLOG.md`. Не реалізуй їх, поки команда не попросить.
 - Якщо GDD позначає щось як «визначається при балансуванні», не вигадуй числа в коді: додай рядок у таблицю балансу (`Data/`).
 
@@ -30,9 +35,9 @@
 - Редактор (на NVIDIA): `./scripts/editor.sh`
 - Гра без редактора: `./scripts/game.sh`
 - Тестова greybox-карта `/Game/Maps/L_Prototype`: `./scripts/make-prototype-map.sh` (`scripts/make_prototype_map.py`; створює карту, якщо її немає, і додає відсутній тестовий контент за мітками акторів, нічого наявного не змінює)
-- Імпорт таблиць `Data/*.csv` → `/Game/Data/DT_*`: `./scripts/import-data.sh`. CSV — джерело правди; після зміни CSV запусти імпорт. Нова таблиця = рядок у `TABLES` в `scripts/import_data.py` + поле в `UYosypGameSettings`.
+- Імпорт таблиць `Data/*.csv` → `/Game/Data/DT_*`: `./scripts/import-data.sh`. CSV — джерело правди; після зміни CSV запусти імпорт. `DT_*` — lockable: імпорт пропускає read-only таблиці, тож змінену таблицю спершу заблокуй (`git lfs lock`, з дозволу людини). Нова таблиця = рядок у `TABLES` в `scripts/import_data.py` + поле в `UYosypGameSettings`.
 - Будь-який editor-Python скрипт без вікна: `./scripts/run-editor-python.sh <script.py>`. Усі ці скрипти потребують закритого редактора.
-- Тестові консольні команди (клавіша `` ` ``): `YosypGiveItem <ID> [N]`, `YosypGiveMoney <N>`, `YosypClearInventory`, `YosypListItems`, `YosypFinishProduction`, `YosypResetClients`, `YosypSetTime <год>`, `YosypEndDay` (`Core/YosypCheatManager`).
+- Тестові консольні команди (клавіша `` ` ``): `YosypGiveItem <ID> [N]`, `YosypGiveMoney <N>`, `YosypClearInventory`, `YosypListItems`, `YosypFinishProduction`, `YosypResetClients`, `YosypSetTime <год>`, `YosypEndDay`, `YosypSetReputation <N>`, `YosypOrder <ClientId> [ItemId]` (`Core/YosypCheatManager`).
 - Автотести (`Source/BetterCallYosyp/Tests/`, префікс `BetterCallYosyp.`): `./scripts/run-tests.sh [фільтр]`, лог у `Saved/Logs/Tests.log`. Після змін у системах запускай їх; для нової системи додавай тест.
 - Логи редактора й гри: `Saved/Logs/BetterCallYosyp.log`. Читай їх сам, коли користувач повідомляє про проблему.
 - compile_commands і VS Code: `./scripts/gen-project-files.sh`
@@ -55,7 +60,14 @@
 
 ## Git
 - Не роби `git init`, комітів, push і не створюй репозиторії без прямого прохання людини в цю мить. Запропонуй і чекай.
-- Гілки `feature/F-xx-short-name` від `main`; у `main` — лише через Pull Request.
+- У `main` — лише через Pull Request.
+- **Поточний розподіл (з 16.12.2026):**
+  - Карасьов працює в особистій гілці **`dev/karasov`**: ігрові системи на C++, CSV, скрипти, документація. Коли Claude працює на машині Карасьова, коміти (коли людина просить) роби в `dev/karasov`, а не в `main`.
+  - Колега, що веде **карту**, працює у своїй гілці; файл `Content/Maps/L_Prototype.umap` належить йому.
+  - Третій учасник поки не має задач.
+- У гілці `dev/karasov` **не змінюй карту** — ні через Unreal MCP, ні через `./scripts/make-prototype-map.sh`. Якщо системі потрібен новий актор на карті (стіл, клієнт, обладнання), зроби C++-клас і напиши людині, що й де поставити, щоб передати це колезі з картою.
+- Мердж `dev/karasov` → `main` — лише коли людина попросить: push гілки, потім Pull Request. Перед PR підтягни свіжий `main` у гілку (`git merge origin/main`) і прогони збірку та автотести.
+- Короткі гілки для окремих задач (за потреби): `feature/F-xx-short-name` від `main`.
 - Коміти за **Conventional Commits** англійською: `<type>(<scope>): <опис у наказовому способі>`.
   - `type`: `feat`, `fix`, `refactor`, `test`, `docs`, `chore` (скрипти, конфіги). Зміни балансу в CSV — `feat` або `fix` зі scope `data`.
   - `scope`: система або папка — `production`, `orders`, `police`, `economy`, `player`, `ui`, `world`, `save`, `inventory`, `core`, `data`, `map`, `scripts`.

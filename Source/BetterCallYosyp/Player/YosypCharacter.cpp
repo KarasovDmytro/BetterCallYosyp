@@ -13,6 +13,7 @@
 #include "InputModifiers.h"
 #include "Economy/YosypWalletComponent.h"
 #include "Inventory/YosypInventoryComponent.h"
+#include "Orders/YosypBargainComponent.h"
 #include "Player/YosypInteractionComponent.h"
 #include "UI/YosypHUD.h"
 #include "World/YosypTimeSubsystem.h"
@@ -39,6 +40,7 @@ AYosypCharacter::AYosypCharacter()
 	Interaction = CreateDefaultSubobject<UYosypInteractionComponent>(TEXT("Interaction"));
 	Inventory = CreateDefaultSubobject<UYosypInventoryComponent>(TEXT("Inventory"));
 	Wallet = CreateDefaultSubobject<UYosypWalletComponent>(TEXT("Wallet"));
+	Bargain = CreateDefaultSubobject<UYosypBargainComponent>(TEXT("Bargain"));
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = WalkSpeed;
@@ -77,6 +79,10 @@ void AYosypCharacter::EnsureDefaultInput()
 	}
 	if (!InventoryAction) { InventoryAction = MakeAction(TEXT("IA_Inventory"), EInputActionValueType::Boolean); }
 	if (!SelectItemAction) { SelectItemAction = MakeAction(TEXT("IA_SelectItem"), EInputActionValueType::Axis1D); }
+	if (!PhoneAction) { PhoneAction = MakeAction(TEXT("IA_Phone"), EInputActionValueType::Boolean); }
+	if (!BargainNeighborlyAction) { BargainNeighborlyAction = MakeAction(TEXT("IA_BargainNeighborly"), EInputActionValueType::Boolean); }
+	if (!BargainFairAction) { BargainFairAction = MakeAction(TEXT("IA_BargainFair"), EInputActionValueType::Boolean); }
+	if (!BargainGreedyAction) { BargainGreedyAction = MakeAction(TEXT("IA_BargainGreedy"), EInputActionValueType::Boolean); }
 
 	if (DefaultMappingContext)
 	{
@@ -110,6 +116,10 @@ void AYosypCharacter::EnsureDefaultInput()
 	Context->MapKey(InteractAction, EKeys::E);
 	Context->MapKey(InventoryAction, EKeys::Tab);
 	Context->MapKey(SelectItemAction, EKeys::MouseWheelAxis);
+	Context->MapKey(PhoneAction, EKeys::Q);
+	Context->MapKey(BargainNeighborlyAction, EKeys::One);
+	Context->MapKey(BargainFairAction, EKeys::Two);
+	Context->MapKey(BargainGreedyAction, EKeys::Three);
 
 	DefaultMappingContext = Context;
 }
@@ -156,6 +166,10 @@ void AYosypCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AYosypCharacter::DoInteract);
 	Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AYosypCharacter::ToggleInventory);
 	Input->BindAction(SelectItemAction, ETriggerEvent::Triggered, this, &AYosypCharacter::SelectItem);
+	Input->BindAction(PhoneAction, ETriggerEvent::Started, this, &AYosypCharacter::TogglePhone);
+	Input->BindAction(BargainNeighborlyAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseNeighborly);
+	Input->BindAction(BargainFairAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseFair);
+	Input->BindAction(BargainGreedyAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseGreedy);
 }
 
 void AYosypCharacter::Move(const FInputActionValue& Value)
@@ -204,7 +218,36 @@ void AYosypCharacter::DoInteract()
 	{
 		return;
 	}
+	if (Bargain->IsOpen())
+	{
+		Bargain->Cancel(); // E під час торгу — піти без угоди
+		return;
+	}
 	Interaction->TryInteract();
+}
+
+void AYosypCharacter::TogglePhone()
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (AYosypHUD* HUD = PC ? PC->GetHUD<AYosypHUD>() : nullptr)
+	{
+		HUD->TogglePhone();
+	}
+}
+
+void AYosypCharacter::ChooseNeighborly()
+{
+	Bargain->Choose(EYosypBargainOption::Neighborly);
+}
+
+void AYosypCharacter::ChooseFair()
+{
+	Bargain->Choose(EYosypBargainOption::Fair);
+}
+
+void AYosypCharacter::ChooseGreedy()
+{
+	Bargain->Choose(EYosypBargainOption::Greedy);
 }
 
 void AYosypCharacter::ToggleInventory()

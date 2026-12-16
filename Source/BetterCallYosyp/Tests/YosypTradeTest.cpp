@@ -8,7 +8,10 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Inventory/YosypInventoryComponent.h"
+#include "Orders/YosypBargainComponent.h"
 #include "Orders/YosypClient.h"
+#include "Orders/YosypOrderSubsystem.h"
+#include "Orders/YosypReputationSubsystem.h"
 #include "Player/YosypCharacter.h"
 #include "UObject/UnrealType.h"
 #include "World/YosypShopItem.h"
@@ -79,7 +82,7 @@ bool FYosypTradeTest::RunTest(const FString& Parameters)
 	AYosypCharacter* Character = World->SpawnActor<AYosypCharacter>(Base + FVector(0.f, 0.f, 100.f), FRotator::ZeroRotator, Params);
 	AYosypShopItem* SugarShop = SpawnWithId<AYosypShopItem>(World, Base + FVector(100.f, 0.f, 0.f), TEXT("ItemId"), TEXT("Sugar"));
 	AYosypClient* Poor = SpawnWithId<AYosypClient>(World, Base + FVector(0.f, 200.f, 0.f), TEXT("ClientId"), TEXT("Mykhailo"));
-	AYosypClient* Rich = SpawnWithId<AYosypClient>(World, Base + FVector(0.f, 400.f, 0.f), TEXT("ClientId"), TEXT("Arkadiy"));
+	AYosypClient* Rich = SpawnWithId<AYosypClient>(World, Base + FVector(0.f, -200.f, 0.f), TEXT("ClientId"), TEXT("Arkadiy"));
 	if (!TestNotNull(TEXT("Character"), Character) || !TestNotNull(TEXT("Shop"), SugarShop) || !TestNotNull(TEXT("Clients"), Poor))
 	{
 		return false;
@@ -107,34 +110,70 @@ bool FYosypTradeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Bought exactly two"), Inventory.CountItem(TEXT("Sugar")), 2);
 	TestEqual(TEXT("Money spent"), Wallet.GetMoney(), 0);
 
-	// --- Продаж: платять базову ціну, але не більше бюджету ---
+	// --- Продаж «з рук» через торг: ціни обмежені бюджетом, без замовлення ---
+	UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(World);
+	UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(World);
+	UYosypBargainComponent* Bargain = Character->GetBargain();
+	if (!TestNotNull(TEXT("Reputation"), Reputation) || !TestNotNull(TEXT("Orders"), Orders) || !TestNotNull(TEXT("Bargain"), Bargain))
+	{
+		return false;
+	}
+	const int32 StartReputation = Reputation->GetReputation();
+	Orders->GenerateForDay();
+	Orders->ExpireAll(); // жодних замовлень: перевіряємо продаж «з рук»
+	Reputation->SetReputation(0);
+
 	Inventory.AddItem(TEXT("Pertsivka"), 3);
 	SelectItem(Inventory, TEXT("Sugar"));
 	IYosypInteractable::Execute_Interact(Poor, Character);
-	TestEqual(TEXT("Ingredient is not sold"), Wallet.GetMoney(), 0);
+	TestFalse(TEXT("Ingredient cannot be offered"), Bargain->IsOpen());
 
 	SelectItem(Inventory, TEXT("Pertsivka"));
-	const int32 PoorOffer = Poor->GetOfferFor(TEXT("Pertsivka"));
-	const int32 RichOffer = Rich->GetOfferFor(TEXT("Pertsivka"));
-	TestTrue(TEXT("Low budget pays less than high budget"), PoorOffer > 0 && PoorOffer < RichOffer);
+	const FYosypBargainOffer PoorOffer = UYosypBargainComponent::MakeOffer(TEXT("Mykhailo"), TEXT("Pertsivka"), 0);
+	const FYosypBargainOffer RichOffer = UYosypBargainComponent::MakeOffer(TEXT("Arkadiy"), TEXT("Pertsivka"), 0);
+	TestTrue(TEXT("Low budget pays less than high budget"), PoorOffer.FairPrice > 0 && PoorOffer.FairPrice < RichOffer.FairPrice);
+	TestFalse(TEXT("Poor client cannot pay a greedy price"), PoorOffer.CanBeGreedy());
+	TestTrue(TEXT("Rich client can pay a greedy price"), RichOffer.CanBeGreedy());
+	TestTrue(TEXT("Neighborly <= fair < greedy"), RichOffer.NeighborlyPrice <= RichOffer.FairPrice && RichOffer.FairPrice < RichOffer.GreedyPrice);
+	TestTrue(TEXT("Reputation raises the greedy chance"),
+		UYosypBargainComponent::MakeOffer(TEXT("Arkadiy"), TEXT("Pertsivka"), 80).GreedyChance > RichOffer.GreedyChance);
 
 	IYosypInteractable::Execute_Interact(Poor, Character);
-	TestEqual(TEXT("Poor client paid"), Wallet.GetMoney(), PoorOffer);
+	TestTrue(TEXT("Bargain opened"), Bargain->IsOpen());
+	TestFalse(TEXT("Direct sale is not an order"), Bargain->IsForOrder());
+	TestEqual(TEXT("Greedy unavailable for poor client"), Bargain->Choose(EYosypBargainOption::Greedy, 0.f), EYosypBargainResult::None);
+	TestEqual(TEXT("Fair price accepted"), Bargain->Choose(EYosypBargainOption::Fair), EYosypBargainResult::Accepted);
+	TestEqual(TEXT("Poor client paid"), Wallet.GetMoney(), PoorOffer.FairPrice);
 	TestFalse(TEXT("Poor client on cooldown"), Poor->IsReadyToBuy());
+	TestEqual(TEXT("Direct sale does not change reputation"), Reputation->GetReputation(), 0);
 
 	IYosypInteractable::Execute_Interact(Poor, Character);
-	TestEqual(TEXT("No second sale during cooldown"), Inventory.CountItem(TEXT("Pertsivka")), 2);
+	TestFalse(TEXT("No second sale during cooldown"), Bargain->IsOpen());
 
-	// Аркадій буває лише вночі.
-	IYosypInteractable::Execute_Interact(Rich, Character);
-	TestEqual(TEXT("Night client absent in the morning"), Wallet.GetMoney(), PoorOffer);
+	// Аркадій буває лише вночі і знає лише Йосипа з репутацією.
 	Time->SetHour(23.f);
 	TestTrue(TEXT("Night client present at 23:00"), Rich->IsPresent());
 	TestFalse(TEXT("Morning client gone at 23:00"), Poor->IsPresent());
 	IYosypInteractable::Execute_Interact(Rich, Character);
-	TestEqual(TEXT("Rich client paid"), Wallet.GetMoney(), PoorOffer + RichOffer);
+	TestFalse(TEXT("Locked client does not trade"), Bargain->IsOpen());
+	Reputation->SetReputation(Rich->GetMinReputation());
+	TestTrue(TEXT("Client unlocked by reputation"), Rich->IsUnlocked());
+
+	const int32 BeforeGreedy = Wallet.GetMoney();
+	IYosypInteractable::Execute_Interact(Rich, Character);
+	TestEqual(TEXT("Greedy refused on a bad roll"), Bargain->Choose(EYosypBargainOption::Greedy, 0.99f), EYosypBargainResult::Refused);
+	TestEqual(TEXT("Refusal pays nothing"), Wallet.GetMoney(), BeforeGreedy);
+	TestEqual(TEXT("Refusal keeps the bottle"), Inventory.CountItem(TEXT("Pertsivka")), 2);
+	TestFalse(TEXT("Refused client on cooldown"), Rich->IsReadyToBuy());
+
+	Rich->ResetCooldown();
+	IYosypInteractable::Execute_Interact(Rich, Character);
+	const int32 GreedyPrice = Bargain->GetOffer().GreedyPrice;
+	TestEqual(TEXT("Greedy accepted on a good roll"), Bargain->Choose(EYosypBargainOption::Greedy, 0.f), EYosypBargainResult::Accepted);
+	TestEqual(TEXT("Rich client paid the greedy price"), Wallet.GetMoney(), BeforeGreedy + GreedyPrice);
 	Time->SetHour(StartHour);
 	TestEqual(TEXT("Bottles left"), Inventory.CountItem(TEXT("Pertsivka")), 1);
+	Reputation->SetReputation(StartReputation);
 
 	Character->Destroy();
 	SugarShop->Destroy();
