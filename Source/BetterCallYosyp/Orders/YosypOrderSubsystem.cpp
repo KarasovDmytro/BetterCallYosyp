@@ -8,6 +8,7 @@
 #include "Orders/YosypReputationSubsystem.h"
 #include "Production/YosypRecipeBookSubsystem.h"
 #include "World/YosypTimeSubsystem.h"
+#include "World/YosypPrologueSubsystem.h"
 
 UYosypOrderSubsystem* UYosypOrderSubsystem::Get(const UObject* WorldContext)
 {
@@ -55,19 +56,24 @@ float UYosypOrderSubsystem::GetPeriodEnd(EYosypDayPeriod Period) const
 	}
 }
 
-void UYosypOrderSubsystem::GenerateForDay()
+void UYosypOrderSubsystem::GenerateForDay(bool bKeepExisting)
 {
 	bNeedsGeneration = false;
-	Orders.Reset();
-	CompletedToday = 0;
-	FailedToday = 0;
-	LastReceivedId = INDEX_NONE;
+	if (!bKeepExisting)
+	{
+		Orders.Reset();
+		CompletedToday = 0;
+		FailedToday = 0;
+		LastReceivedId = INDEX_NONE;
+	}
 
 	// Кандидати: клієнти на рівні, які вже знають Йосипа. Один клієнт — одне замовлення на день.
 	TArray<FName> Candidates;
 	for (TActorIterator<AYosypClient> It(GetWorld()); It; ++It)
 	{
-		if (It->IsUnlocked() && UYosypDataLibrary::FindClient(It->GetClientId()))
+		const FName Id = It->GetClientId();
+		const bool bHadOrderToday = Orders.ContainsByPredicate([Id](const FYosypOrder& Order) { return Order.ClientId == Id; });
+		if (It->IsUnlocked() && UYosypDataLibrary::FindClient(Id) && !bHadOrderToday)
 		{
 			Candidates.AddUnique(It->GetClientId());
 		}
@@ -87,6 +93,12 @@ void UYosypOrderSubsystem::GenerateForDay()
 	}
 	UE_LOG(LogYosyp, Log, TEXT("Orders for the day: %d (candidates %d)"), Orders.Num(), Candidates.Num());
 	OnOrdersChanged.Broadcast();
+}
+
+int32 UYosypOrderSubsystem::AddScriptedOrder(FName ClientId, FName Product)
+{
+	bNeedsGeneration = false; // випадкові замовлення дня — після прологу
+	return AddOrder(ClientId, Product, -1.f);
 }
 
 int32 UYosypOrderSubsystem::AddOrder(FName ClientId, FName Product, float ArriveHour)
@@ -156,7 +168,7 @@ void UYosypOrderSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
-	if (bNeedsGeneration)
+	if (bNeedsGeneration && !UYosypPrologueSubsystem::IsRunning(this))
 	{
 		GenerateForDay();
 	}

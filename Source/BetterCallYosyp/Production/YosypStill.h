@@ -31,7 +31,13 @@ public:
 
 	/** Чи може апарат зараз прийняти брагу. */
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Production")
-	bool CanAcceptBatch() const { return State == EYosypStillState::Idle; }
+	bool CanAcceptBatch() const { return State == EYosypStillState::Idle && !bBroken; }
+
+	/** Зламаний (іржавий апарат на початку прологу, F-08): брагу не приймає, лагодять змійовиком. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Production")
+	bool IsBroken() const { return bBroken; }
+
+	void SetBroken(bool bInBroken) { bBroken = bInBroken; }
 
 	/** Почати перегін партії за рецептом. Викликає чан. */
 	bool StartDistillation(FName RecipeId, int32 Quality);
@@ -39,6 +45,7 @@ public:
 	virtual FText GetInteractionPrompt_Implementation(APawn* Interactor) const override;
 	virtual void Interact_Implementation(APawn* Interactor) override;
 	virtual void FinishTimerNow() override;
+	virtual bool IsIdle() const override { return State == EYosypStillState::Idle; }
 	virtual void WriteSave(FYosypEquipmentSave& Out) const override;
 	virtual void ReadSave(const FYosypEquipmentSave& In) override;
 
@@ -76,4 +83,7 @@ private:
 	float ReadyAtHours = 0.f;
 
 	FTimerHandle DistillTimer;
+
+	UPROPERTY(VisibleInstanceOnly, Category = "Yosyp|Production")
+	bool bBroken = false;
 };

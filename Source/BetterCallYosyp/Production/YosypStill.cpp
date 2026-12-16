@@ -14,6 +14,12 @@
 
 namespace
 {
+	/** Деталь, якою лагодять іржавий апарат (пролог). */
+	const FName RepairPartId(TEXT("Coil"));
+}
+
+namespace
+{
 	const FName EmptyBottleId(TEXT("EmptyBottle"));
 }
 
@@ -29,6 +35,7 @@ AYosypStill::AYosypStill()
 	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
 
 	DisplayName = LOCTEXT("DefaultName", "Апарат");
+	EquipmentId = TEXT("StillRusty");
 }
 
 void AYosypStill::BeginPlay()
@@ -59,9 +66,9 @@ bool AYosypStill::StartDistillation(FName RecipeId, int32 InQuality)
 	}
 	Product = Recipe->Product;
 	BottlesLeft = Recipe->Bottles;
-	Quality = InQuality;
+	Quality = UYosypDataLibrary::GetEffectiveQuality(UYosypDataLibrary::GetEffectiveQuality(InQuality) + GetQualityBonus());
 
-	const float Duration = UYosypDataLibrary::GetBalanceValue(TEXT("DistillationSeconds"), 30.f);
+	const float Duration = UYosypDataLibrary::GetBalanceValue(TEXT("DistillationSeconds"), 30.f) / GetSpeedMultiplier();
 	GetWorldTimerManager().SetTimer(DistillTimer, this, &AYosypStill::FinishDistillation, FMath::Max(0.1f, Duration));
 	SetState(EYosypStillState::Distilling);
 	UE_LOG(LogYosyp, Log, TEXT("%s: distilling %s (%d bottles)"), *GetName(), *Product.ToString(), BottlesLeft);
@@ -88,6 +95,14 @@ void AYosypStill::FinishTimerNow()
 FText AYosypStill::GetInteractionPrompt_Implementation(APawn* Interactor) const
 {
 	const FText ProductName = UYosypDataLibrary::GetItemDisplayName(Product);
+	if (bBroken)
+	{
+		const UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
+		const FYosypItemStack Held = Inventory ? Inventory->GetSelectedStack() : FYosypItemStack();
+		return !Held.IsEmpty() && Held.ItemId == RepairPartId
+			? FText::Format(LOCTEXT("Repair", "[E] Поставити змійовик — {0}"), DisplayName)
+			: FText::Format(LOCTEXT("Broken", "{0}: зламаний, бракує змійовика"), DisplayName);
+	}
 	switch (State)
 	{
 	case EYosypStillState::Distilling:
@@ -112,13 +127,23 @@ FText AYosypStill::GetInteractionPrompt_Implementation(APawn* Interactor) const
 	}
 
 	default:
-		return FText::Format(LOCTEXT("Idle", "{0}: порожній, чекає на брагу з чана"), DisplayName);
+		return FText::Format(LOCTEXT("Idle", "{0}: порожній, чекає на брагу з чана   [R] забрати"), DisplayName);
 	}
 }
 
 void AYosypStill::Interact_Implementation(APawn* Interactor)
 {
 	UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
+	if (bBroken && Inventory)
+	{
+		const FYosypItemStack Held = Inventory->GetSelectedStack();
+		if (!Held.IsEmpty() && Held.ItemId == RepairPartId && Inventory->RemoveFromSlot(Inventory->GetSelectedIndex(), 1) == 1)
+		{
+			bBroken = false;
+			UE_LOG(LogYosyp, Log, TEXT("%s repaired"), *GetName());
+		}
+		return;
+	}
 	if (State != EYosypStillState::ReadyToBottle || !Inventory)
 	{
 		return;
@@ -164,6 +189,7 @@ void AYosypStill::WriteSave(FYosypEquipmentSave& Out) const
 	Out.Quality = Quality;
 	Out.ReadyAtHours = ReadyAtHours;
 	Out.TimerRemaining = GetTimerRemaining(DistillTimer);
+	Out.bBroken = bBroken;
 }
 
 void AYosypStill::ReadSave(const FYosypEquipmentSave& In)
@@ -173,6 +199,7 @@ void AYosypStill::ReadSave(const FYosypEquipmentSave& In)
 	BottlesLeft = In.Bottles;
 	Quality = In.Quality;
 	ReadyAtHours = In.ReadyAtHours;
+	bBroken = In.bBroken;
 	const EYosypStillState Saved = static_cast<EYosypStillState>(FMath::Min<uint8>(In.State, static_cast<uint8>(EYosypStillState::ReadyToBottle)));
 	SetState(Saved);
 	if (Saved == EYosypStillState::Distilling)

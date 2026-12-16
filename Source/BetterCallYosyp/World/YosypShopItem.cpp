@@ -9,6 +9,7 @@
 #include "Inventory/YosypInventoryComponent.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
+#include "World/YosypPrologueSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YosypShopItem"
 
@@ -45,10 +46,26 @@ bool AYosypShopItem::CanInteract_Implementation(APawn* Interactor) const
 	return GetPrice() > 0;
 }
 
+bool AYosypShopItem::IsMarketStall() const
+{
+	const FYosypItemRow* Row = UYosypDataLibrary::FindItemRow(ItemId);
+	return Row && Row->Category == EYosypItemCategory::Ingredient;
+}
+
 FText AYosypShopItem::GetInteractionPrompt_Implementation(APawn* Interactor) const
 {
 	const FText Name = UYosypDataLibrary::GetItemDisplayName(ItemId);
 	const int32 Price = GetPrice();
+	const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
+	const UYosypInventoryComponent* HeldInventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
+	if (Prologue && IsMarketStall() && HeldInventory && HeldInventory->GetSelectedStack().ItemId == TEXT("Pillow"))
+	{
+		return FText::Format(LOCTEXT("SellPillow", "{0}: продати подушку за {1} грн"), ShopName, UYosypPrologueSubsystem::GetPillowPrice());
+	}
+	if (Prologue && !Prologue->IsPurchaseAllowed(ItemId))
+	{
+		return FText::Format(LOCTEXT("PrologueLater", "{0}: {1} — потім, зараз потрібні пляшки"), ShopName, Name);
+	}
 	const UYosypWalletComponent* Wallet = Interactor ? Interactor->FindComponentByClass<UYosypWalletComponent>() : nullptr;
 	const UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
 
@@ -68,6 +85,16 @@ void AYosypShopItem::Interact_Implementation(APawn* Interactor)
 	UYosypWalletComponent* Wallet = Interactor ? Interactor->FindComponentByClass<UYosypWalletComponent>() : nullptr;
 	UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
 	const int32 Price = GetPrice();
+	UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
+	if (Prologue && IsMarketStall() && Inventory && Inventory->GetSelectedStack().ItemId == TEXT("Pillow"))
+	{
+		Prologue->SellPillow(Interactor);
+		return;
+	}
+	if (Prologue && !Prologue->IsPurchaseAllowed(ItemId))
+	{
+		return;
+	}
 	if (!Wallet || !Inventory || Inventory->GetRoomFor(ItemId) == 0 || !Wallet->TrySpend(Price))
 	{
 		return;

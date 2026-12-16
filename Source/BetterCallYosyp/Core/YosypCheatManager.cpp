@@ -1,6 +1,9 @@
 #include "Core/YosypCheatManager.h"
 
 #include "Production/YosypRecipeBookSubsystem.h"
+#include "World/YosypProperty.h"
+#include "World/YosypPropertySubsystem.h"
+#include "World/YosypPrologueSubsystem.h"
 
 #include "BetterCallYosyp.h"
 #include "Core/YosypDataLibrary.h"
@@ -144,6 +147,47 @@ void UYosypCheatManager::YosypSpawnYard(float HalfSize)
 	if (AYosypYard* Yard = GetWorld()->SpawnActor<AYosypYard>(Pawn->GetActorLocation(), FRotator::ZeroRotator))
 	{
 		Yard->SetExtent(FVector(HalfSize, HalfSize, 300.f));
+	}
+}
+
+void UYosypCheatManager::YosypSpawnProperty(FName PropertyId, float HalfX, float HalfY)
+{
+	const APawn* Pawn = GetOuterAPlayerController()->GetPawn();
+	if (!Pawn)
+	{
+		return;
+	}
+	const FRotator Facing(0.f, Pawn->GetActorRotation().Yaw, 0.f);
+	const float Feet = Pawn->GetActorLocation().Z - Pawn->GetSimpleCollisionHalfHeight();
+	FVector Center = Pawn->GetActorLocation() + Facing.Vector() * (HalfX + 100.f);
+	Center.Z = Feet + 150.f;
+	if (AYosypProperty* Property = GetWorld()->SpawnActor<AYosypProperty>(Center, Facing))
+	{
+		Property->Setup(PropertyId, FVector(HalfX, HalfY, 150.f));
+	}
+}
+
+void UYosypCheatManager::YosypOwnProperty(FName PropertyId)
+{
+	if (UYosypPropertySubsystem* Properties = UYosypPropertySubsystem::Get(GetOuterAPlayerController()))
+	{
+		Properties->SetOwned(PropertyId, true);
+	}
+}
+
+void UYosypCheatManager::YosypStartPrologue()
+{
+	if (UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(GetOuterAPlayerController()))
+	{
+		Prologue->Begin();
+	}
+}
+
+void UYosypCheatManager::YosypSkipPrologue()
+{
+	if (UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(GetOuterAPlayerController()))
+	{
+		Prologue->Skip();
 	}
 }
 

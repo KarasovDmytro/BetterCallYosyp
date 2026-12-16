@@ -9,6 +9,7 @@ class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
 class UYosypBargainComponent;
+class UYosypPlacementComponent;
 class UYosypHealthComponent;
 class UYosypInteractionComponent;
 class UYosypInventoryComponent;
@@ -54,6 +55,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Health")
 	UYosypHealthComponent* GetHealth() const { return Health; }
 
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Placement")
+	UYosypPlacementComponent* GetPlacement() const { return Placement; }
+
 	/** Удар перед собою (ЛКМ). Повертає актора, у якого влучив. */
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Combat")
 	AActor* Punch();
@@ -95,6 +99,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Orders")
 	TObjectPtr<UYosypBargainComponent> Bargain;
+
+	/** Розстановка обладнання за сіткою (F-07). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
+	TObjectPtr<UYosypPlacementComponent> Placement;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Health")
 	TObjectPtr<UYosypHealthComponent> Health;
@@ -154,6 +162,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> BargainGreedyAction;
 
+	/** R: повернути обладнання під час розстановки або забрати порожнє (F-07). */
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> RotateAction;
+
 	/** Esc / P: меню паузи. */
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> PauseAction;
@@ -161,6 +173,10 @@ protected:
 	/** Клавіша 4: четвертий пункт меню паузи (1–3 — ті самі клавіші, що й торг). */
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> MenuOption4Action;
+
+	/** 5 у меню паузи: пропустити навчання (F-08). */
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> MenuOption5Action;
 
 private:
 	/** Створює відсутні Input Actions і Mapping Context з розкладкою GDD 4.3. */
@@ -181,6 +197,8 @@ private:
 	void ChooseGreedy();
 	void DoPunch();
 	void ChooseMenuOption4();
+	void ChooseMenuOption5();
+	void DoRotateOrPickUp();
 
 	UFUNCTION()
 	void HandleHealthDepleted(EYosypDamageSource Source);

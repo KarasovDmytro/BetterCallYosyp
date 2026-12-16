@@ -1,6 +1,8 @@
 #include "Production/YosypEquipmentBase.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "BetterCallYosyp.h"
+#include "Core/YosypDataLibrary.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -28,6 +30,31 @@ void AYosypEquipmentBase::BeginPlay()
 {
 	Super::BeginPlay();
 	DynamicMaterial = Mesh->CreateAndSetMaterialInstanceDynamic(0);
+	if (EquipmentId.IsNone() || !GetEquipmentRow())
+	{
+		UE_LOG(LogYosyp, Warning, TEXT("%s: unknown EquipmentId '%s' (not in Data/Equipment.csv), using tier-1 stats"), *GetName(), *EquipmentId.ToString());
+	}
+	else if (const FYosypItemRow* Item = UYosypDataLibrary::FindItemRow(EquipmentId))
+	{
+		DisplayName = Item->DisplayName;
+	}
+}
+
+const FYosypEquipmentRow* AYosypEquipmentBase::GetEquipmentRow() const
+{
+	return UYosypDataLibrary::FindEquipment(EquipmentId);
+}
+
+float AYosypEquipmentBase::GetSpeedMultiplier() const
+{
+	const FYosypEquipmentRow* Row = GetEquipmentRow();
+	return Row ? FMath::Max(0.1f, Row->SpeedMultiplier) : 1.f;
+}
+
+int32 AYosypEquipmentBase::GetQualityBonus() const
+{
+	const FYosypEquipmentRow* Row = GetEquipmentRow();
+	return Row ? Row->QualityBonus : 0;
 }
 
 void AYosypEquipmentBase::NotifyStateChanged(const FLinearColor& StateColor)

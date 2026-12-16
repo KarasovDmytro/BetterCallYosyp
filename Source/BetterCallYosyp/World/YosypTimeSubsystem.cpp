@@ -15,6 +15,7 @@
 #include "Save/YosypSaveSubsystem.h"
 #include "Production/YosypEquipmentBase.h"
 #include "World/YosypBed.h"
+#include "World/YosypPrologueSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YosypTime"
 
@@ -58,9 +59,9 @@ void UYosypTimeSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 void UYosypTimeSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (bShowingSummary || !GetWorld()->HasBegunPlay())
+	if (bShowingSummary || !GetWorld()->HasBegunPlay() || UYosypPrologueSubsystem::IsRunning(this))
 	{
-		return;
+		return; // у пролозі годинник стоїть (F-08)
 	}
 	ApplyHour(Hour + DeltaTime * HoursPerSecond);
 	if (Hour >= DayEnd)
@@ -228,10 +229,19 @@ void UYosypTimeSubsystem::MovePlayerToBed() const
 		return;
 	}
 
-	FTransform WakeTransform;
-	if (TActorIterator<AYosypBed> Bed(GetWorld()); Bed)
+	// Прокидається в ліжку на своїй власності (F-07); якщо такого немає — у першому-ліпшому.
+	const AYosypBed* WakeBed = nullptr;
+	for (TActorIterator<AYosypBed> Bed(GetWorld()); Bed; ++Bed)
 	{
-		WakeTransform = Bed->GetWakeTransform();
+		if (!WakeBed || (Bed->IsUsable() && !WakeBed->IsUsable()))
+		{
+			WakeBed = *Bed;
+		}
+	}
+	FTransform WakeTransform;
+	if (WakeBed)
+	{
+		WakeTransform = WakeBed->GetWakeTransform();
 	}
 	else if (TActorIterator<APlayerStart> Start(GetWorld()); Start)
 	{
