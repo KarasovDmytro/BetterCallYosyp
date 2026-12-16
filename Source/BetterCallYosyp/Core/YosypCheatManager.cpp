@@ -1,5 +1,7 @@
 #include "Core/YosypCheatManager.h"
 
+#include "HAL/IConsoleManager.h"
+
 #include "Production/YosypRecipeBookSubsystem.h"
 #include "World/YosypProperty.h"
 #include "World/YosypPropertySubsystem.h"
@@ -41,6 +43,16 @@ void UYosypCheatManager::YosypGiveItem(FName ItemId, int32 Count, int32 Quality)
 		const int32 Added = Inventory->AddItem(ItemId, Count, Quality);
 		UE_LOG(LogYosyp, Log, TEXT("YosypGiveItem: added %d of %d %s"), Added, Count, *ItemId.ToString());
 	}
+}
+
+void UYosypCheatManager::YosypHud(const FString& Style)
+{
+	const bool bClassic = Style.Equals(TEXT("Classic"), ESearchCase::IgnoreCase) || Style == TEXT("0");
+	if (IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("yosyp.HUD")))
+	{
+		Variable->Set(bClassic ? 0 : 1, ECVF_SetByConsole);
+	}
+	UE_LOG(LogYosyp, Log, TEXT("HUD: %s"), bClassic ? TEXT("classic text") : TEXT("retro UMG"));
 }
 
 void UYosypCheatManager::YosypLearnRecipes()

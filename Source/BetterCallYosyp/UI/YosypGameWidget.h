@@ -1,0 +1,177 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "YosypGameWidget.generated.h"
+
+class AYosypCharacter;
+class UBorder;
+class UButton;
+class UCanvasPanel;
+class UHorizontalBox;
+class UProgressBar;
+class UTextBlock;
+class UUniformGridPanel;
+class UVerticalBox;
+
+/** Рядок тексту для списків, що перебудовуються, лише коли змінився вміст. */
+struct FYosypUILine
+{
+	FText Text;
+	FLinearColor Color = FLinearColor::White;
+	bool bBold = false;
+	int32 Size = 0; // 0 — розмір списку
+};
+
+/**
+ * Інтерфейс гри на UMG у стилі «смт-ретро» (плейтест 16.12.2026: текстовий HUD налазив сам на себе).
+ * Увесь віджет збирається в C++ — без .uasset, тож зливається в git і перевіряється тестами.
+ *
+ * Що на екрані: табличка з грошима, часом, ціллю, репутацією й здоров'ям (зліва вгорі); приціл і підказка «[E] …»;
+ * торба-хотбар унизу; кнопковий телефон (Q — сторінки: замовлення → рецепти → план → сховати); торба (Tab);
+ * діалог торгу й меню паузи з кнопками (миша або цифри); підсумок дня — сторінка зошита; навчання; сповіщення.
+ * Старий текстовий HUD лишається для порівняння: консоль `yosyp.HUD 0` (або чит `YosypHud Classic`).
+ */
+UCLASS()
+class BETTERCALLYOSYP_API UYosypGameWidget : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	/** Оновити все з поточного стану гри (щокадру з NativeTick; у тестах — вручну). */
+	void Refresh();
+
+	/** Чи потрібен зараз курсор миші (пауза, торг, підсумок дня). */
+	bool WantsCursor() const;
+
+	/** Для тестів: що зараз показано. */
+	bool IsPhoneShown() const;
+	bool IsBargainShown() const;
+	bool IsPauseShown() const;
+	bool IsSummaryShown() const;
+	FText GetPhoneTitle() const;
+
+protected:
+	virtual void NativeOnInitialized() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual void NativeDestruct() override;
+
+private:
+	void Build();
+	void BuildStats();
+	void BuildCenter();
+	void BuildHotbar();
+	void BuildPhone();
+	void BuildInventory();
+	void BuildBargain();
+	void BuildPause();
+	void BuildSummary();
+	void BuildPrologue();
+	void BuildToasts();
+
+	void RefreshStats(const AYosypCharacter& Character);
+	void RefreshCenter(const AYosypCharacter& Character);
+	void RefreshHotbar(const AYosypCharacter& Character);
+	void RefreshPhone();
+	void RefreshInventory(const AYosypCharacter& Character);
+	void RefreshBargain(const AYosypCharacter& Character);
+	void RefreshPause(const AYosypCharacter& Character);
+	void RefreshSummary();
+	void RefreshPrologue(const AYosypCharacter& Character);
+	void RefreshToasts(const AYosypCharacter& Character);
+	void UpdateCursor();
+
+	// --- Конструктори дрібних віджетів ---
+	UTextBlock* MakeText(const FText& Text, int32 Size, const FLinearColor& Color, bool bBold = false, bool bWrap = false, bool bMono = false);
+	UBorder* MakePanel(const FLinearColor& Fill, const FLinearColor& Outline, float Radius, const FMargin& Padding);
+	UButton* MakeButton(const FText& Label, UTextBlock*& OutLabel);
+	UProgressBar* MakeBar(const FLinearColor& Fill);
+	UCanvasPanel* Root() const { return RootCanvas; }
+
+	/** Перебудувати список рядків, якщо вміст змінився. */
+	void SetLines(UVerticalBox* Box, const TArray<FYosypUILine>& Lines, TArray<FString>& Cache, int32 Size, bool bMono, bool bWrap);
+
+	AYosypCharacter* GetYosyp() const;
+
+	UFUNCTION() void OnBargainNeighborly();
+	UFUNCTION() void OnBargainFair();
+	UFUNCTION() void OnBargainGreedy();
+	UFUNCTION() void OnBargainLeave();
+	UFUNCTION() void OnPauseResume();
+	UFUNCTION() void OnPauseSave();
+	UFUNCTION() void OnPauseLoad();
+	UFUNCTION() void OnPauseNewGame();
+	UFUNCTION() void OnPauseQuit();
+	UFUNCTION() void OnPauseSkipPrologue();
+	UFUNCTION() void OnSummaryContinue();
+
+	UPROPERTY() TObjectPtr<UCanvasPanel> RootCanvas;
+
+	// Табличка показників
+	UPROPERTY() TObjectPtr<UBorder> StatsPanel;
+	UPROPERTY() TObjectPtr<UTextBlock> MoneyText;
+	UPROPERTY() TObjectPtr<UTextBlock> ClockText;
+	UPROPERTY() TObjectPtr<UTextBlock> GoalText;
+	UPROPERTY() TObjectPtr<UTextBlock> ReputationText;
+	UPROPERTY() TObjectPtr<UProgressBar> ReputationBar;
+	UPROPERTY() TObjectPtr<UProgressBar> HealthBar;
+
+	// Центр
+	UPROPERTY() TObjectPtr<UBorder> PromptPanel;
+	UPROPERTY() TObjectPtr<UTextBlock> PromptText;
+	UPROPERTY() TObjectPtr<UBorder> PoliceBox;
+	UPROPERTY() TObjectPtr<UTextBlock> PoliceText;
+	UPROPERTY() TObjectPtr<UProgressBar> PoliceBar;
+
+	// Хотбар
+	UPROPERTY() TObjectPtr<UTextBlock> HeldText;
+	UPROPERTY() TObjectPtr<UHorizontalBox> HotbarBox;
+	TArray<FString> HotbarCache;
+
+	// Телефон
+	UPROPERTY() TObjectPtr<UBorder> PhonePanel;
+	UPROPERTY() TObjectPtr<UTextBlock> PhoneTitle;
+	UPROPERTY() TObjectPtr<UVerticalBox> PhoneLines;
+	TArray<FString> PhoneCache;
+
+	// Торба (Tab)
+	UPROPERTY() TObjectPtr<UBorder> InventoryPanel;
+	UPROPERTY() TObjectPtr<UUniformGridPanel> InventoryGrid;
+	TArray<FString> InventoryCache;
+
+	// Торг
+	UPROPERTY() TObjectPtr<UBorder> BargainPanel;
+	UPROPERTY() TObjectPtr<UTextBlock> BargainTitle;
+	UPROPERTY() TObjectPtr<UTextBlock> BargainWarning;
+	UPROPERTY() TObjectPtr<UButton> BargainButtons[3];
+	UPROPERTY() TObjectPtr<UTextBlock> BargainLabels[3];
+	UPROPERTY() TObjectPtr<UBorder> ReplyPanel;
+	UPROPERTY() TObjectPtr<UTextBlock> ReplyText;
+
+	// Пауза
+	UPROPERTY() TObjectPtr<UBorder> PauseOverlay;
+	UPROPERTY() TObjectPtr<UTextBlock> PauseDayText;
+	UPROPERTY() TObjectPtr<UTextBlock> PauseMessage;
+	UPROPERTY() TObjectPtr<UButton> PauseLoadButton;
+	UPROPERTY() TObjectPtr<UTextBlock> PauseNewGameLabel;
+	UPROPERTY() TObjectPtr<UButton> PauseSkipButton;
+
+	// Підсумок дня
+	UPROPERTY() TObjectPtr<UBorder> SummaryOverlay;
+	UPROPERTY() TObjectPtr<UTextBlock> SummaryTitle;
+	UPROPERTY() TObjectPtr<UVerticalBox> SummaryLines;
+	TArray<FString> SummaryCache;
+
+	// Навчання
+	UPROPERTY() TObjectPtr<UBorder> IntroOverlay;
+	UPROPERTY() TObjectPtr<UTextBlock> IntroText;
+	UPROPERTY() TObjectPtr<UTextBlock> IntroCounter;
+	UPROPERTY() TObjectPtr<UBorder> ObjectivePanel;
+	UPROPERTY() TObjectPtr<UTextBlock> ObjectiveText;
+
+	// Сповіщення
+	UPROPERTY() TObjectPtr<UVerticalBox> ToastLines;
+	TArray<FString> ToastCache;
+
+	bool bCursorShown = false;
+};
