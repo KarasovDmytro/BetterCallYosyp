@@ -68,7 +68,7 @@ def run_import(task):
     return paths
 
 
-for f in [FBX, PNG, BASKET] + ANIM_FILES:
+for f in [FBX, PNG, CANE] + ANIM_FILES:
     if not os.path.isfile(f):
         fail("missing " + f)
 for a in ["SK_" + NAME, "T_%s_BaseColor" % NAME, "M_%s_Body" % NAME, "M_%s_Face" % NAME, "SM_%s_Cane" % NAME] + \
