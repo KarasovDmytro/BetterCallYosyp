@@ -14,6 +14,7 @@
 #include "NavigationSystem.h"
 #include "Player/YosypHealthComponent.h"
 #include "Police/YosypPoliceSubsystem.h"
+#include "Core/YosypArtSettings.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -56,11 +57,28 @@ AYosypPolice::AYosypPolice()
 	Movement->MaxWalkSpeed = 200.f;
 }
 
+bool AYosypPolice::ApplyArt()
+{
+	bool bTint = true;
+	if (UYosypArtSettings::Apply(Body, {TEXT("Police")}, bTint))
+	{
+		// Тіло кріпиться до центру капсули; модель з півотом під ногами опускаємо на половину її висоти.
+		Body->AddRelativeLocation(FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+	}
+	return bTint;
+}
+
+void AYosypPolice::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	ApplyArt();
+}
+
 void AYosypPolice::BeginPlay()
 {
 	Super::BeginPlay();
 	SpawnTransform = GetActorTransform();
-	DynamicMaterial = Body->CreateAndSetMaterialInstanceDynamic(0);
+	DynamicMaterial = ApplyArt() ? Body->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
 
 	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	bUseNavigation = Nav && Nav->GetDefaultNavDataInstance() != nullptr;

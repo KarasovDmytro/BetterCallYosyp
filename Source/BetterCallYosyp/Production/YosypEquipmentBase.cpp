@@ -8,6 +8,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
+#include "Core/YosypArtSettings.h"
+#include "Production/YosypFermenter.h"
+#include "Production/YosypStill.h"
 #include "UObject/ConstructorHelpers.h"
 
 AYosypEquipmentBase::AYosypEquipmentBase()
@@ -27,10 +30,24 @@ AYosypEquipmentBase::AYosypEquipmentBase()
 	}
 }
 
+bool AYosypEquipmentBase::ApplyArt()
+{
+	const FName Kind = IsA<AYosypFermenter>() ? FName(TEXT("Fermenter")) : IsA<AYosypStill>() ? FName(TEXT("Still")) : NAME_None;
+	bool bTint = true;
+	UYosypArtSettings::Apply(Mesh, {UYosypArtSettings::Key(TEXT("Equipment"), EquipmentId), Kind}, bTint);
+	return bTint;
+}
+
+void AYosypEquipmentBase::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	ApplyArt();
+}
+
 void AYosypEquipmentBase::BeginPlay()
 {
 	Super::BeginPlay();
-	DynamicMaterial = Mesh->CreateAndSetMaterialInstanceDynamic(0);
+	DynamicMaterial = ApplyArt() ? Mesh->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
 	if (EquipmentId.IsNone() || !GetEquipmentRow())
 	{
 		UE_LOG(LogYosyp, Warning, TEXT("%s: unknown EquipmentId '%s' (not in Data/Equipment.csv), using tier-1 stats"), *GetName(), *EquipmentId.ToString());

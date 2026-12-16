@@ -108,6 +108,9 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+	/** Модель з Yosyp Art (Equipment.<ID>, потім Fermenter / Still); true — лишати підфарбовування станом. */
+	bool ApplyArt();
 
 	/** Викликається при кожній зміні стану. Реалізуй у Blueprint для анімацій, звуків, ефектів. */
 	UFUNCTION(BlueprintImplementableEvent, Category = "Yosyp|Production")

@@ -22,6 +22,8 @@ public:
 	virtual FText GetInteractionPrompt_Implementation(APawn* Interactor) const override;
 	virtual bool CanInteract_Implementation(APawn* Interactor) const override;
 	virtual void Interact_Implementation(APawn* Interactor) override;
+	/** Модель з Yosyp Art (Shop.<ItemId>, потім Item.<ItemId>) замість коробки. */
+	virtual void OnConstruction(const FTransform& Transform) override;
 
 	/** Ціна однієї штуки, грн. */
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Shop")
