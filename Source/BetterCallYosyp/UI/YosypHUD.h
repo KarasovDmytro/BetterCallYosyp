@@ -1,0 +1,60 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "YosypHUD.generated.h"
+
+class UFont;
+
+/**
+ * Тимчасовий HUD прототипу, малюється через Canvas, щоб не залежати від ассетів:
+ * приціл і підказка «[E] …», гроші, час доби, предмет у руці, список інвентаря (Tab)
+ * і підсумок дня.
+ * Справжній HUD (гроші, здоров'я, час доби — GDD 9.2) буде UMG-віджетом.
+ */
+UCLASS()
+class BETTERCALLYOSYP_API AYosypHUD : public AHUD
+{
+	GENERATED_BODY()
+
+public:
+	AYosypHUD();
+
+	virtual void DrawHUD() override;
+
+	UFUNCTION(BlueprintCallable, Category = "Yosyp|HUD")
+	void ToggleInventoryList() { bInventoryListVisible = !bInventoryListVisible; }
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|HUD")
+	bool IsInventoryListVisible() const { return bInventoryListVisible; }
+
+protected:
+	UPROPERTY(EditAnywhere, Category = "Yosyp|HUD")
+	FLinearColor CrosshairColor = FLinearColor(1.f, 1.f, 1.f, 0.8f);
+
+	UPROPERTY(EditAnywhere, Category = "Yosyp|HUD")
+	FLinearColor TextColor = FLinearColor::White;
+
+	UPROPERTY(EditAnywhere, Category = "Yosyp|HUD")
+	FLinearColor HighlightColor = FLinearColor(1.f, 0.8f, 0.2f);
+
+	UPROPERTY(EditAnywhere, Category = "Yosyp|HUD", meta = (ClampMin = "8"))
+	int32 FontSize = 18;
+
+	/** Шрифт HUD. Canvas малює лише UFont-ассети; Roboto містить кирилицю. */
+	UPROPERTY(EditAnywhere, Category = "Yosyp|HUD")
+	TObjectPtr<UFont> Font;
+
+private:
+	void DrawLine(const FText& Text, FVector2D Position, const FLinearColor& Color, bool bCentered = false, int32 SizeOverride = 0);
+	void DrawInteractionPrompt(const class AYosypCharacter& Character, const FVector2D& Center);
+	void DrawMoney(const AYosypCharacter& Character);
+	void DrawHeldItem(const AYosypCharacter& Character);
+	void DrawInventoryList(const AYosypCharacter& Character);
+	void DrawClock();
+	void DrawDaySummary();
+
+	static FText DescribeStack(const struct FYosypItemStack& Stack);
+
+	bool bInventoryListVisible = false;
+};
