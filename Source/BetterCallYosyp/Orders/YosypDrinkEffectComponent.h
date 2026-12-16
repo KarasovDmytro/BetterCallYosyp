@@ -34,6 +34,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Effects")
 	void Stop();
 
+	/** Синя куля-«голова» самогону над заглушкою. Анімований клієнт синіє обличчям, тож кулю вимикає. */
+	void SetShowBlueHead(bool bShow) { bShowBlueHead = bShow; }
+
 	/** Що підкидати й крутити під час гопака (тіло клієнта). */
 	void SetBody(USceneComponent* InBody) { BodyTarget = InBody; }
 
@@ -75,6 +78,7 @@ private:
 	float GetHeadHeight() const;
 
 	EYosypDrinkEffect Effect = EYosypDrinkEffect::None;
+	bool bShowBlueHead = true;
 	int32 Quality = 0;
 	float Elapsed = 0.f;
 	float Duration = 0.f;

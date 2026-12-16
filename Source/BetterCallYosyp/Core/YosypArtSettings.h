@@ -108,6 +108,30 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> HopakAnim;
 
+	/** «Синька» від самогону (клієнт): хитається з рукою на лобі (цикл; і поки задкує до лавки). Без неї клієнт лише синіє. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> WoozyAnim;
+
+	/** Сідає на лавку (раз): починає стоячи на SitStepForward попереду точки актора, закінчує сидячи над нею. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> SitDownAnim;
+
+	/** Сидить на лавці, куняє (цикл). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> SitAnim;
+
+	/** Лягає на лавку на спину, головою вліво (раз). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> LieDownAnim;
+
+	/** Спить на лавці (цикл). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> SleepAnim;
+
+	/** Встає з лавки (раз): закінчує стоячи, як починається SitDownAnim. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> GetUpAnim;
+
 	/** Швидкість руху (см/с), під яку зроблено цикл ходьби: play rate = швидкість / це значення, щоб ступні не ковзали. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations", meta = (ClampMin = "1"))
 	float WalkAnimSpeed = 150.f;
