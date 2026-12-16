@@ -4,7 +4,9 @@
 #include "Engine/DeveloperSettings.h"
 #include "YosypArtSettings.generated.h"
 
+class UAnimSequence;
 class UMaterialInterface;
+class USkeletalMesh;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -42,11 +44,81 @@ struct FYosypArtEntry
 };
 
 /**
+ * Анімований персонаж (Skeletal Mesh) замість заглушки: модель, предмет у правій руці, анімації за станом.
+ * Має пріоритет над статичною моделлю з Art під тим самим ключем (без нього — статична модель або заглушка).
+ * Скелет — імена UE5 Mannequin (hand_r, lowerarm_r…), модель дивиться в +Y, півот під ногами (Art/Characters/<Name>/).
+ */
+USTRUCT(BlueprintType)
+struct FYosypCharacterArtEntry
+{
+	GENERATED_BODY()
+
+	/** Ключ, як у Art: Police, Vendor.<VendorId>, Client.<ClientId>, Client… */
+	UPROPERTY(EditAnywhere, Config, Category = "Art")
+	FName Key;
+
+	/** Модель. Порожньо або ще не імпортована — запис не діє. */
+	UPROPERTY(EditAnywhere, Config, Category = "Art")
+	TSoftObjectPtr<USkeletalMesh> Mesh;
+
+	/** Предмет у правій руці (кістка hand_r): півот у хваті, вісь Z уздовж предмета. Порожньо — без нього. */
+	UPROPERTY(EditAnywhere, Config, Category = "Art")
+	TSoftObjectPtr<UStaticMesh> HandProp;
+
+	/** Слот матеріалу обличчя з векторним параметром FaceTint — ним показується стан (погоня — червоне). Порожньо — без нього. */
+	UPROPERTY(EditAnywhere, Config, Category = "Art")
+	FName FaceSlot;
+
+	/** Анімації на скелеті цієї моделі (на місці, без root motion). Порожня — без неї. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> IdleAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> WalkAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> RunAnim;
+
+	/** Удар (грає один раз). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> AttackAnim;
+
+	/** Оглушений (поліція); клієнт — отримав удар від Йосипа (грає один раз). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> StunnedAnim;
+
+	/** Придивляється (поліція при високій увазі). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> SuspiciousAnim;
+
+	/** Торг / розмова (цикл; продавець — поки Йосип купує на її прилавку, клієнт — поки триває торг). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> TalkAnim;
+
+	/** Обурення: продавець — раз; клієнт — цикл, поки лізе битися. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> AngryAnim;
+
+	/** Гопак — ефект горілки з салом у клієнта (цикл, поки триває ефект). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> HopakAnim;
+
+	/** Швидкість руху (см/с), під яку зроблено цикл ходьби: play rate = швидкість / це значення, щоб ступні не ковзали. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations", meta = (ClampMin = "1"))
+	float WalkAnimSpeed = 150.f;
+
+	/** Те саме для циклу бігу. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations", meta = (ClampMin = "1"))
+	float RunAnimSpeed = 340.f;
+};
+
+/**
  * Арт замість заглушок (Project Settings → Game → Yosyp Art). Зберігається в Config/DefaultGame.ini (текст, зливається git),
  * тож щоб підключити модель, не треба чіпати ні карту, ні код.
  *
  * Ключі (спершу точний, потім загальний):
  *  - Police — поліцейський;
+ *  - Vendor.<VendorId>, потім Vendor — продавець за прилавком (баба Параска: Vendor.Paraska);
  *  - Client.<ClientId>, потім Client — клієнти (ID з Data/Clients.csv);
  *  - Equipment.<EquipmentId>, потім Fermenter / Still — чан і апарат (ID з Data/Equipment.csv);
  *  - Item.<ItemId> — предмет на підлозі й на прилавку (ID з Data/Items.csv); Shop.<ItemId> — лише на прилавку;
@@ -62,6 +134,13 @@ public:
 
 	UPROPERTY(Config, EditAnywhere, Category = "Art")
 	TMap<FName, FYosypArtEntry> Art;
+
+	/** Анімовані персонажі (Skeletal Mesh) за тими самими ключами; мають пріоритет над Art. */
+	UPROPERTY(Config, EditAnywhere, Category = "Characters", meta = (TitleProperty = "Key"))
+	TArray<FYosypCharacterArtEntry> Characters;
+
+	/** Перший заданий персонаж зі списку ключів (з моделлю) або nullptr. */
+	static const FYosypCharacterArtEntry* FindCharacter(std::initializer_list<FName> Keys);
 
 	/** Перший заданий ключ зі списку (з моделлю) або nullptr. */
 	static const FYosypArtEntry* Find(std::initializer_list<FName> Keys);

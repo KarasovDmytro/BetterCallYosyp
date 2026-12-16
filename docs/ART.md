@@ -24,6 +24,8 @@
 | Ключ | Що це |
 |---|---|
 | `Police` | поліцейський |
+| `Vendor.<VendorId>` | продавець за прилавком (актор `YosypVendor`), напр. `Vendor.Paraska` — баба Параска |
+| `Vendor` | усі продавці без власної моделі |
 | `Client.<ClientId>` | конкретний клієнт, напр. `Client.Mykhailo` (ID — `Data/Clients.csv`) |
 | `Client` | усі клієнти без власної моделі |
 | `Equipment.<EquipmentId>` | конкретний рівень обладнання, напр. `Equipment.StillCopper` (ID — `Data/Equipment.csv`) |
@@ -37,4 +39,29 @@
 ## Чого не робити
 
 - **Не став Blueprint-нащадків замість акторів на карті** (`BP_Police` замість `YosypPolice`): це зміна карти, а її тримає Таран (`git lfs lock`).
-- Модель лише статична (Static Mesh). Анімовані персонажі (Skeletal Mesh) — окрема задача для коду, скажи Карасову.
+- У **Art** — лише статичні моделі (Static Mesh). Анімовані персонажі — у розділі **Characters** (нижче).
+
+## Анімовані персонажі (Characters)
+
+**Yosyp Art → Characters → «+»**: `Key` (як у таблиці вище; код читає `Police`, `Vendor.<VendorId>` і `Client.<ClientId>`/`Client`), `Mesh` — Skeletal Mesh,
+`HandProp` — предмет у правій руці (кістка `hand_r`, півот у хваті, вісь Z уздовж предмета), `FaceSlot` — слот обличчя
+з векторним параметром `FaceTint` (ним показується стан), анімації `Idle/Walk/Run/Attack/Stunned/Suspicious` (поліція), `Idle/Talk/Angry` (продавець), `Idle/Talk/Angry/Attack/Stunned/Hopak` (клієнт; `Stunned` — реакція на удар Йосипа, `Angry` — цикл, поки лізе битися)
+і `WalkAnimSpeed/RunAnimSpeed` — швидкість (см/с), під яку зроблено цикли (play rate у грі = швидкість / це значення).
+Запис у Characters має пріоритет над Art з тим самим ключем; поки модель не імпортована, діє Art або заглушка.
+
+Персонаж робиться скриптами в `Art/Characters/<Name>/` (Sculta → Blender 5.3: модель, скелет UE5 Mannequin, ваги, анімації),
+імпорт — скриптом у відкритому редакторі. Зразок — дільничний Саня: `Art/Characters/Sanya/README.md`, `scripts/import_sanya_ue5.py`,
+налаштування — рядок `+Characters=(Key="Police",…)` у `Config/DefaultGame.ini`. Друга — баба Параска:
+`Art/Characters/Paraska/README.md`, `scripts/import_paraska_ue5.py`, рядок `+Characters=(Key="Vendor.Paraska",…)`.
+
+Третя — дід Михайло, клієнт: `Art/Characters/Mykhailo/README.md`, `scripts/import_mykhailo_ue5.py`, рядок
+`+Characters=(Key="Client.Mykhailo",…)`. Карту чіпати не треба: кожен `YosypClient` з `ClientId = Mykhailo` сам стає анімованим
+дідом з ціпком, повертається до Йосипа, торгується (Talk), б'ється (Angry/Attack/Stunned) і танцює гопак від горілки з салом.
+Колізія лишається на циліндрі-заглушці (його просто не видно).
+
+### Баба Параска на карті (для того, хто веде карту)
+Постав актор **`YosypVendor`** за прилавок ринку (точка актора — на підлозі, перед — уздовж +X, тобто обличчям до покупця;
+`VendorId` = `Paraska`, так і є за замовчуванням). Вона реагує на покупки на прилавках у радіусі `ReactRadius` (500 см):
+покупка — торгується (Talk), подушка в пролозі чи «не вистачає грошей» — обурюється (Angry), і повертається до Йосипа,
+коли той ближче за `FaceRadius`, не більше ніж на `MaxTurnYaw` від того, як її поставили. Кошик `SM_Paraska_Basket`
+(півот угорі ручки, дно на 36 см нижче) — просто прикраса: постав його на прилавок як Static Mesh Actor.

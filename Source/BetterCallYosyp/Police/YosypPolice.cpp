@@ -1,16 +1,21 @@
 #include "Police/YosypPolice.h"
 
 #include "AIController.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
 #include "BetterCallYosyp.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/YosypDataLibrary.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/PackageName.h"
 #include "NavigationSystem.h"
 #include "Player/YosypHealthComponent.h"
 #include "Police/YosypPoliceSubsystem.h"
@@ -23,6 +28,28 @@ namespace
 	{
 		return UYosypDataLibrary::GetBalanceValue(Key, Fallback);
 	}
+
+	/** Завантажити ассет, лише якщо його пакет існує: поки персонажа не імпортовано, без попереджень у лозі. */
+	template <typename T>
+	T* LoadPoliceAssetIfExists(const TSoftObjectPtr<T>& Asset)
+	{
+		if (Asset.IsNull())
+		{
+			return nullptr;
+		}
+		if (T* Loaded = Asset.Get())
+		{
+			return Loaded;
+		}
+		if (!FPackageName::DoesPackageExist(Asset.ToSoftObjectPath().GetLongPackageName()))
+		{
+			return nullptr;
+		}
+		return Asset.LoadSynchronous();
+	}
+
+	const FName PoliceHandBone(TEXT("hand_r"));
+	const FName PoliceForearmBone(TEXT("lowerarm_r"));
 }
 
 AYosypPolice::AYosypPolice()
@@ -50,6 +77,19 @@ AYosypPolice::AYosypPolice()
 	// Людина-заглушка 180 см по центру капсули.
 	Body->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.8f));
 
+	// Анімований персонаж (якщо заданий у Yosyp Art): ступні на дні капсули; Skeletal Mesh дивиться в +Y,
+	// тож поворот на -90° дає погляд уздовж +X.
+	USkeletalMeshComponent* CharacterMesh = GetMesh();
+	CharacterMesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()), FRotator(0.f, -90.f, 0.f));
+	CharacterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CharacterMesh->SetGenerateOverlapEvents(false);
+
+	HandProp = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HandProp"));
+	HandProp->SetupAttachment(CharacterMesh);
+	HandProp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HandProp->SetGenerateOverlapEvents(false);
+	HandProp->SetVisibility(false);
+
 	bUseControllerRotationYaw = false;
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->bOrientRotationToMovement = true;
@@ -72,6 +112,137 @@ void AYosypPolice::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	ApplyArt();
+	if (ApplyCharacterArt())
+	{
+		AttachHandProp();
+	}
+}
+
+bool AYosypPolice::ApplyCharacterArt()
+{
+	const FYosypCharacterArtEntry* Entry = UYosypArtSettings::FindCharacter({TEXT("Police")});
+	USkeletalMesh* SkeletalMesh = Entry ? LoadPoliceAssetIfExists(Entry->Mesh) : nullptr;
+	USkeletalMeshComponent* CharacterMesh = GetMesh();
+	if (!SkeletalMesh || !CharacterMesh)
+	{
+		Body->SetVisibility(true);
+		HandProp->SetVisibility(false);
+		return false;
+	}
+	CharacterArt = *Entry;
+	if (CharacterMesh->GetSkeletalMeshAsset() != SkeletalMesh)
+	{
+		CharacterMesh->SetSkeletalMeshAsset(SkeletalMesh);
+	}
+	// Статична модель чи циліндр лишаються в Body (їх перевіряє автотест арту), але не видно.
+	Body->SetVisibility(false);
+	UStaticMesh* PropMesh = LoadPoliceAssetIfExists(CharacterArt.HandProp);
+	HandProp->SetStaticMesh(PropMesh);
+	HandProp->SetVisibility(PropMesh != nullptr);
+	return true;
+}
+
+void AYosypPolice::AttachHandProp()
+{
+	USkeletalMeshComponent* CharacterMesh = GetMesh();
+	if (!HandProp->GetStaticMesh() || CharacterMesh->GetBoneIndex(PoliceHandBone) == INDEX_NONE
+		|| CharacterMesh->GetBoneIndex(PoliceForearmBone) == INDEX_NONE)
+	{
+		HandProp->SetVisibility(false);
+		return;
+	}
+	// Положення рахуємо з пози кісток у просторі меша, тож воно не залежить від того, як орієнтовані осі кісток після імпорту.
+	const FTransform Hand = CharacterMesh->GetSocketTransform(PoliceHandBone, RTS_Component);
+	const FTransform Forearm = CharacterMesh->GetSocketTransform(PoliceForearmBone, RTS_Component);
+	const FVector ArmDirection = (Hand.GetLocation() - Forearm.GetLocation()).GetSafeNormal();
+	if (ArmDirection.IsNearlyZero())
+	{
+		return; // пози кісток ще не пораховано; BeginPlay спробує ще раз
+	}
+	// Хват посередині кулака (~10 см від зап'ястя); предмет продовжує руку.
+	const FVector Grip = Hand.GetLocation() + ArmDirection * 10.f;
+	const FTransform PropInMesh(FQuat::FindBetweenNormals(FVector::UpVector, ArmDirection), Grip);
+	HandProp->AttachToComponent(CharacterMesh, FAttachmentTransformRules::KeepRelativeTransform, PoliceHandBone);
+	HandProp->SetRelativeTransform(PropInMesh.GetRelativeTransform(Hand));
+}
+
+void AYosypPolice::LoadAnimations()
+{
+	const TSoftObjectPtr<UAnimSequence>* Sources[] = {
+		&CharacterArt.IdleAnim, &CharacterArt.WalkAnim, &CharacterArt.RunAnim,
+		&CharacterArt.AttackAnim, &CharacterArt.StunnedAnim, &CharacterArt.SuspiciousAnim };
+	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypPoliceAnim::Count), "one entry per EYosypPoliceAnim");
+
+	const USkeletalMesh* SkeletalMesh = GetMesh()->GetSkeletalMeshAsset();
+	const USkeleton* Skeleton = SkeletalMesh ? SkeletalMesh->GetSkeleton() : nullptr;
+	Anims.Reset();
+	for (const TSoftObjectPtr<UAnimSequence>* Source : Sources)
+	{
+		UAnimSequence* Anim = LoadPoliceAssetIfExists(*Source);
+		if (Anim && Anim->GetSkeleton() != Skeleton)
+		{
+			UE_LOG(LogYosyp, Warning, TEXT("%s: %s uses another skeleton, skipped"), *GetName(), *Anim->GetName());
+			Anim = nullptr;
+		}
+		Anims.Add(Anim);
+	}
+	CurrentAnim = EYosypPoliceAnim::Count;
+}
+
+bool AYosypPolice::PlayPoliceAnim(EYosypPoliceAnim Anim, bool bLoop)
+{
+	const int32 Index = static_cast<int32>(Anim);
+	UAnimSequence* Sequence = Anims.IsValidIndex(Index) ? Anims[Index].Get() : nullptr;
+	if (!Sequence)
+	{
+		return false;
+	}
+	GetMesh()->PlayAnimation(Sequence, bLoop);
+	CurrentAnim = Anim;
+	return true;
+}
+
+void AYosypPolice::UpdateAnimation(float DeltaSeconds)
+{
+	if (!bHasCharacter || Anims.Num() == 0)
+	{
+		return;
+	}
+	if (OneShotLeft > 0.f)
+	{
+		OneShotLeft -= DeltaSeconds;
+		if (OneShotLeft > 0.f && State == EYosypPoliceState::Chase)
+		{
+			return; // удар догравається; оглушення перериває його одразу
+		}
+	}
+
+	const float Speed = GetVelocity().Size2D();
+	EYosypPoliceAnim Wanted = EYosypPoliceAnim::Idle;
+	float Rate = 1.f;
+	if (State == EYosypPoliceState::Stunned)
+	{
+		Wanted = EYosypPoliceAnim::Stunned;
+	}
+	else if (bWatching)
+	{
+		Wanted = EYosypPoliceAnim::Suspicious;
+	}
+	else if (Speed > 20.f)
+	{
+		// Біг — з середини між швидкостями циклів; play rate підганяє крок під реальну швидкість.
+		const float WalkSpeed = FMath::Max(1.f, CharacterArt.WalkAnimSpeed);
+		const float RunSpeed = FMath::Max(1.f, CharacterArt.RunAnimSpeed);
+		const bool bRun = Speed >= 0.5f * (WalkSpeed + RunSpeed);
+		Wanted = bRun ? EYosypPoliceAnim::Run : EYosypPoliceAnim::Walk;
+		Rate = FMath::Clamp(Speed / (bRun ? RunSpeed : WalkSpeed), 0.5f, 2.f);
+	}
+
+	if (Wanted != CurrentAnim && !PlayPoliceAnim(Wanted, true) && CurrentAnim != EYosypPoliceAnim::Idle)
+	{
+		PlayPoliceAnim(EYosypPoliceAnim::Idle, true); // потрібної анімації немає — хоча б idle
+	}
+	GetMesh()->SetPlayRate(Rate);
 }
 
 void AYosypPolice::BeginPlay()
@@ -79,6 +250,18 @@ void AYosypPolice::BeginPlay()
 	Super::BeginPlay();
 	SpawnTransform = GetActorTransform();
 	DynamicMaterial = ApplyArt() ? Body->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
+	bHasCharacter = ApplyCharacterArt();
+	if (bHasCharacter)
+	{
+		AttachHandProp();
+		const int32 FaceSlot = CharacterArt.FaceSlot.IsNone() ? INDEX_NONE : GetMesh()->GetMaterialIndex(CharacterArt.FaceSlot);
+		// Слот без матеріалу (зламаний імпорт) лишаємо як є: MID з порожнього слоту не створюється.
+		if (FaceSlot != INDEX_NONE && GetMesh()->GetMaterial(FaceSlot))
+		{
+			FaceMaterial = GetMesh()->CreateAndSetMaterialInstanceDynamic(FaceSlot);
+		}
+		LoadAnimations();
+	}
 
 	const UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
 	bUseNavigation = Nav && Nav->GetDefaultNavDataInstance() != nullptr;
@@ -136,6 +319,19 @@ void AYosypPolice::SetState(EYosypPoliceState NewState)
 
 void AYosypPolice::UpdateColor()
 {
+	if (FaceMaterial)
+	{
+		FLinearColor Face = FLinearColor::White; // патруль — звичайне обличчя
+		if (State == EYosypPoliceState::Chase)
+		{
+			Face = FLinearColor(1.f, 0.45f, 0.4f); // почервонів від злості
+		}
+		else if (State == EYosypPoliceState::Stunned)
+		{
+			Face = FLinearColor(0.65f, 0.68f, 0.75f);
+		}
+		FaceMaterial->SetVectorParameterValue(TEXT("FaceTint"), Face);
+	}
 	if (!DynamicMaterial)
 	{
 		return;
@@ -193,6 +389,7 @@ void AYosypPolice::ResetForNewDay()
 	AttackCooldownLeft = 0.f;
 	PatrolIndex = 0;
 	PatrolWaitLeft = 0.f;
+	OneShotLeft = 0.f;
 	TeleportTo(SpawnTransform.GetLocation(), SpawnTransform.Rotator());
 	SetState(EYosypPoliceState::Patrol);
 }
@@ -241,6 +438,11 @@ bool AYosypPolice::TryAttack()
 	}
 	AttackCooldownLeft = PoliceBalance(TEXT("PoliceAttackInterval"), 1.f);
 	Health->ApplyDamage(FMath::RoundToInt(PoliceBalance(TEXT("PoliceHitDamage"), 25.f)), EYosypDamageSource::Police);
+	if (PlayPoliceAnim(EYosypPoliceAnim::Attack, /*bLoop*/ false))
+	{
+		GetMesh()->SetPlayRate(1.f);
+		OneShotLeft = Anims[static_cast<int32>(EYosypPoliceAnim::Attack)]->GetPlayLength();
+	}
 	return true;
 }
 
@@ -248,6 +450,7 @@ void AYosypPolice::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	AttackCooldownLeft = FMath::Max(0.f, AttackCooldownLeft - DeltaSeconds);
+	bWatching = false; // TickPatrol поставить знову, якщо патрульний придивляється
 
 	switch (State)
 	{
@@ -266,6 +469,7 @@ void AYosypPolice::Tick(float DeltaSeconds)
 		TickPatrol(DeltaSeconds);
 		break;
 	}
+	UpdateAnimation(DeltaSeconds);
 }
 
 void AYosypPolice::TickPatrol(float DeltaSeconds)
@@ -281,6 +485,7 @@ void AYosypPolice::TickPatrol(float DeltaSeconds)
 			bMovingWithNav = false;
 		}
 		FaceTowards(Player->GetActorLocation(), DeltaSeconds);
+		bWatching = true;
 		return;
 	}
 

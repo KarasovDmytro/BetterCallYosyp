@@ -181,11 +181,20 @@ bool FYosypQualityTest::RunTest(const FString& Parameters)
 	Effect->TickComponent(0.5f, LEVELTICK_All, nullptr);
 	TestTrue(TEXT("Fire breath emits particles"), Effect->GetVisibleParticles() > 0);
 
+	// Заглушку гопак підкидає; анімований персонаж (Yosyp Art → Characters, Client.Mykhailo) танцює анімацією Hopak.
 	UStaticMeshComponent* Body = Client->FindComponentByClass<UStaticMeshComponent>();
 	const FVector BodyAtRest = Body->GetRelativeLocation();
 	Client->NotifyBought(TEXT("VodkaWithSalo"), 50, 3);
 	Effect->TickComponent(0.1f, LEVELTICK_All, nullptr);
-	TestFalse(TEXT("Hopak moves the body"), Body->GetRelativeLocation().Equals(BodyAtRest, 0.1f));
+	if (Client->HasCharacter())
+	{
+		Client->Tick(0.1f);
+		TestEqual(TEXT("Hopak dances the Hopak animation"), Client->GetCurrentAnim(), EYosypClientAnim::Hopak);
+	}
+	else
+	{
+		TestFalse(TEXT("Hopak moves the body"), Body->GetRelativeLocation().Equals(BodyAtRest, 0.1f));
+	}
 	Effect->TickComponent(10.f, LEVELTICK_All, nullptr);
 	TestFalse(TEXT("Effect wears off"), Effect->IsPlaying());
 	TestTrue(TEXT("Body back in place after hopak"), Body->GetRelativeLocation().Equals(BodyAtRest, 0.1f));

@@ -1,9 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/YosypArtSettings.h"
 #include "GameFramework/Character.h"
 #include "YosypPolice.generated.h"
 
+class UAnimSequence;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 
@@ -19,12 +21,29 @@ enum class EYosypPoliceState : uint8
 	Stunned
 };
 
+/** Анімація патрульного (вибір — у AYosypPolice::UpdateAnimation); Count — нічого не грає. */
+enum class EYosypPoliceAnim : uint8
+{
+	Idle,
+	Walk,
+	Run,
+	Attack,
+	Stunned,
+	Suspicious,
+	Count
+};
+
 /**
  * Поліцейський-патрульний (F-05). Заглушка: синій циліндр (червоний у погоні, сірий оглушений).
  * Зір — конус PoliceSightRange / PoliceSightAngle з перевіркою перешкод; присідання скорочує дальність.
  * Рішення «бачить/погоня/втеча» приймає UYosypPoliceSubsystem; тут — рух, удари й оглушення.
  * Маршрут — точки PatrolPoints (будь-які актори, напр. Target Point), які ставить дизайнер на рівні.
  * Ходить по NavMesh, якщо він є на рівні; без нього — напряму (для greybox і тестів).
+ *
+ * Вигляд (Yosyp Art, ключ Police): анімований персонаж із Characters (дільничний Саня з дубинкою в правій руці;
+ * стан — відтінком обличчя FaceTint), інакше статична модель з Art, інакше циліндр. Анімації персонажа вибираються
+ * тут за станом і швидкістю (idle / ходьба / біг з play rate за швидкістю, удар, оглушення, підозра) і грають через
+ * single-node режим меша, без Anim Blueprint, тож перемикання миттєве, без змішування.
  *
  * Стан-машина на C++, а не Behavior Tree: BT потребує .uasset, а логіка поки проста й покрита автотестом.
  */
@@ -68,9 +87,15 @@ protected:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	/** Модель з Yosyp Art (ключ Police) замість циліндра; true — лишати підфарбовування станом. */
 	bool ApplyArt();
+	/** Анімований персонаж з Yosyp Art → Characters (ключ Police). false — немає або не імпортований. */
+	bool ApplyCharacterArt();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UStaticMeshComponent> Body;
+
+	/** Предмет у правій руці анімованого персонажа (дубинка), на кістці hand_r. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
+	TObjectPtr<UStaticMeshComponent> HandProp;
 
 	/** Маршрут патрулювання по колу. Порожній — стоїть на місці й дивиться вперед. */
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Yosyp|Police")
@@ -79,6 +104,11 @@ protected:
 private:
 	void SetState(EYosypPoliceState NewState);
 	void UpdateColor();
+	void AttachHandProp();
+	void LoadAnimations();
+	void UpdateAnimation(float DeltaSeconds);
+	/** Запустити анімацію, якщо вона імпортована. false — немає такої. */
+	bool PlayPoliceAnim(EYosypPoliceAnim Anim, bool bLoop);
 	void TickPatrol(float DeltaSeconds);
 	void TickChase(float DeltaSeconds);
 	void MoveTowards(const FVector& Destination, float DeltaSeconds);
@@ -91,6 +121,25 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> DynamicMaterial;
+
+	/** Копія запису персонажа з Yosyp Art (валідна, якщо bHasCharacter). */
+	UPROPERTY(Transient)
+	FYosypCharacterArtEntry CharacterArt;
+
+	/** Слот обличчя персонажа (параметр FaceTint). */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> FaceMaterial;
+
+	/** Анімації за індексом EYosypPoliceAnim; nullptr — не імпортована. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UAnimSequence>> Anims;
+
+	bool bHasCharacter = false;
+	EYosypPoliceAnim CurrentAnim = EYosypPoliceAnim::Count;
+	/** Скільки ще догравати удар, перш ніж повернутися до бігу. */
+	float OneShotLeft = 0.f;
+	/** Цього кадру патрульний зупинився й придивляється до Йосипа. */
+	bool bWatching = false;
 
 	FTransform SpawnTransform;
 	int32 PatrolIndex = 0;
