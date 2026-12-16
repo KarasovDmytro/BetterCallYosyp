@@ -25,6 +25,18 @@ wanted = os.environ.get("YOSYP_MODELS", "").split()
 names = wanted or sorted(n for n in os.listdir(art_dir) if os.path.isfile(os.path.join(art_dir, n, n + ".glb")))
 
 
+
+def set_collision(mesh):
+    """Collision for line traces (E-interaction) and for blocking the player.
+
+    add_simple_collisions() silently does nothing in commandlets in 5.8 (no simple shapes are created), and a mesh
+    without simple shapes is invisible to ordinary traces. The models are low-poly, so their own triangles are used as
+    collision ("complex as simple")."""
+    body = mesh.get_editor_property("body_setup")
+    body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+    mesh.modify()
+    mesh.post_edit_change() if hasattr(mesh, "post_edit_change") else None
+
 def make_pipeline():
     pipeline = unreal.InterchangeGenericAssetsPipeline()
     pipeline.common_meshes_properties.force_all_mesh_as_type = unreal.InterchangeForceMeshType.IFMT_STATIC_MESH
@@ -105,7 +117,19 @@ def assign_materials(name, mesh, glb):
         mesh.set_material(index, mi)
 
 
+collision_only = os.environ.get("YOSYP_COLLISION_ONLY") == "1"
 for name in names:
+    if collision_only:
+        # Fix the collision of already imported models without reimporting (only SM_<Name>.uasset changes).
+        path = "/Game/Models/%s/SM_%s" % (name, name)
+        mesh = unreal.EditorAssetLibrary.load_asset(path)
+        if not mesh:
+            unreal.log_error("import_models: %s not found" % path)
+            continue
+        set_collision(mesh)
+        unreal.EditorAssetLibrary.save_asset(path, only_if_is_dirty=False)
+        unreal.log("import_models: %s collision -> complex as simple" % path)
+        continue
     glb = os.path.join(art_dir, name, name + ".glb")
     dest = "/Game/Models/" + name
     if assets.does_directory_exist(dest):
@@ -136,8 +160,7 @@ for name in names:
         short = path.split("/")[-1].split(".")[0]
         if not short.startswith(("SM_", "MI_")):
             assets.delete_asset(path)
-    unreal.EditorStaticMeshLibrary.remove_collisions(mesh)  # deprecated in 5.8, but the subsystem is not available in commandlets
-    unreal.EditorStaticMeshLibrary.add_simple_collisions(mesh, unreal.ScriptCollisionShapeType.BOX)
+    set_collision(mesh)
     assets.save_directory(dest, only_if_is_dirty=False, recursive=True)
     box = mesh.get_bounding_box()
     unreal.log("import_models: %s -> %s  min=(%.0f %.0f %.0f) max=(%.0f %.0f %.0f) cm" % (
