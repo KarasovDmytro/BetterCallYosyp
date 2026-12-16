@@ -22,6 +22,7 @@
 #include "Production/YosypFermenter.h"
 #include "Production/YosypRecipeBookSubsystem.h"
 #include "Production/YosypStill.h"
+#include "World/YosypBed.h"
 #include "World/YosypItemPickup.h"
 #include "Tests/AutomationCommon.h"
 #include "UI/YosypHUD.h"
@@ -186,14 +187,21 @@ bool FYosypUIScreensTest::RunTest(const FString& Parameters)
 			Actor->FinishSpawning(Transform);
 		}
 		const TCHAR* Items[] = {TEXT("Sugar"), TEXT("Yeast"), TEXT("EmptyBottle"), TEXT("Samohon"), TEXT("Pertsivka"), TEXT("VodkaWithSalo"),
-			TEXT("HoneyPepper"), TEXT("Khrinivka"), TEXT("Coil"), TEXT("Pillow"), TEXT("FermenterPlastic"), TEXT("StillCopper")};
-		for (int32 Index = 0; Index < 12; ++Index)
+			TEXT("HoneyPepper"), TEXT("Khrinivka"), TEXT("Coil"), TEXT("Pillow"), TEXT("FermenterPlastic"), TEXT("StillCopper"),
+			TEXT("Potato"), TEXT("Nuts"), TEXT("Honey"), TEXT("Jam"), TEXT("Fruit"), TEXT("Pepper"), TEXT("Horseradish"), TEXT("Salo")};
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Items); ++Index)
 		{
-			const FVector At = Floor + FVector(0.f, 0.f, 20.f) + Forward * (Index < 6 ? 230.f : 300.f) + Right * (((Index % 6) - 2.5f) * 45.f);
+			const float Row = Index < 6 ? 230.f : Index < 12 ? 300.f : 175.f;
+			const float Column = Index < 12 ? (Index % 6) - 2.5f : (Index - 12) - 3.5f;
+			const FVector At = Floor + FVector(0.f, 0.f, 20.f) + Forward * Row + Right * (Column * 45.f);
 			if (AYosypItemPickup* Pickup = World->SpawnActor<AYosypItemPickup>(At, FRotator(0.f, BestYaw + 200.f, 0.f)))
 			{
 				Pickup->Setup(Items[Index], 1);
 			}
+		}
+		{
+			const FTransform BedAt(FRotator(0.f, BestYaw + 90.f, 0.f), Floor + Forward * 640.f + Right * 420.f);
+			World->SpawnActor<AYosypBed>(AYosypBed::StaticClass(), BedAt);
 		}
 		Player->SetActorRotation(FRotator(0.f, BestYaw, 0.f));
 		Player->GetController()->SetControlRotation(FRotator(-12.f, BestYaw, 0.f));
