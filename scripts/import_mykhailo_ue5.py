@@ -43,7 +43,7 @@ content_dir = os.path.join(project_dir, "Content", "Characters", NAME)
 FBX = os.path.join(src_dir, "SK_%s.fbx" % NAME)
 PNG = os.path.join(src_dir, "T_%s_BaseColor.png" % NAME)
 CANE = os.path.join(src_dir, "SM_%s_Cane.glb" % NAME)
-ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak")
+ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak", "Woozy", "SitDown", "Sit", "LieDown", "Sleep", "GetUp")
 ANIM_FILES = [os.path.join(src_dir, "A_%s_%s.fbx" % (NAME, a)) for a in ANIMS]
 
 

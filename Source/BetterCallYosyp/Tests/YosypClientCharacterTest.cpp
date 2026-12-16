@@ -11,6 +11,8 @@
 #include "Core/YosypArtSettings.h"
 #include "Engine/Engine.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
@@ -63,6 +65,17 @@ bool FYosypClientCharacterTest::RunTest(const FString& Parameters)
 	const TMap<FName, FYosypArtEntry> SavedArt = Settings->Art;
 	const TArray<FYosypCharacterArtEntry> SavedCharacters = Settings->Characters;
 	const float SavedHour = Time->GetHour();
+
+	// Справжні налаштування проєкту: імпортовані персонажі клієнтів підхоплюються (дід Михайло, Колян).
+	for (const TCHAR* RealId : {TEXT("Mykhailo"), TEXT("Kolyan")})
+	{
+		AYosypClient* Real = YosypClientCharacterTest::SpawnCharacterClient(World, Player->GetActorLocation() + FVector(0.f, 0.f, -60000.f), RealId);
+		if (TestNotNull(TEXT("Real client"), Real))
+		{
+			TestTrue(FString::Printf(TEXT("%s: imported character is used"), RealId), Real->HasCharacter());
+			Real->Destroy();
+		}
+	}
 
 	// Персонаж, якого ще не імпортовано, не заміняє заглушку.
 	Settings->Art.Reset();
@@ -136,6 +149,101 @@ bool FYosypClientCharacterTest::RunTest(const FString& Parameters)
 	Client->Destroy();
 	Settings->Art = SavedArt;
 	Settings->Characters = SavedCharacters;
+	Time->SetHour(SavedHour);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClientDrunkBenchTest, "BetterCallYosyp.Orders.ClientDrunkBench",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// «Синька» від самогону: справжній дід Михайло синіє, каже репліку, задкує до лавки позаду, сідає, лягає, спить,
+// встає й повертається на своє місце. Лавка — куб 200×50×45 см за спиною, як на карті.
+bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = YosypClientCharacterTest::GetClientCharacterTestWorld();
+	APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+	UYosypTimeSubsystem* Time = World ? UYosypTimeSubsystem::Get(World) : nullptr;
+	if (!TestNotNull(TEXT("Game world"), World) || !TestNotNull(TEXT("Player pawn"), Player) || !TestNotNull(TEXT("Time"), Time))
+	{
+		return false;
+	}
+	const float SavedHour = Time->GetHour();
+	Time->SetHour(8.f); // ранок — період Михайла
+
+	// Далеко внизу, де немає карти: клієнт дивиться по +X, лавка — на 150 см позаду (центр), верх на 45 см.
+	const FVector Home = Player->GetActorLocation() + FVector(0.f, 0.f, -80000.f);
+	AStaticMeshActor* Bench = World->SpawnActor<AStaticMeshActor>(Home + FVector(-150.f, 0.f, 22.5f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("Bench"), Bench))
+	{
+		Time->SetHour(SavedHour);
+		return false;
+	}
+	Bench->SetMobility(EComponentMobility::Movable);
+	Bench->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Bench->SetActorScale3D(FVector(0.5f, 2.f, 0.45f)); // 50 см углиб (X), 200 см уздовж (Y), 45 см заввишки
+	Bench->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Bench->GetStaticMeshComponent()->SetCollisionResponseToAllChannels(ECR_Block);
+
+	AYosypClient* Client = YosypClientCharacterTest::SpawnCharacterClient(World, Home, TEXT("Mykhailo"));
+	const bool bReady = TestNotNull(TEXT("Client"), Client) && Client->HasCharacter();
+	if (!bReady)
+	{
+		AddWarning(TEXT("Mykhailo is not imported: drunk bench sequence skipped"));
+	}
+	else if (TestTrue(TEXT("Samohon starts the sequence"), Client->StartDrunkSequence()))
+	{
+		TestEqual(TEXT("Woozy first"), Client->GetDrunkPhase(), EYosypDrunkPhase::Woozy);
+		TestEqual(TEXT("Woozy animation"), Client->GetCurrentAnim(), EYosypClientAnim::Woozy);
+		TestFalse(TEXT("Says the line"), Client->GetSpeech().IsEmpty());
+		TestTrue(TEXT("Bench found behind"), Client->HasBench());
+		const FVector Sit = Client->GetBenchSitPoint();
+		TestTrue(TEXT("Sits over the bench seat"), FMath::Abs(Sit.X - (Home.X - 150.f)) <= 25.f && FMath::Abs(Sit.Z - Home.Z) < 1.f);
+		TestFalse(TEXT("No trading while drunk"), Client->IsInteractingWithPlayer());
+
+		// Кроки по 0.1 с, поки не дійде до потрібного етапу (або не мине ліміт).
+		auto RunUntil = [Client](EYosypDrunkPhase Phase, float MaxSeconds)
+		{
+			for (float Elapsed = 0.f; Elapsed < MaxSeconds && Client->GetDrunkPhase() != Phase; Elapsed += 0.1f)
+			{
+				Client->Tick(0.1f);
+			}
+			return Client->GetDrunkPhase() == Phase;
+		};
+		TestTrue(TEXT("Face turns blue"), RunUntil(EYosypDrunkPhase::ToBench, 10.f) && Client->GetFaceTint().B > Client->GetFaceTint().R + 0.3f);
+		TestTrue(TEXT("Backs up and sits down"), RunUntil(EYosypDrunkPhase::SitDown, 10.f));
+		TestTrue(TEXT("Actor over the seat when sitting"), FVector::Dist2D(Client->GetActorLocation(), Sit) < 1.f);
+		TestTrue(TEXT("Dozes on the bench"), RunUntil(EYosypDrunkPhase::Sit, 5.f));
+		TestTrue(TEXT("Lies down"), RunUntil(EYosypDrunkPhase::LieDown, 20.f));
+		TestTrue(TEXT("Falls asleep"), RunUntil(EYosypDrunkPhase::Sleep, 5.f));
+		TestEqual(TEXT("Sleep animation"), Client->GetCurrentAnim(), EYosypClientAnim::Sleep);
+		Client->ReceivePunch(Player);
+		TestEqual(TEXT("Sleeper ignores punches"), Client->GetDrunkPhase(), EYosypDrunkPhase::Sleep);
+		TestFalse(TEXT("Sleeper is not aggressive"), Client->IsAggressive());
+		TestTrue(TEXT("Gets up"), RunUntil(EYosypDrunkPhase::GetUp, 400.f));
+		TestTrue(TEXT("Walks back"), RunUntil(EYosypDrunkPhase::None, 20.f));
+		TestTrue(TEXT("Back on its spot"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
+		TestTrue(TEXT("Normal face again"), Client->GetFaceTint().Equals(FLinearColor::White));
+		Client->Tick(0.1f);
+		TestEqual(TEXT("Idle again"), Client->GetCurrentAnim(), EYosypClientAnim::Idle);
+
+		// Без лавки: хитається на місці й нікуди не йде.
+		Bench->Destroy();
+		Bench = nullptr;
+		if (TestTrue(TEXT("Sequence again without a bench"), Client->StartDrunkSequence()))
+		{
+			TestFalse(TEXT("No bench"), Client->HasBench());
+			TestTrue(TEXT("Sways and recovers in place"), RunUntil(EYosypDrunkPhase::None, 30.f));
+			TestTrue(TEXT("Stayed on its spot"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
+		}
+	}
+	if (Client)
+	{
+		Client->Destroy();
+	}
+	if (Bench)
+	{
+		Bench->Destroy();
+	}
 	Time->SetHour(SavedHour);
 	return true;
 }

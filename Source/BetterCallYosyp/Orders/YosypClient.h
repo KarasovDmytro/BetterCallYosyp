@@ -29,7 +29,39 @@ enum class EYosypClientAnim : uint8
 	Hit,
 	/** Ефект горілки з салом (HopakAnim). */
 	Hopak,
+	/** «Синька» від самогону: хитається, задкує до лавки (WoozyAnim). */
+	Woozy,
+	/** Сідає на лавку (SitDownAnim, раз). */
+	SitDown,
+	/** Сидить, куняє (SitAnim). */
+	Sit,
+	/** Лягає на лавку (LieDownAnim, раз). */
+	LieDown,
+	/** Спить на лавці (SleepAnim). */
+	Sleep,
+	/** Встає з лавки (GetUpAnim, раз). */
+	GetUp,
 	Count UMETA(Hidden)
+};
+
+/** Етап «синьки» від самогону в анімованого клієнта (AYosypClient). */
+UENUM(BlueprintType)
+enum class EYosypDrunkPhase : uint8
+{
+	None,
+	/** Синіє, каже «Фух, щось мені вчунок поганенько стало…», хитається. */
+	Woozy,
+	/** Задкує до лавки позаду. */
+	ToBench,
+	SitDown,
+	/** Сидить і куняє. */
+	Sit,
+	LieDown,
+	/** Спить на лавці (SamogonSleepSeconds у Data/Balance.csv). */
+	Sleep,
+	GetUp,
+	/** Повертається на своє місце. */
+	Return
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYosypClientBoughtSignature, AYosypClient*, Client, FName, Product, int32, Price);
@@ -48,6 +80,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYosypClientBoughtSignature, AYos
  * (ступні в точці актора, yaw −90°), предмет у правій руці (ціпок), анімації за станом (EYosypClientAnim), слот обличчя
  * з FaceTint (червоніє в бійці, синіє від самогону). Тоді клієнт повертається обличчям до Йосипа, а гопак танцює
  * анімацією, а не підскоками заглушки. Поки персонажа не імпортовано — статичний Art або циліндр, як раніше.
+ *
+ * «Синька» від самогону (якщо в персонажа є WoozyAnim): клієнт поступово синіє, каже «Фух, щось мені вчунок поганенько
+ * стало…», задкує до лавки позаду (шукає її трасуванням: поверхня BenchMinHeight…BenchMaxHeight у межах
+ * BenchSearchDistance за спиною), сідає, куняє, лягає й спить SamogonSleepSeconds, тоді встає й вертається на місце.
+ * Без лавки просто похитується. Поки це триває, торгу й бійки немає.
  */
 UCLASS()
 class BETTERCALLYOSYP_API AYosypClient : public AActor, public IYosypInteractable
@@ -133,6 +170,25 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
 	bool IsInteractingWithPlayer() const;
 
+	/** Почати «синьку» від самогону (NotifyBought робить це сам). Повертає, чи почалася (потрібні персонаж і WoozyAnim). */
+	bool StartDrunkSequence();
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	EYosypDrunkPhase GetDrunkPhase() const { return DrunkPhase; }
+
+	/** Перервати «синьку» одразу: клієнт знову на своєму місці, звичайний (пішов додому, новий напій, тести). */
+	void StopDrunkSequence() { AbortDrunk(); }
+
+	/** Знайшов лавку для «синьки» (інакше хитається на місці). */
+	bool HasBench() const { return bBenchFound; }
+
+	/** Куди сяде (таз над лавкою) — для тестів. */
+	FVector GetBenchSitPoint() const { return SitPoint; }
+
+	/** Що клієнт зараз каже (HUD пише над ним); порожньо — мовчить. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	FText GetSpeech() const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void OnConstruction(const FTransform& Transform) override;
@@ -174,6 +230,51 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client")
 	FLinearColor HitFlashTint = FLinearColor(1.f, 0.25f, 0.2f);
 
+	/** «Синька»: що каже, як посиніє. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	FText DrunkSpeech;
+
+	/** Скільки секунд хитається на місці, перш ніж іти до лавки. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
+	float WoozySeconds = 3.f;
+
+	/** За скільки секунд обличчя стає зовсім синім. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0.01"))
+	float BlueRampSeconds = 1.5f;
+
+	/** Як далеко за спиною шукати лавку, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
+	float BenchSearchDistance = 250.f;
+
+	/** Висота сидіння лавки над підлогою, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float BenchMinHeight = 30.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float BenchMaxHeight = 70.f;
+
+	/** Швидкість, з якою задкує до лавки й вертається, см/с. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "1"))
+	float DrunkWalkSpeed = 55.f;
+
+	/** Скільки секунд сидить і куняє, перш ніж лягти. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
+	float SitSeconds = 6.f;
+
+	/** Домовленості з анімаціями (Art/Characters/Shared/drunk_sleep_anims.py: SEAT, STEP), см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float AnimSeatHeight = 45.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float SitStepForward = 36.f;
+
+	/** Від таза лежачого до голови (вліво) і до ніг (управо) — скільки лавки треба з кожного боку, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float LieHeadRoom = 75.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float LieFeetRoom = 65.f;
+
 	/** Архетип з Data/Clients.csv. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (GetOptions = "YosypDataLibrary.GetAllClientIds"))
 	FName ClientId;
@@ -202,6 +303,17 @@ private:
 	void UpdateFaceTint();
 	void UpdateFacing(float DeltaSeconds);
 	bool IsTalkingWithPlayer() const;
+	bool HasAnim(EYosypClientAnim Anim) const;
+	float GetAnimLength(EYosypClientAnim Anim, float Fallback) const;
+	/** Знайти лавку за спиною (від RestYaw); заповнює SitPoint, StandPoint, BenchSeatOffset. */
+	bool FindBench();
+	void SetDrunkPhase(EYosypDrunkPhase Phase);
+	void TickDrunk(float DeltaSeconds);
+	/** Перервати «синьку» (пішов додому): назад на місце, звичайне обличчя. */
+	void AbortDrunk();
+	void SetSeatOffset(float Alpha);
+	/** Крок до точки; true — дійшов. */
+	bool MoveToward(const FVector& Target, float DeltaSeconds);
 
 	FYosypCharacterArtEntry CharacterArt;
 	bool bHasCharacter = false;
@@ -212,6 +324,19 @@ private:
 	float HitFlashLeft = 0.f;
 	/** Куди клієнт дивиться без взаємодії (поворот актора на карті). */
 	float RestYaw = 0.f;
+
+	EYosypDrunkPhase DrunkPhase = EYosypDrunkPhase::None;
+	float DrunkPhaseTime = 0.f;
+	float DrunkPhaseLength = 0.f;
+	/** 0…1: наскільки посинів. */
+	float BlueAmount = 0.f;
+	bool bBenchFound = false;
+	FVector HomeLocation = FVector::ZeroVector;
+	FVector SitPoint = FVector::ZeroVector;
+	FVector StandPoint = FVector::ZeroVector;
+	/** Різниця між справжньою лавкою й AnimSeatHeight, см. */
+	float BenchSeatOffset = 0.f;
+	float CharacterMeshBaseZ = 0.f;
 
 	/** Індекс = EYosypClientAnim. */
 	UPROPERTY(Transient)

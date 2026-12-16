@@ -357,14 +357,24 @@ void AYosypHUD::DrawDrinkEffects()
 	for (TActorIterator<AYosypClient> It(GetWorld()); It; ++It)
 	{
 		const UYosypDrinkEffectComponent* Effect = It->GetDrinkEffect();
-		if (!Effect || !Effect->IsPlaying() || FVector::Dist(It->GetActorLocation(), Pawn->GetActorLocation()) > 3000.f)
+		const bool bEffect = Effect && Effect->IsPlaying();
+		const FText Speech = It->GetSpeech();
+		if ((!bEffect && Speech.IsEmpty()) || FVector::Dist(It->GetActorLocation(), Pawn->GetActorLocation()) > 3000.f)
 		{
 			continue;
 		}
 		const FVector Screen = Project(It->GetActorLocation() + FVector(0.f, 0.f, 230.f));
 		if (Screen.Z > 0.f)
 		{
-			DrawLine(Effect->GetLabel(), FVector2D(Screen.X, Screen.Y), FLinearColor(1.f, 0.85f, 0.2f), true, FontSize + 4);
+			if (bEffect)
+			{
+				DrawLine(Effect->GetLabel(), FVector2D(Screen.X, Screen.Y), FLinearColor(1.f, 0.85f, 0.2f), true, FontSize + 4);
+			}
+			if (!Speech.IsEmpty())
+			{
+				// Репліка клієнта («Фух, щось мені вчунок поганенько стало…», хропіння) — під підписом ефекту.
+				DrawLine(Speech, FVector2D(Screen.X, Screen.Y + FontSize + 10.f), FLinearColor(0.85f, 0.9f, 1.f), true, FontSize);
+			}
 		}
 	}
 }
