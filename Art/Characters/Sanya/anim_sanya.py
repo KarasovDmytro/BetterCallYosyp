@@ -34,6 +34,7 @@ ANIMS = {
     "Attack":     dict(frames=21, loop=False),
     "Stunned":    dict(frames=48, loop=True),
     "Suspicious": dict(frames=90, loop=True),
+    "Hit":        dict(frames=24, loop=False),
 }
 
 ARM_DOWN = 20.0   # наскільки опустити руки з A-пози 38°, щоб висіли вздовж пуза
@@ -254,6 +255,42 @@ def pose_suspicious(p, t):
         p.rot("foot_" + sd, [(X, -4.0)])
 
 
+# Отримав удар від Йосипа (раз, ще не оглушений): голова відкидається, корпус назад, руки розлітаються,
+# півкроку назад — і знову рівно. Ключі: (кадр, нахил корпусу (− назад), голова X, поворот, присід м, розмах рук).
+HIT_KEYS = [
+    (0, 0.0, -1.5, 0.0, 0.000, 0.0),
+    (3, -14.0, -24.0, 12.0, 0.015, 26.0),
+    (9, -8.0, -10.0, 7.0, 0.030, 16.0),
+    (16, 4.0, 4.0, -3.0, 0.015, 6.0),
+    (24, 0.0, -1.5, 0.0, 0.000, 0.0),
+]
+
+
+def pose_hit(p, frame):
+    ks = HIT_KEYS
+    lean, hd, tw, drop, flail = ks[-1][1:]
+    for (f0, *v0), (f1, *v1) in zip(ks, ks[1:]):
+        if f0 <= frame <= f1:
+            u = (frame - f0) / (f1 - f0)
+            u = u * u * (3 - 2 * u)
+            lean, hd, tw, drop, flail = [a + (b - a) * u for a, b in zip(v0, v1)]
+            break
+    k = drop / 0.03
+    p.rot("spine_01", [(X, lean * 0.5)])
+    p.rot("spine_03", [(X, lean * 0.5), (Z, tw)])
+    p.rot("neck_01", [(X, hd * 0.3)])
+    p.rot("head", [(X, hd * 0.7), (Z, -tw * 0.5)])
+    # руки розлітаються в боки (ліва вгору = −Y, права — +Y), дубинка в правій лишається в руці
+    arms_base(p, l_extra=[(Y, -flail)], r_extra=[(Y, flail)], l_elbow=-10 - 0.5 * flail, r_elbow=-10 - 0.5 * flail)
+    p.move("pelvis", (0, 0.04 * k, -drop))                  # півкроку назад (спина — +Y)
+    p.rot("thigh_l", [(X, -4.0 - 6.0 * k)])
+    p.rot("thigh_r", [(X, 8.0 * k)])
+    p.rot("calf_l", [(X, 6.0 + 10.0 * k)])
+    p.rot("calf_r", [(X, 6.0 + 14.0 * k)])
+    p.rot("foot_l", [(X, -2.0 - 4.0 * k)])
+    p.rot("foot_r", [(X, -2.0 - 6.0 * k)])
+
+
 POSES = dict(Idle=pose_idle, Walk=pose_walk, Run=pose_run, Stunned=pose_stunned, Suspicious=pose_suspicious)
 
 
@@ -271,6 +308,8 @@ def build(rig):
             p.clear()
             if name == "Attack":
                 pose_attack(p, f)
+            elif name == "Hit":
+                pose_hit(p, f)
             else:
                 POSES[name](p, (f / n) % 1.0)
             p.key(f + 1)                                     # кадри 1..n+1; для циклу останній = перший

@@ -30,6 +30,8 @@ enum class EYosypPoliceAnim : uint8
 	Attack,
 	Stunned,
 	Suspicious,
+	/** Отримав удар, що ще не оглушив (HitAnim, раз). */
+	Hit,
 	Count
 };
 
@@ -136,8 +138,10 @@ private:
 
 	bool bHasCharacter = false;
 	EYosypPoliceAnim CurrentAnim = EYosypPoliceAnim::Count;
-	/** Скільки ще догравати удар, перш ніж повернутися до бігу. */
+	/** Скільки ще догравати удар чи «отримав удар», перш ніж повернутися до бігу. */
 	float OneShotLeft = 0.f;
+	/** Скільки ще обличчя яскраво червоне після удару Йосипа, с. */
+	float HitFlashLeft = 0.f;
 	/** Цього кадру патрульний зупинився й придивляється до Йосипа. */
 	bool bWatching = false;
 

@@ -39,6 +39,7 @@ CLIENT_CLASS = "/Script/BetterCallYosyp.YosypClient"
 POLICE_CLASS = "/Script/BetterCallYosyp.YosypPolice"
 YARD_CLASS = "/Script/BetterCallYosyp.YosypYard"
 PROPERTY_CLASS = "/Script/BetterCallYosyp.YosypProperty"
+VENDOR_CLASS = "/Script/BetterCallYosyp.YosypVendor"
 
 MANAGED_PREFIXES = (
     "District_",
@@ -752,31 +753,12 @@ def build_interiors():
 
 
 def build_paraska():
-    # Stylized low-poly Baba Paraska behind Market_Counter (-1900, 2400), facing South (-Y), NoCollision so she never blocks [E].
-    folder = "Greybox/Market/Paraska"
+    # Baba Paraska behind Market_Counter (-1900, 2400), facing South (-Y): a YosypVendor actor (VendorId=Paraska).
+    # It shows the animated SK_Paraska from Yosyp Art (Characters, key Vendor.Paraska), or a cylinder until she is imported.
+    # The actor point stands on the floor; the vendor turns to Yosyp and reacts to purchases on the counter.
     px, py = -1900.0, 2480.0
-
-    # Shoes & long blue skirt.
-    block("District_Paraska_ShoeL", (px - 9.0, py - 4.0, 6.0), (12.0, 18.0, 12.0), mat=MI_METAL_DARK, folder=folder, collision=False)
-    block("District_Paraska_ShoeR", (px + 9.0, py - 4.0, 6.0), (12.0, 18.0, 12.0), mat=MI_METAL_DARK, folder=folder, collision=False)
-    cylinder("District_Paraska_Skirt", (px, py, 48.0), 21.0, 76.0, mat=MI_ACCENT_BLUE, folder=folder, collision=False)
-    block("District_Paraska_Apron", (px, py - 19.0, 52.0), (26.0, 6.0, 64.0), mat=MI_FABRIC_CREAM, folder=folder, collision=False)
-
-    # Cozy torso & arms reaching lightly toward counter.
-    block("District_Paraska_Torso", (px, py, 108.0), (42.0, 26.0, 44.0), mat=MI_PLASTER_WARM, folder=folder, collision=False)
-    block("District_Paraska_Vest", (px, py - 1.0, 109.0), (36.0, 27.5, 38.0), mat=MI_WOOD, folder=folder, collision=False)
-    block("District_Paraska_ArmL", (px - 26.0, py - 6.0, 110.0), (11.0, 18.0, 36.0), mat=MI_PLASTER_WARM, folder=folder, collision=False, pitch=20.0)
-    block("District_Paraska_ArmR", (px + 26.0, py - 6.0, 110.0), (11.0, 18.0, 36.0), mat=MI_PLASTER_WARM, folder=folder, collision=False, pitch=20.0)
-    cylinder("District_Paraska_HandL", (px - 26.0, py - 15.0, 92.0), 5.0, 8.0, mat=MI_SKIN, folder=folder, collision=False)
-    cylinder("District_Paraska_HandR", (px + 26.0, py - 15.0, 92.0), 5.0, 8.0, mat=MI_SKIN, folder=folder, collision=False)
-
-    # Head & iconic red headscarf ("хустка").
-    block("District_Paraska_Head", (px, py, 144.0), (22.0, 22.0, 24.0), mat=MI_SKIN, folder=folder, collision=False)
-    block("District_Paraska_ScarfTop", (px, py + 1.0, 155.0), (26.0, 25.0, 10.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
-    block("District_Paraska_ScarfBack", (px, py + 9.0, 142.0), (26.0, 10.0, 26.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
-    block("District_Paraska_ScarfSideL", (px - 11.5, py + 1.0, 144.0), (5.0, 22.0, 22.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
-    block("District_Paraska_ScarfSideR", (px + 11.5, py + 1.0, 144.0), (5.0, 22.0, 22.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
-    block("District_Paraska_ScarfKnot", (px, py - 11.0, 130.0), (10.0, 8.0, 8.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
+    vendor = spawn(load_cls(VENDOR_CLASS), (px, py, 0.0), yaw=-90.0, label="District_Paraska", folder="Greybox/Market/Paraska")
+    vendor.set_editor_property("vendor_id", "Paraska")
 
 
 def build_properties():

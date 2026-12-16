@@ -146,10 +146,11 @@ void AYosypClient::AttachHandProp()
 
 void AYosypClient::LoadCharacterAnimations()
 {
-	// Порядок — як у EYosypClientAnim. Hit бере StunnedAnim (у поліції це оглушення).
+	// Порядок — як у EYosypClientAnim. Hit — HitAnim, а в старих записах без нього — StunnedAnim.
+	const TSoftObjectPtr<UAnimSequence>& HitSource = CharacterArt.HitAnim.IsNull() ? CharacterArt.StunnedAnim : CharacterArt.HitAnim;
 	const TSoftObjectPtr<UAnimSequence>* Sources[] = {
 		&CharacterArt.IdleAnim, &CharacterArt.TalkAnim, &CharacterArt.AngryAnim,
-		&CharacterArt.AttackAnim, &CharacterArt.StunnedAnim, &CharacterArt.HopakAnim };
+		&CharacterArt.AttackAnim, &HitSource, &CharacterArt.HopakAnim };
 	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypClientAnim::Count), "one entry per EYosypClientAnim");
 
 	const USkeletalMesh* SkeletalMesh = CharacterMesh->GetSkeletalMeshAsset();
@@ -225,41 +226,54 @@ void AYosypClient::UpdateAnimState(float DeltaSeconds)
 		PlayClientAnim(Wanted, true);
 	}
 	OneShotLeft = 0.f;
-	UpdateFaceTint();
+}
+
+FLinearColor AYosypClient::GetFaceTint() const
+{
+	if (HitFlashLeft > 0.f)
+	{
+		return HitFlashTint;
+	}
+	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::BlueFace)
+	{
+		return BlueFaceTint;
+	}
+	return bAggressive ? AngryFaceTint : FLinearColor::White;
 }
 
 void AYosypClient::UpdateFaceTint()
 {
-	if (!FaceMaterial)
+	// Щокадру, а не лише між анімаціями: у бійці удари й «отримав удар» грають майже без перерви.
+	if (FaceMaterial)
 	{
-		return;
+		FaceMaterial->SetVectorParameterValue(ClientFaceTintParam, GetFaceTint());
 	}
-	FLinearColor Tint = FLinearColor::White;
-	if (DrinkEffect->GetEffect() == EYosypDrinkEffect::BlueFace)
-	{
-		Tint = BlueFaceTint;
-	}
-	else if (bAggressive)
-	{
-		Tint = AngryFaceTint;
-	}
-	FaceMaterial->SetVectorParameterValue(ClientFaceTintParam, Tint);
+}
+
+bool AYosypClient::IsInteractingWithPlayer() const
+{
+	return bPresent && (bAggressive || OneShotLeft > 0.f || IsTalkingWithPlayer());
 }
 
 void AYosypClient::UpdateFacing(float DeltaSeconds)
 {
-	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
-	if (!Player || !bPresent || DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak)
+	if (!bPresent || DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak)
 	{
 		return;
 	}
-	const FVector ToPlayer = Player->GetActorLocation() - GetActorLocation();
-	if (ToPlayer.SizeSquared2D() > FMath::Square(FaceRadius) || ToPlayer.IsNearlyZero())
+	// Без взаємодії — назад туди, куди клієнта поставили на карті.
+	float TargetYaw = RestYaw;
+	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (Player && IsInteractingWithPlayer())
 	{
-		return;
+		const FVector ToPlayer = Player->GetActorLocation() - GetActorLocation();
+		if (ToPlayer.SizeSquared2D() <= FMath::Square(FaceRadius) && !ToPlayer.IsNearlyZero())
+		{
+			TargetYaw = ToPlayer.Rotation().Yaw;
+		}
 	}
 	const FRotator Current = GetActorRotation();
-	const float NewYaw = FMath::FixedTurn(Current.Yaw, ToPlayer.Rotation().Yaw, TurnSpeed * DeltaSeconds);
+	const float NewYaw = FMath::FixedTurn(Current.Yaw, TargetYaw, TurnSpeed * DeltaSeconds);
 	if (!FMath::IsNearlyEqual(FRotator::NormalizeAxis(NewYaw - Current.Yaw), 0.f, 0.01f))
 	{
 		SetActorRotation(FRotator(Current.Pitch, NewYaw, Current.Roll));
@@ -270,6 +284,8 @@ void AYosypClient::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	UpdateAnimState(DeltaSeconds);
+	HitFlashLeft = FMath::Max(0.f, HitFlashLeft - DeltaSeconds);
+	UpdateFaceTint();
 	if (bHasCharacter)
 	{
 		UpdateFacing(DeltaSeconds);
@@ -296,6 +312,7 @@ void AYosypClient::BeginPlay()
 	UYosypArtSettings::Apply(Mesh, {UYosypArtSettings::Key(TEXT("Client"), ClientId), TEXT("Client")}, bTint);
 	// Справжня модель — у своїх кольорах, якщо художник не попросив підфарбовувати станом.
 	DynamicMaterial = bTint ? Mesh->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
+	RestYaw = GetActorRotation().Yaw;
 	bHasCharacter = ApplyCharacterArt();
 	if (bHasCharacter)
 	{
@@ -304,6 +321,8 @@ void AYosypClient::BeginPlay()
 		{
 			FaceMaterial = CharacterMesh->CreateAndSetMaterialInstanceDynamic(FaceSlot);
 		}
+		UE_CLOG(!FaceMaterial, LogYosyp, Warning, TEXT("%s: face slot '%s' not found on %s, FaceTint disabled"),
+			*GetName(), *CharacterArt.FaceSlot.ToString(), *GetNameSafe(CharacterMesh->GetSkeletalMeshAsset()));
 		LoadCharacterAnimations();
 		AttachHandProp();
 		PlayClientAnim(EYosypClientAnim::Idle, true);
@@ -574,6 +593,8 @@ void AYosypClient::ReceivePunch(APawn* Attacker)
 		return;
 	}
 	PlayOneShot(EYosypClientAnim::Hit);
+	HitFlashLeft = HitFlashSeconds;
+	UpdateFaceTint();
 	if (!bAggressive)
 	{
 		// Ні з того ні з сього вдарив клієнта: той дає здачі, а смт це запам'ятає.

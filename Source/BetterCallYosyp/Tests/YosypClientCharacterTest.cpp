@@ -1,5 +1,5 @@
 // Автотест анімованого клієнта (AYosypClient + Yosyp Art → Characters, дід Михайло): заглушка, поки персонажа не імпортовано,
-// і вибір анімації за станом (Idle, Angry, Attack, Hit, Hopak).
+// вибір анімації за станом (Idle, Angry, Attack, Hit, Hopak), відтінок обличчя й коли клієнт дивиться на Йосипа.
 // Запуск: ./scripts/run-tests.sh ClientCharacter
 
 #include "Misc/AutomationTest.h"
@@ -91,9 +91,14 @@ bool FYosypClientCharacterTest::RunTest(const FString& Parameters)
 	// Стан анімації: спокій -> бійка (цикл) -> удар (раз) -> знову бійка -> отримав удар -> заспокоївся.
 	Client->Tick(0.1f);
 	TestEqual(TEXT("Idle by default"), Client->GetCurrentAnim(), EYosypClientAnim::Idle);
+	TestTrue(TEXT("Normal face by default"), Client->GetFaceTint().Equals(FLinearColor::White));
+	TestFalse(TEXT("Idle client does not interact (keeps its own facing)"), Client->IsInteractingWithPlayer());
 	Client->BecomeAggressive(Player);
 	Client->Tick(0.1f);
 	TestEqual(TEXT("Aggressive client shows Angry"), Client->GetCurrentAnim(), EYosypClientAnim::Angry);
+	const FLinearColor AngryTint = Client->GetFaceTint();
+	TestTrue(TEXT("Aggressive client has a red face"), AngryTint.R > AngryTint.G + 0.3f && AngryTint.R > AngryTint.B + 0.3f);
+	TestTrue(TEXT("Fighting client faces Yosyp"), Client->IsInteractingWithPlayer());
 	if (TestTrue(TEXT("Client hits the player up close"), Client->TryAttack()))
 	{
 		TestEqual(TEXT("Hit plays Attack"), Client->GetCurrentAnim(), EYosypClientAnim::Attack);
@@ -104,9 +109,21 @@ bool FYosypClientCharacterTest::RunTest(const FString& Parameters)
 	}
 	Client->ReceivePunch(Player);
 	TestEqual(TEXT("Punched client plays Hit"), Client->GetCurrentAnim(), EYosypClientAnim::Hit);
+	TestFalse(TEXT("Punch flashes the face"), Client->GetFaceTint().Equals(AngryTint));
+	Client->Tick(0.1f);
+	TestTrue(TEXT("Face stays red during back-to-back hits"), Client->GetFaceTint().R > Client->GetFaceTint().G + 0.3f);
 	Client->CalmDown();
 	Client->Tick(5.f);
 	TestEqual(TEXT("Calmed down: Idle again"), Client->GetCurrentAnim(), EYosypClientAnim::Idle);
+	TestTrue(TEXT("Calmed down: normal face"), Client->GetFaceTint().Equals(FLinearColor::White));
+	TestFalse(TEXT("Calmed down: stops facing Yosyp"), Client->IsInteractingWithPlayer());
+
+	// Самогон: синє обличчя, поки триває ефект.
+	Client->GetDrinkEffect()->Play(EYosypDrinkEffect::BlueFace, 0);
+	Client->Tick(0.1f);
+	TestTrue(TEXT("Samohon turns the face blue"), Client->GetFaceTint().B > Client->GetFaceTint().R + 0.3f);
+	Client->GetDrinkEffect()->Stop();
+	Client->Tick(0.1f);
 
 	// Горілка з салом: гопак, поки триває ефект.
 	Client->GetDrinkEffect()->Play(EYosypDrinkEffect::Hopak, 0);

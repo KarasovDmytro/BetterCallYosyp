@@ -4,7 +4,7 @@ Source files (produced by Art/Characters/Sanya/bake_rig_export_fbx.py):
   Art/Characters/Sanya/SK_Sanya.fbx           mesh + UE5 Mannequin-named skeleton (root + 22 bones)
   Art/Characters/Sanya/T_Sanya_BaseColor.png  1024x1024 baked atlas
   Art/Characters/Sanya/SM_Sanya_Baton.glb     baton, pivot at the grip, Z along the baton
-  Art/Characters/Sanya/A_Sanya_<Name>.fbx     animations (skeleton only, in place): Idle, Walk, Run, Attack, Stunned, Suspicious
+  Art/Characters/Sanya/A_Sanya_<Name>.fbx     animations (skeleton only, in place): Idle, Walk, Run, Attack, Stunned, Suspicious, Hit
 
 Creates or refreshes:
   /Game/Characters/Sanya/SK_Sanya             Skeletal Mesh (+ SK_Sanya_Skeleton, SK_Sanya_PhysicsAsset)
@@ -41,7 +41,7 @@ content_dir = os.path.join(project_dir, "Content", "Characters", NAME)
 FBX = os.path.join(src_dir, "SK_%s.fbx" % NAME)
 PNG = os.path.join(src_dir, "T_%s_BaseColor.png" % NAME)
 BATON = os.path.join(src_dir, "SM_%s_Baton.glb" % NAME)
-ANIMS = ("Idle", "Walk", "Run", "Attack", "Stunned", "Suspicious")
+ANIMS = ("Idle", "Walk", "Run", "Attack", "Stunned", "Suspicious", "Hit")
 ANIM_FILES = [os.path.join(src_dir, "A_%s_%s.fbx" % (NAME, a)) for a in ANIMS]
 
 

@@ -47,7 +47,7 @@
 
 **Yosyp Art → Characters → «+»**: `Key` (як у таблиці вище; код читає `Police`, `Vendor.<VendorId>` і `Client.<ClientId>`/`Client`), `Mesh` — Skeletal Mesh,
 `HandProp` — предмет у правій руці (кістка `hand_r`, півот у хваті, вісь Z уздовж предмета), `FaceSlot` — слот обличчя
-з векторним параметром `FaceTint` (ним показується стан), анімації `Idle/Walk/Run/Attack/Stunned/Suspicious` (поліція), `Idle/Talk/Angry` (продавець), `Idle/Talk/Angry/Attack/Stunned/Hopak` (клієнт; `Stunned` — реакція на удар Йосипа, `Angry` — цикл, поки лізе битися)
+з векторним параметром `FaceTint` (ним показується стан), анімації `Idle/Walk/Run/Attack/Stunned/Suspicious/Hit` (поліція; `Hit` — удар, що ще не оглушив), `Idle/Talk/Angry` (продавець), `Idle/Talk/Angry/Attack/Hit/Hopak` (клієнт; `Hit` — реакція на удар Йосипа, без нього береться `Stunned`; `Angry` — цикл, поки лізе битися)
 і `WalkAnimSpeed/RunAnimSpeed` — швидкість (см/с), під яку зроблено цикли (play rate у грі = швидкість / це значення).
 Запис у Characters має пріоритет над Art з тим самим ключем; поки модель не імпортована, діє Art або заглушка.
 
@@ -58,7 +58,8 @@
 
 Третя — дід Михайло, клієнт: `Art/Characters/Mykhailo/README.md`, `scripts/import_mykhailo_ue5.py`, рядок
 `+Characters=(Key="Client.Mykhailo",…)`. Карту чіпати не треба: кожен `YosypClient` з `ClientId = Mykhailo` сам стає анімованим
-дідом з ціпком, повертається до Йосипа, торгується (Talk), б'ється (Angry/Attack/Stunned) і танцює гопак від горілки з салом.
+дідом з ціпком, торгується (Talk), б'ється (Angry/Attack/Hit) і танцює гопак від горілки з салом. До Йосипа повертається лише
+під час торгу чи бійки, потім — назад, як стоїть на карті. Обличчя червоніє в бійці (спалах при кожному ударі) і синіє від самогону.
 Колізія лишається на циліндрі-заглушці (його просто не видно).
 
 ### Баба Параска на карті (для того, хто веде карту)
