@@ -19,6 +19,7 @@ SHOP_ITEM_CLASS = "/Script/BetterCallYosyp.YosypShopItem"
 CLIENT_CLASS = "/Script/BetterCallYosyp.YosypClient"
 POLICE_CLASS = "/Script/BetterCallYosyp.YosypPolice"
 YARD_CLASS = "/Script/BetterCallYosyp.YosypYard"
+PROPERTY_CLASS = "/Script/BetterCallYosyp.YosypProperty"
 
 MANAGED_PREFIXES = (
     "District_",
@@ -30,6 +31,8 @@ MANAGED_PREFIXES = (
     "Yard_Center",
     "Yard_East",
     "Landmark_Hospital",
+    "Property_",
+    "Shop_Equipment_",
 )
 
 assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
@@ -244,12 +247,23 @@ def build_central_street_buildings(existing):
     bottle.set_editor_property("item_id", "EmptyBottle")
     bottle.set_editor_property("shop_name", "Магазин розхідників")
 
-    # Equipment shop (F-07 reserve).
+    # Equipment shop (F-07 upgrades).
     block("District_ShopEquipment_Building", (-1200.0, -150.0, 170.0), (600.0, 450.0, 340.0), folder=shops_folder)
     block("District_ShopEquipment_Counter", (-1200.0, -520.0, 50.0), (260.0, 80.0, 100.0), folder=shops_folder)
     block("District_ShopEquipment_Canopy", (-1200.0, -480.0, 260.0), (340.0, 220.0, 10.0), folder=shops_folder)
     block("District_ShopEquipment_PostLeft", (-1350.0, -570.0, 130.0), (12.0, 12.0, 260.0), folder=shops_folder)
     block("District_ShopEquipment_PostRight", (-1050.0, -570.0, 130.0), (12.0, 12.0, 260.0), folder=shops_folder)
+
+    equip_cls = load_cls(SHOP_ITEM_CLASS)
+    for item_id, x in (
+        ("FermenterPlastic", -1290.0),
+        ("FermenterSteel", -1230.0),
+        ("StillCopper", -1170.0),
+        ("StillColumn", -1110.0),
+    ):
+        item = spawn(equip_cls, (x, -520.0, 110.0), label="Shop_Equipment_" + item_id, folder="Shops/Equipment")
+        item.set_editor_property("item_id", item_id)
+        item.set_editor_property("shop_name", "Магазин обладнання")
 
     # Village Club landmark.
     club_folder = "Greybox/Club"
@@ -449,7 +463,28 @@ def build_lighting():
     return len(lights)
 
 
-def log_summary(placed_clients, police_summary, light_count):
+def build_properties():
+    prop_cls = load_cls(PROPERTY_CLASS)
+    specs = (
+        ("Property_Shack", "Shack", (1000.0, 0.0, 150.0), (290.0, 240.0, 150.0), (-315.0, -110.0, 0.0), 0.0),
+        ("Property_Basement", "Basement", (2600.0, 100.0, 140.0), (290.0, 240.0, 140.0), (-315.0, -115.0, 0.0), 0.0),
+        ("Property_Barn", "Barn", (2600.0, 1600.0, 160.0), (390.0, 290.0, 160.0), (-140.0, -315.0, -10.0), 90.0),
+    )
+    summary = []
+    for label, prop_id, loc, extent, sign_loc, sign_yaw in specs:
+        prop = spawn(prop_cls, loc, label=label, folder="Properties")
+        prop.set_editor_property("property_id", prop_id)
+        area = prop.get_editor_property("area")
+        area.set_box_extent(unreal.Vector(*extent))
+        sign = prop.get_editor_property("sign")
+        sign.set_relative_location(unreal.Vector(*sign_loc), False, False)
+        if sign_yaw != 0.0:
+            sign.set_relative_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=sign_yaw), False, False)
+        summary.append((prop_id, prop.get_capacity_cells()))
+    return summary
+
+
+def log_summary(placed_clients, police_summary, light_count, properties_summary):
     all_actors = actors.get_all_level_actors()
     by_label = {a.get_actor_label(): a for a in all_actors}
     preserved = [
@@ -477,6 +512,7 @@ def log_summary(placed_clients, police_summary, light_count):
     unreal.log("build_district_map: clients_upright=%d/%d" % (upright, len(placed_clients)))
     unreal.log("build_district_map: police=%s" % ", ".join("%s(%d wps)" % p for p in police_summary))
     unreal.log("build_district_map: lights=%d" % light_count)
+    unreal.log("build_district_map: properties=%s" % ", ".join("%s(%d cells)" % p for p in properties_summary))
 
 
 if not assets.does_asset_exist(MAP_PATH):
@@ -494,9 +530,10 @@ build_central_street_buildings(existing)
 build_south_zone(existing)
 build_landmarks()
 light_count = build_lighting()
+properties_summary = build_properties()
 placed_clients = build_clients(existing)
 police_summary = build_police_and_navmesh()
-log_summary(placed_clients, police_summary, light_count)
+log_summary(placed_clients, police_summary, light_count, properties_summary)
 
 if not levels.save_current_level():
     fail("save_current_level failed (check git lfs lock on Content/Maps/L_Prototype.umap)")
