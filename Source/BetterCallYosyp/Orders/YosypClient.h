@@ -25,7 +25,7 @@ enum class EYosypClientAnim : uint8
 	Angry,
 	/** Удар по Йосипу (AttackAnim, раз). */
 	Attack,
-	/** Отримав удар від Йосипа (StunnedAnim, раз). */
+	/** Отримав удар від Йосипа (HitAnim, інакше StunnedAnim; раз). */
 	Hit,
 	/** Ефект горілки з салом (HopakAnim). */
 	Hopak,
@@ -125,6 +125,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
 	EYosypClientAnim GetCurrentAnim() const { return CurrentAnim; }
 
+	/** Відтінок обличчя за станом (білий — звичайне): удар, самогон, бійка. Рахується й без персонажа. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	FLinearColor GetFaceTint() const;
+
+	/** Чи взаємодіє з Йосипом (торг, бійка, удар) — тоді анімований клієнт дивиться на нього. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	bool IsInteractingWithPlayer() const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void OnConstruction(const FTransform& Transform) override;
@@ -143,7 +151,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UStaticMeshComponent> HandProp;
 
-	/** З якої відстані (см) анімований клієнт повертається обличчям до Йосипа. */
+	/** З якої відстані (см) анімований клієнт повертається обличчям до Йосипа — лише під час взаємодії
+	 *  (торг, бійка, удар); решту часу він дивиться туди, куди його поставили на карті. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (ClampMin = "0"))
 	float FaceRadius = 500.f;
 
@@ -153,10 +162,17 @@ protected:
 
 	/** Відтінок обличчя (FaceTint) у бійці й від самогону («синька»). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client")
-	FLinearColor AngryFaceTint = FLinearColor(1.f, 0.62f, 0.56f);
+	FLinearColor AngryFaceTint = FLinearColor(1.f, 0.42f, 0.36f);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client")
-	FLinearColor BlueFaceTint = FLinearColor(0.45f, 0.62f, 1.f);
+	FLinearColor BlueFaceTint = FLinearColor(0.35f, 0.5f, 1.f);
+
+	/** Коротке яскраве почервоніння, коли Йосип б'є клієнта (с і колір). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (ClampMin = "0"))
+	float HitFlashSeconds = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client")
+	FLinearColor HitFlashTint = FLinearColor(1.f, 0.25f, 0.2f);
 
 	/** Архетип з Data/Clients.csv. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (GetOptions = "YosypDataLibrary.GetAllClientIds"))
@@ -192,6 +208,10 @@ private:
 	EYosypClientAnim CurrentAnim = EYosypClientAnim::Idle;
 	/** Скільки ще грає одноразова анімація (Attack/Hit), с. */
 	float OneShotLeft = 0.f;
+	/** Скільки ще світиться почервоніння від удару, с. */
+	float HitFlashLeft = 0.f;
+	/** Куди клієнт дивиться без взаємодії (поворот актора на карті). */
+	float RestYaw = 0.f;
 
 	/** Індекс = EYosypClientAnim. */
 	UPROPERTY(Transient)

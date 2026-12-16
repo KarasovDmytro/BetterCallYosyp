@@ -83,9 +83,14 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> AttackAnim;
 
-	/** Оглушений (поліція); клієнт — отримав удар від Йосипа (грає один раз). */
+	/** Оглушений кількома ударами Йосипа (поліція, цикл, поки оглушений). */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> StunnedAnim;
+
+	/** Отримав удар від Йосипа (грає один раз): поліція — удар, що ще не оглушив; клієнт — будь-який удар.
+	 *  Порожньо — клієнт бере StunnedAnim, поліція нічого окремого не грає. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> HitAnim;
 
 	/** Придивляється (поліція при високій увазі). */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
