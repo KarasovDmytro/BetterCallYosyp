@@ -1,0 +1,79 @@
+#include "World/YosypShopItem.h"
+
+#include "BetterCallYosyp.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/YosypDataLibrary.h"
+#include "Economy/YosypWalletComponent.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/Pawn.h"
+#include "Inventory/YosypInventoryComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
+
+#define LOCTEXT_NAMESPACE "YosypShopItem"
+
+AYosypShopItem::AYosypShopItem()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShapeMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (CubeMesh.Succeeded())
+	{
+		Mesh->SetStaticMesh(CubeMesh.Object);
+	}
+	if (ShapeMaterial.Succeeded())
+	{
+		Mesh->SetMaterial(0, ShapeMaterial.Object);
+	}
+	Mesh->SetRelativeScale3D(FVector(0.2f));
+
+	ShopName = LOCTEXT("DefaultShop", "Магазин");
+}
+
+int32 AYosypShopItem::GetPrice() const
+{
+	const FYosypItemRow* Row = UYosypDataLibrary::FindItemRow(ItemId);
+	return Row ? Row->BuyPrice : 0;
+}
+
+bool AYosypShopItem::CanInteract_Implementation(APawn* Interactor) const
+{
+	return GetPrice() > 0;
+}
+
+FText AYosypShopItem::GetInteractionPrompt_Implementation(APawn* Interactor) const
+{
+	const FText Name = UYosypDataLibrary::GetItemDisplayName(ItemId);
+	const int32 Price = GetPrice();
+	const UYosypWalletComponent* Wallet = Interactor ? Interactor->FindComponentByClass<UYosypWalletComponent>() : nullptr;
+	const UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
+
+	if (Wallet && !Wallet->CanAfford(Price))
+	{
+		return FText::Format(LOCTEXT("NoMoney", "{0}: {1} — {2} грн (не вистачає грошей)"), ShopName, Name, Price);
+	}
+	if (Inventory && Inventory->GetRoomFor(ItemId) == 0)
+	{
+		return FText::Format(LOCTEXT("NoRoom", "{0}: {1} — {2} грн (немає місця)"), ShopName, Name, Price);
+	}
+	return FText::Format(LOCTEXT("Buy", "{0}: купити {1} за {2} грн"), ShopName, Name, Price);
+}
+
+void AYosypShopItem::Interact_Implementation(APawn* Interactor)
+{
+	UYosypWalletComponent* Wallet = Interactor ? Interactor->FindComponentByClass<UYosypWalletComponent>() : nullptr;
+	UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
+	const int32 Price = GetPrice();
+	if (!Wallet || !Inventory || Inventory->GetRoomFor(ItemId) == 0 || !Wallet->TrySpend(Price))
+	{
+		return;
+	}
+	Inventory->AddItem(ItemId, 1);
+	UE_LOG(LogYosyp, Log, TEXT("Bought %s for %d"), *ItemId.ToString(), Price);
+}
+
+#undef LOCTEXT_NAMESPACE

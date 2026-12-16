@@ -1,0 +1,51 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataTable.h"
+#include "World/YosypTimeTypes.h"
+#include "YosypClientTypes.generated.h"
+
+/** Рівень бюджету клієнта (GDD 7.3); суми — у Data/Balance.csv. */
+UENUM(BlueprintType)
+enum class EYosypBudget : uint8
+{
+	Low,
+	Medium,
+	High
+};
+
+/** Риса характеру клієнта (F-03.1). Запальні можуть полізти битися (F-02, F-06). */
+UENUM(BlueprintType)
+enum class EYosypTemper : uint8
+{
+	Calm,
+	HotTempered
+};
+
+/** Архетип клієнта: рядок Data/Clients.csv → /Game/Data/DT_Clients. Назва рядка — ID клієнта. */
+USTRUCT(BlueprintType)
+struct BETTERCALLYOSYP_API FYosypClientRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	EYosypBudget Budget = EYosypBudget::Low;
+
+	/** Улюблений напій (ID з Data/Items.csv). Впливає на репутацію, а не на ціну (F-03.5). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	FName Favorite;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	EYosypTemper Temper = EYosypTemper::Calm;
+
+	/** Період доби, коли клієнт на своєму місці; решту часу його немає (GDD 7.3). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	EYosypDayPeriod Period = EYosypDayPeriod::Day;
+
+	/** Опис розкладу з GDD 7.3, напр. «ввечері між рейсами». */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	FString Schedule;
+};
