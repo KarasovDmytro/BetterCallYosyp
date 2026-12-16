@@ -33,6 +33,20 @@
 3. За потреби натисни *Generate Client Config* (Claude Code), щоб оновити `.mcp.json`. У репозиторії він уже лежить.
 4. Запускай `claude` з кореня проєкту при відкритому редакторі. На запит Claude Code схвали сервер `unreal-mcp`.
 
+## 5a. Генерація 3D-моделей (Sculta)
+Моделі для гри генеруємо через Claude і [Sculta](https://github.com/wrong-nebula/sculta). Інструкція для Claude вже лежить у репозиторії: `.claude/skills/sculta/SKILL.md`.
+Сам інструмент кожен підключає собі один раз (на рівні користувача, не проєкту — щоб у кожного міг бути свій варіант):
+
+- **Простий варіант, Linux і Windows** — потрібен [Node.js LTS](https://nodejs.org):
+
+      claude mcp add --scope user sculta -- npx -y -p sculta-3d sculta-mcp
+
+- **Швидший нативний варіант** — встанови бінарники `sculta` і `sculta-mcp` за інструкцією з репозиторію Sculta, потім:
+
+      claude mcp add --scope user sculta -- ~/.local/bin/sculta-mcp
+
+Перезапусти `claude` і перевір `/mcp`: сервер `sculta` має бути connected. Куди класти моделі — див. розділ «Спільна робота з файлами» в `CLAUDE.md`.
+
 ## 6. Git LFS / GitHub
 Один раз на комп'ютер:
 
