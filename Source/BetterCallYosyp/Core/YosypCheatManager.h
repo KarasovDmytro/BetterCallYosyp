@@ -1,0 +1,55 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/CheatManager.h"
+#include "YosypCheatManager.generated.h"
+
+class UYosypInventoryComponent;
+class UYosypWalletComponent;
+
+/**
+ * Консольні команди для тестування (консоль — клавіша `). У Shipping-збірці їх немає.
+ * Приклад: YosypGiveItem Sugar 5, YosypGiveMoney 100.
+ */
+UCLASS()
+class BETTERCALLYOSYP_API UYosypCheatManager : public UCheatManager
+{
+	GENERATED_BODY()
+
+public:
+	/** Додати предмет в інвентар: YosypGiveItem <ID> [кількість] */
+	UFUNCTION(Exec)
+	void YosypGiveItem(FName ItemId, int32 Count = 1);
+
+	/** Додати гроші: YosypGiveMoney <сума> */
+	UFUNCTION(Exec)
+	void YosypGiveMoney(int32 Amount);
+
+	/** Очистити інвентар. */
+	UFUNCTION(Exec)
+	void YosypClearInventory();
+
+	/** Миттєво завершити бродіння й перегін на всьому обладнанні рівня. */
+	UFUNCTION(Exec)
+	void YosypFinishProduction();
+
+	/** Зняти паузу після покупки в усіх клієнтів. */
+	UFUNCTION(Exec)
+	void YosypResetClients();
+
+	/** Перевести годинник: YosypSetTime 22 (або 22.5 = 22:30, 1 = 1:00 ночі). */
+	UFUNCTION(Exec)
+	void YosypSetTime(float Hour);
+
+	/** Завершити день одразу (як сон на ліжку). */
+	UFUNCTION(Exec)
+	void YosypEndDay();
+
+	/** Вивести в лог усі ID предметів. */
+	UFUNCTION(Exec)
+	void YosypListItems();
+
+private:
+	UYosypInventoryComponent* GetInventory() const;
+	UYosypWalletComponent* GetWallet() const;
+};
