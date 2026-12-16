@@ -101,7 +101,8 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 	AYosypShopItem* Stall = YosypPrologueTest::FindActor<AYosypShopItem>(World, [](const AYosypShopItem& S) { return S.IsMarketStall(); });
 	AYosypShopItem* Bottles = YosypPrologueTest::FindActor<AYosypShopItem>(World, [](const AYosypShopItem& S) { return S.GetItemId() == TEXT("EmptyBottle"); });
 	AYosypBed* Bed = YosypPrologueTest::FindActor<AYosypBed>(World, [](const AYosypBed&) { return true; });
-	if (!TestNotNull(TEXT("Shack still"), Still) || !TestNotNull(TEXT("Shack fermenter"), Fermenter) || !TestNotNull(TEXT("Mykhailo"), Mykhailo)
+	// Чан з карти може бути відсутній: коли на карті є зона халупи, пролог видає його коробкою (крок 4).
+	if (!TestNotNull(TEXT("Shack still"), Still) || !TestNotNull(TEXT("Mykhailo"), Mykhailo)
 		|| !TestNotNull(TEXT("Paraska's stall"), Stall) || !TestNotNull(TEXT("Bottle shop"), Bottles))
 	{
 		return false;
@@ -196,6 +197,10 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 		Prologue->Evaluate();
 	}
 	TestEqual(TEXT("Load the fermenter"), Prologue->GetStep(), EYosypPrologueStep::LoadFermenter);
+	if (!TestNotNull(TEXT("Fermenter to load"), Fermenter))
+	{
+		return false;
+	}
 	YosypPrologueTest::PressE(*Player, Fermenter, TEXT("Sugar"), 2);
 	YosypPrologueTest::PressE(*Player, Fermenter, TEXT("Yeast"));
 	YosypPrologueTest::PressE(*Player, Fermenter, NAME_None);
