@@ -17,6 +17,8 @@
   - Арешт і лікарня закінчують день (зранку Йосип удома); замовлення дня зриваються. Партія в чані/апараті при арешті не вилучається.
   - Удар (ЛКМ) по поліцейському: кілька поспіль оглушують на кілька секунд, але будь-який удар починає погоню.
   - Поліція — стан-машина на C++ (`Police/YosypPolice`) з власною перевіркою зору (конус + трасування), а не Behavior Tree/AIPerception: BT потребує `.uasset`, а детермінований зір покривається автотестом. Рух — через NavMesh, якщо він є на рівні, інакше напряму.
+  - Збереження (F-09): один слот; автозбереження щоранку (після підсумку дня) і вручну з меню паузи (Esc або P; у PIE Esc зупиняє гру — там P). На старті гри збереження завантажується автоматично; «Нова гра» в меню видаляє його. Не зберігаються погоня/увага поліції, торг, агресія й паузи клієнтів. Обладнання зіставляється за іменем актора на рівні — якщо колега перейменує чи видалить чан/апарат на карті, його стан зі старого збереження просто не підхопиться.
+  - Новий стан, що має пережити перезапуск, додавай у `Save/YosypSaveGame.h` + `RestoreState()` своєї системи; несумісну зміну формату позначай збільшенням `UYosypSaveGame::CurrentVersion` (старі збереження тоді ігноруються).
 - Ідеї на майбутнє — у `docs/BACKLOG.md`. Не реалізуй їх, поки команда не попросить.
 - Якщо GDD позначає щось як «визначається при балансуванні», не вигадуй числа в коді: додай рядок у таблицю балансу (`Data/`).
 
@@ -42,7 +44,7 @@
 - Імпорт таблиць `Data/*.csv` → `/Game/Data/DT_*`: `./scripts/import-data.sh`. CSV — джерело правди; після зміни CSV запусти імпорт. `DT_*` — lockable: імпорт пропускає read-only таблиці, тож змінену таблицю спершу заблокуй (`git lfs lock`, з дозволу людини). Нова таблиця = рядок у `TABLES` в `scripts/import_data.py` + поле в `UYosypGameSettings`.
 - Будь-який editor-Python скрипт без вікна: `./scripts/run-editor-python.sh <script.py>`. Усі ці скрипти потребують закритого редактора.
 - Тестові консольні команди (клавіша `` ` ``): `YosypGiveItem <ID> [N]`, `YosypGiveMoney <N>`, `YosypClearInventory`, `YosypListItems`, `YosypFinishProduction`, `YosypResetClients`, `YosypSetTime <год>`, `YosypEndDay`, `YosypSetReputation <N>`, `YosypOrder <ClientId> [ItemId]`, `YosypSpawnPolice [см]`, `YosypSpawnYard [см]`, `YosypSetHealth <N>` (`Core/YosypCheatManager`).
-- Автотести (`Source/BetterCallYosyp/Tests/`, префікс `BetterCallYosyp.`): `./scripts/run-tests.sh [фільтр]`, лог у `Saved/Logs/Tests.log`. Після змін у системах запускай їх; для нової системи додавай тест.
+- Автотести (`Source/BetterCallYosyp/Tests/`, префікс `BetterCallYosyp.`): `./scripts/run-tests.sh [фільтр]`, лог у `Saved/Logs/Tests.log`. Тести пишуть у слот `AutomationTests` і не завантажують збереження гравця (`-NoYosypAutoLoad -YosypSaveSlot=…`). Після змін у системах запускай їх; для нової системи додавай тест.
 - Логи редактора й гри: `Saved/Logs/BetterCallYosyp.log`. Читай їх сам, коли користувач повідомляє про проблему.
 - compile_commands і VS Code: `./scripts/gen-project-files.sh`
 - Рушій береться з `$UE_ROOT` (типово `~/UnrealEngine`).
