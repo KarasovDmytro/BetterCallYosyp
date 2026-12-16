@@ -18,11 +18,14 @@
 #include "Orders/YosypClient.h"
 #include "Police/YosypPolice.h"
 #include "Player/YosypInteractionComponent.h"
+#include "Player/YosypPlacementComponent.h"
+#include "Production/YosypEquipmentBase.h"
 #include "UI/YosypHUD.h"
 #include "World/YosypTimeSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Save/YosypSaveSubsystem.h"
+#include "World/YosypPrologueSubsystem.h"
 
 AYosypCharacter::AYosypCharacter()
 {
@@ -48,6 +51,7 @@ AYosypCharacter::AYosypCharacter()
 	Wallet = CreateDefaultSubobject<UYosypWalletComponent>(TEXT("Wallet"));
 	Bargain = CreateDefaultSubobject<UYosypBargainComponent>(TEXT("Bargain"));
 	Health = CreateDefaultSubobject<UYosypHealthComponent>(TEXT("Health"));
+	Placement = CreateDefaultSubobject<UYosypPlacementComponent>(TEXT("Placement"));
 
 	UCharacterMovementComponent* Movement = GetCharacterMovement();
 	Movement->MaxWalkSpeed = WalkSpeed;
@@ -92,10 +96,12 @@ void AYosypCharacter::EnsureDefaultInput()
 	if (!BargainNeighborlyAction) { BargainNeighborlyAction = MakeAction(TEXT("IA_BargainNeighborly"), EInputActionValueType::Boolean); }
 	if (!BargainFairAction) { BargainFairAction = MakeAction(TEXT("IA_BargainFair"), EInputActionValueType::Boolean); }
 	if (!BargainGreedyAction) { BargainGreedyAction = MakeAction(TEXT("IA_BargainGreedy"), EInputActionValueType::Boolean); }
+	if (!RotateAction) { RotateAction = MakeAction(TEXT("IA_Rotate"), EInputActionValueType::Boolean); }
 	if (!PauseAction) { PauseAction = MakeAction(TEXT("IA_Pause"), EInputActionValueType::Boolean); }
 	if (!MenuOption4Action) { MenuOption4Action = MakeAction(TEXT("IA_MenuOption4"), EInputActionValueType::Boolean); }
+	if (!MenuOption5Action) { MenuOption5Action = MakeAction(TEXT("IA_MenuOption5"), EInputActionValueType::Boolean); }
 	// Меню паузи працює, коли гра на паузі: клавіші 1–4 і Esc мають спрацьовувати й тоді.
-	for (UInputAction* Action : { BargainNeighborlyAction.Get(), BargainFairAction.Get(), BargainGreedyAction.Get(), PauseAction.Get(), MenuOption4Action.Get() })
+	for (UInputAction* Action : { BargainNeighborlyAction.Get(), BargainFairAction.Get(), BargainGreedyAction.Get(), PauseAction.Get(), MenuOption4Action.Get(), MenuOption5Action.Get() })
 	{
 		Action->bTriggerWhenPaused = true;
 	}
@@ -137,9 +143,11 @@ void AYosypCharacter::EnsureDefaultInput()
 	Context->MapKey(BargainNeighborlyAction, EKeys::One);
 	Context->MapKey(BargainFairAction, EKeys::Two);
 	Context->MapKey(BargainGreedyAction, EKeys::Three);
+	Context->MapKey(RotateAction, EKeys::R);
 	Context->MapKey(PauseAction, EKeys::Escape); // у PIE Esc зупиняє гру — там користуйся P
 	Context->MapKey(PauseAction, EKeys::P);
 	Context->MapKey(MenuOption4Action, EKeys::Four);
+	Context->MapKey(MenuOption5Action, EKeys::Five);
 
 	DefaultMappingContext = Context;
 }
@@ -192,7 +200,9 @@ void AYosypCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	Input->BindAction(BargainFairAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseFair);
 	Input->BindAction(BargainGreedyAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseGreedy);
 	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AYosypCharacter::TogglePauseMenu);
+	Input->BindAction(RotateAction, ETriggerEvent::Started, this, &AYosypCharacter::DoRotateOrPickUp);
 	Input->BindAction(MenuOption4Action, ETriggerEvent::Started, this, &AYosypCharacter::ChooseMenuOption4);
+	Input->BindAction(MenuOption5Action, ETriggerEvent::Started, this, &AYosypCharacter::ChooseMenuOption5);
 }
 
 void AYosypCharacter::Move(const FInputActionValue& Value)
@@ -246,6 +256,16 @@ void AYosypCharacter::DoInteract()
 		Bargain->Cancel(); // E під час торгу — піти без угоди
 		return;
 	}
+	if (UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this); Prologue && Prologue->IsShowingIntro())
+	{
+		Prologue->AdvanceIntro(); // картки виселення (F-08)
+		return;
+	}
+	if (Placement->IsPlacing())
+	{
+		Placement->TryPlace(); // з обладнанням у руці E лише ставить його (F-07)
+		return;
+	}
 	Interaction->TryInteract();
 }
 
@@ -276,9 +296,31 @@ void AYosypCharacter::ChooseGreedy()
 	if (!GetWorld()->IsPaused()) { Bargain->Choose(EYosypBargainOption::Greedy); }
 }
 
+void AYosypCharacter::DoRotateOrPickUp()
+{
+	if (GetWorld()->IsPaused())
+	{
+		return;
+	}
+	if (Placement->IsPlacing())
+	{
+		Placement->Rotate();
+		return;
+	}
+	if (AYosypEquipmentBase* Equipment = Cast<AYosypEquipmentBase>(Interaction->GetFocusedActor()))
+	{
+		Placement->TryPickUp(Equipment);
+	}
+}
+
 void AYosypCharacter::ChooseMenuOption4()
 {
 	if (bPauseMenuOpen) { ChoosePauseOption(4); }
+}
+
+void AYosypCharacter::ChooseMenuOption5()
+{
+	if (bPauseMenuOpen) { ChoosePauseOption(5); }
 }
 
 void AYosypCharacter::TogglePauseMenu()
@@ -335,6 +377,13 @@ void AYosypCharacter::ChoosePauseOption(int32 Option)
 			Save->SaveGame();
 		}
 		UKismetSystemLibrary::QuitGame(this, Cast<APlayerController>(GetController()), EQuitPreference::Quit, false);
+		break;
+	case 5:
+		if (UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this); Prologue && UYosypPrologueSubsystem::IsRunning(this))
+		{
+			Prologue->Skip();
+			PauseMenuMessage = NSLOCTEXT("YosypMenu", "PrologueSkipped", "Навчання пропущено: апарат полагоджено, подушку продано.");
+		}
 		break;
 	default:
 		break;

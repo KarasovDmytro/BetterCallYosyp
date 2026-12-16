@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Police/YosypPolice.h"
 #include "Police/YosypYard.h"
+#include "World/YosypPrologueSubsystem.h"
 
 UYosypPoliceSubsystem* UYosypPoliceSubsystem::Get(const UObject* WorldContext)
 {
@@ -52,6 +53,11 @@ void UYosypPoliceSubsystem::Tick(float DeltaTime)
 	APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (!Player)
 	{
+		return;
+	}
+	if (UYosypPrologueSubsystem::IsRunning(this))
+	{
+		Attention = 0.f; // у пролозі поліції немає (F-08)
 		return;
 	}
 
@@ -108,6 +114,10 @@ void UYosypPoliceSubsystem::Tick(float DeltaTime)
 
 bool UYosypPoliceSubsystem::ReportSale(APawn* Seller)
 {
+	if (UYosypPrologueSubsystem::IsRunning(this))
+	{
+		return false;
+	}
 	TArray<AYosypPolice*> Witnesses;
 	for (TActorIterator<AYosypPolice> It(GetWorld()); It; ++It)
 	{
@@ -127,6 +137,10 @@ bool UYosypPoliceSubsystem::ReportSale(APawn* Seller)
 
 void UYosypPoliceSubsystem::ReportAssault(AYosypPolice* Victim, APawn* Attacker)
 {
+	if (UYosypPrologueSubsystem::IsRunning(this))
+	{
+		return;
+	}
 	if (!Victim || !Attacker)
 	{
 		return;

@@ -1,0 +1,7 @@
+Name,Kind,Tier,SpeedMultiplier,QualityBonus,SizeX,SizeY,Comment
+FermenterWood,Fermenter,1,1,0,2,2,"F-07: стартовий чан. Розмір у клітинках сітки (EquipmentGridCell). Чернетка"
+FermenterPlastic,Fermenter,2,1.5,1,2,2,"F-07: бродить у 1.5 раза швидше, +1 якості. Чернетка"
+FermenterSteel,Fermenter,3,2.5,2,2,2,"F-07: бродить у 2.5 раза швидше, +2 якості. Чернетка"
+StillRusty,Still,1,1,0,2,2,"F-07: стартовий апарат (пролог: «іржавий»). Чернетка"
+StillCopper,Still,2,1.5,1,2,2,"F-07: жене в 1.5 раза швидше, +1 якості. Чернетка"
+StillColumn,Still,3,2.5,2,2,3,"F-07: жене в 2.5 раза швидше, +2 якості; займає 2×3 клітинки. Чернетка"

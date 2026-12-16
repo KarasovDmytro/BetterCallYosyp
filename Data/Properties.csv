@@ -1,0 +1,4 @@
+Name,DisplayName,Price,OwnedAtStart,Comment
+Shack,Халупа,0,True,"F-07: стартове місце (пролог). Місткість — площа зони YosypProperty на карті"
+Basement,Підвал,1500,False,"F-07: ціна чорнова"
+Barn,Сарай,4000,False,"F-07: ціна чорнова"

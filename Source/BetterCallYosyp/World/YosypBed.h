@@ -19,6 +19,9 @@ public:
 	virtual FText GetInteractionPrompt_Implementation(APawn* Interactor) const override;
 	virtual void Interact_Implementation(APawn* Interactor) override;
 
+	/** Чи можна тут спати: ліжко поза будь-яким місцем або в тому, яким Йосип володіє (F-07). */
+	bool IsUsable() const;
+
 	/** Де стоїть і куди дивиться Йосип після пробудження. */
 	FTransform GetWakeTransform() const;
 

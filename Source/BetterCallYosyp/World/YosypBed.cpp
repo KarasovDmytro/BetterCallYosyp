@@ -1,10 +1,13 @@
 #include "World/YosypBed.h"
 
+#include "World/YosypProperty.h"
+
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypTimeSubsystem.h"
+#include "World/YosypPrologueSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YosypBed"
 
@@ -40,8 +43,26 @@ FTransform AYosypBed::GetWakeTransform() const
 	return FTransform(Facing, Location);
 }
 
+bool AYosypBed::IsUsable() const
+{
+	if (UYosypPrologueSubsystem::IsRunning(this))
+	{
+		return false; // у пролозі спати рано (F-08)
+	}
+	const AYosypProperty* Property = AYosypProperty::FindAt(GetWorld(), GetActorLocation());
+	return !Property || Property->IsOwned();
+}
+
 FText AYosypBed::GetInteractionPrompt_Implementation(APawn* Interactor) const
 {
+	if (UYosypPrologueSubsystem::IsRunning(this))
+	{
+		return LOCTEXT("PrologueBed", "Ліжко: спати ще рано — спершу перший бізнес");
+	}
+	if (!IsUsable())
+	{
+		return LOCTEXT("NotYours", "Ліжко: це не твоє місце");
+	}
 	const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
 	if (Time && !Time->CanSleepNow())
 	{
@@ -54,7 +75,7 @@ FText AYosypBed::GetInteractionPrompt_Implementation(APawn* Interactor) const
 void AYosypBed::Interact_Implementation(APawn* Interactor)
 {
 	UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
-	if (Time && Time->CanSleepNow())
+	if (Time && Time->CanSleepNow() && IsUsable())
 	{
 		Time->EndDay(EYosypDayEndReason::Slept);
 	}

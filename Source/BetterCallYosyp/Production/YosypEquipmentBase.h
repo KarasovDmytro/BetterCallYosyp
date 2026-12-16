@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "World/YosypInteractable.h"
+#include "Production/YosypEquipmentTypes.h"
 #include "YosypEquipmentBase.generated.h"
 
 class UMaterialInstanceDynamic;
@@ -16,6 +17,20 @@ struct BETTERCALLYOSYP_API FYosypEquipmentSave
 	/** Ім'я актора на рівні — ключ, за яким стан повертається на місце. */
 	UPROPERTY()
 	FName ActorName;
+
+	/** Обладнання, поставлене гравцем під час гри (F-07): після завантаження його створюють заново. */
+	UPROPERTY()
+	bool bPlacedByPlayer = false;
+
+	/** Апарат зламаний (пролог, F-08). */
+	UPROPERTY()
+	bool bBroken = false;
+
+	UPROPERTY()
+	FName EquipmentId;
+
+	UPROPERTY()
+	FTransform Transform;
 
 	UPROPERTY()
 	uint8 State = 0;
@@ -66,6 +81,28 @@ public:
 	/** Відновити стан зі збереження. */
 	virtual void ReadSave(const FYosypEquipmentSave& In) {}
 
+	/** ID з Data/Equipment.csv: рівень, швидкість, бонус якості, розмір (F-07). */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Production")
+	FName GetEquipmentId() const { return EquipmentId; }
+
+	/** Задати до BeginPlay (SpawnActorDeferred) — для поставленого гравцем обладнання. */
+	void SetEquipmentId(FName InEquipmentId) { EquipmentId = InEquipmentId; }
+
+	const FYosypEquipmentRow* GetEquipmentRow() const;
+
+	/** У скільки разів швидше працює (1, якщо ID невідомий). */
+	float GetSpeedMultiplier() const;
+
+	/** Скільки додає до якості напою. */
+	int32 GetQualityBonus() const;
+
+	/** Порожнє й нічого не робить — можна забрати в інвентар (F-07). */
+	virtual bool IsIdle() const { return false; }
+
+	/** Поставлене гравцем (а не розміщене на карті). */
+	bool IsPlacedByPlayer() const { return bPlacedByPlayer; }
+	void MarkPlacedByPlayer() { bPlacedByPlayer = true; }
+
 	/** Завершити все виробництво на рівні: чан віддає брагу в апарат, апарат доганяє (за ніч). */
 	static void FinishAllInWorld(UWorld* World);
 
@@ -90,9 +127,14 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UStaticMeshComponent> Mesh;
 
-	/** Назва обладнання в підказках. */
+	/** Назва обладнання в підказках. Якщо EquipmentId відомий, замінюється назвою його предмета. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp")
 	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Yosyp", meta = (GetOptions = "YosypDataLibrary.GetAllEquipmentIds"))
+	FName EquipmentId;
+
+	bool bPlacedByPlayer = false;
 
 private:
 	UPROPERTY(Transient)

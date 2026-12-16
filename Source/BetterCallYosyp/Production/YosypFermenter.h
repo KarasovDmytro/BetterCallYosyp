@@ -41,6 +41,10 @@ public:
 	virtual FText GetInteractionPrompt_Implementation(APawn* Interactor) const override;
 	virtual void Interact_Implementation(APawn* Interactor) override;
 	virtual void FinishTimerNow() override;
+	virtual bool IsIdle() const override { return State == EYosypFermenterState::Empty && Contents.IsEmpty(); }
+
+	/** Апарат, куди піде брага (може бути nullptr). */
+	AYosypStill* GetLinkedStill() const { return Still; }
 	virtual void WriteSave(FYosypEquipmentSave& Out) const override;
 	virtual void ReadSave(const FYosypEquipmentSave& In) override;
 
@@ -61,6 +65,8 @@ private:
 	void SetState(EYosypFermenterState NewState);
 	void FinishFermentation();
 	void TryTransferToStill();
+	/** Найближчий апарат у межах EquipmentLinkRange (вільний — у пріоритеті). */
+	AYosypStill* FindNearbyStill() const;
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Yosyp|Production")
 	EYosypFermenterState State = EYosypFermenterState::Empty;

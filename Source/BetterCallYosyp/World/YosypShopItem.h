@@ -27,6 +27,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Shop")
 	int32 GetPrice() const;
 
+	FName GetItemId() const { return ItemId; }
+
+	/** Прилавок баби Параски — той, що продає інгредієнти (там у пролозі продають подушку). */
+	bool IsMarketStall() const;
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UStaticMeshComponent> Mesh;

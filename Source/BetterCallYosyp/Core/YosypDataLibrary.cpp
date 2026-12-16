@@ -227,3 +227,27 @@ TArray<FName> UYosypDataLibrary::GetAllItemIds()
 	const UDataTable* Table = LoadTable(GetDefault<UYosypGameSettings>()->ItemsTable, TEXT("Items"));
 	return Table ? Table->GetRowNames() : TArray<FName>();
 }
+
+const FYosypEquipmentRow* UYosypDataLibrary::FindEquipment(FName EquipmentId)
+{
+	const UDataTable* Table = LoadTable(GetDefault<UYosypGameSettings>()->EquipmentTable, TEXT("Equipment"));
+	return Table && !EquipmentId.IsNone() ? Table->FindRow<FYosypEquipmentRow>(EquipmentId, TEXT("FindEquipment"), false) : nullptr;
+}
+
+const FYosypPropertyRow* UYosypDataLibrary::FindProperty(FName PropertyId)
+{
+	const UDataTable* Table = LoadTable(GetDefault<UYosypGameSettings>()->PropertiesTable, TEXT("Properties"));
+	return Table && !PropertyId.IsNone() ? Table->FindRow<FYosypPropertyRow>(PropertyId, TEXT("FindProperty"), false) : nullptr;
+}
+
+TArray<FName> UYosypDataLibrary::GetAllEquipmentIds()
+{
+	const UDataTable* Table = LoadTable(GetDefault<UYosypGameSettings>()->EquipmentTable, TEXT("Equipment"));
+	return Table ? Table->GetRowNames() : TArray<FName>();
+}
+
+TArray<FName> UYosypDataLibrary::GetAllPropertyIds()
+{
+	const UDataTable* Table = LoadTable(GetDefault<UYosypGameSettings>()->PropertiesTable, TEXT("Properties"));
+	return Table ? Table->GetRowNames() : TArray<FName>();
+}

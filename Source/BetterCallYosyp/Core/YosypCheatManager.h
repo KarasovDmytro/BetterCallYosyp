@@ -64,6 +64,25 @@ public:
 	UFUNCTION(Exec)
 	void YosypSpawnYard(float HalfSize = 400.f);
 
+	/**
+	 * Приміщення (F-07) з центром перед Йосипом, підлога — під ногами: YosypSpawnProperty [ID=Basement] [пів-довжини 300] [пів-ширини 250].
+	 * Табличка — з боку Йосипа. Купи його табличкою або візьми власником одразу: YosypOwnProperty <ID>.
+	 */
+	UFUNCTION(Exec)
+	void YosypSpawnProperty(FName PropertyId = TEXT("Basement"), float HalfX = 300.f, float HalfY = 250.f);
+
+	/** Стати власником місця без грошей: YosypOwnProperty <ID>. */
+	UFUNCTION(Exec)
+	void YosypOwnProperty(FName PropertyId);
+
+	/** Почати пролог-навчання з нуля (F-08). */
+	UFUNCTION(Exec)
+	void YosypStartPrologue();
+
+	/** Пропустити пролог (те саме, що [5] у меню паузи). */
+	UFUNCTION(Exec)
+	void YosypSkipPrologue();
+
 	/** Встановити здоров'я: YosypSetHealth 30 (0 не приймається — для перевірки арешту бийся з поліцією). */
 	UFUNCTION(Exec)
 	void YosypSetHealth(int32 Value);

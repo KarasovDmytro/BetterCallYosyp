@@ -15,6 +15,8 @@ TABLES = (
     ("Balance.csv", "DT_Balance", "/Script/BetterCallYosyp.YosypBalanceRow"),
     ("Recipes.csv", "DT_Recipes", "/Script/BetterCallYosyp.YosypRecipeRow"),
     ("Clients.csv", "DT_Clients", "/Script/BetterCallYosyp.YosypClientRow"),
+    ("Equipment.csv", "DT_Equipment", "/Script/BetterCallYosyp.YosypEquipmentRow"),
+    ("Properties.csv", "DT_Properties", "/Script/BetterCallYosyp.YosypPropertyRow"),
 )
 DEST = "/Game/Data"
 

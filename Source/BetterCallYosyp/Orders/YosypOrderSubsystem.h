@@ -47,7 +47,10 @@ public:
 	bool IsOnTime(const FYosypOrder& Order) const;
 
 	/** Скласти замовлення на новий день. Викликається на старті гри й з UYosypTimeSubsystem::StartNextDay. */
-	void GenerateForDay();
+	void GenerateForDay(bool bKeepExisting = false);
+
+	/** Замовлення за сценарієм (пролог): надходить одразу, без випадкового набору дня. */
+	int32 AddScriptedOrder(FName ClientId, FName Product);
 
 	/**
 	 * Додати замовлення вручну (чит, тести, пролог F-08). ArriveHour < 0 — надходить одразу.

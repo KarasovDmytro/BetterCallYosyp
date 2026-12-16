@@ -81,6 +81,18 @@ public:
 	UPROPERTY()
 	TArray<FName> KnownRecipes;
 
+	// --- Пролог (F-08): старі збереження без цього поля вважаються пройденими ---
+	UPROPERTY()
+	uint8 PrologueStep = 12; // EYosypPrologueStep::Done
+
+	// --- Власність (F-07) ---
+	UPROPERTY()
+	TArray<FName> OwnedProperties;
+
+	/** Обладнання з карти, яке Йосип забрав в інвентар. */
+	UPROPERTY()
+	TArray<FName> RemovedLevelEquipment;
+
 	// --- Майно ---
 	UPROPERTY()
 	TArray<FYosypEquipmentSave> Equipment;
