@@ -1,0 +1,397 @@
+"""Builds Stage-1 MVP district layout in /Game/Maps/L_Prototype (idempotent).
+
+Run headless (editor must be closed):
+  UnrealEditor-Cmd.exe BetterCallYosyp.uproject -run=pythonscript -script=scripts/build_district_map.py -unattended -nosplash -nullrhi -stdout -FullStdOutLogOutput
+
+Preserves core system actors and save-keyed equipment names:
+  PlayerStart, Sun, Moon, DayNightCycle, SkyLight, SkyAtmosphere, HeightFog,
+  Shack_*, Shack_Fermenter, Shack_Still, Shack_Bed, Pickup_*.
+"""
+import unreal
+
+MAP_PATH = "/Game/Maps/L_Prototype"
+GRID = "/Engine/EngineMaterials/WorldGridMaterial"
+BASIC_MAT = "/Engine/BasicShapes/BasicShapeMaterial"
+CUBE = "/Engine/BasicShapes/Cube"
+
+SHOP_ITEM_CLASS = "/Script/BetterCallYosyp.YosypShopItem"
+CLIENT_CLASS = "/Script/BetterCallYosyp.YosypClient"
+POLICE_CLASS = "/Script/BetterCallYosyp.YosypPolice"
+YARD_CLASS = "/Script/BetterCallYosyp.YosypYard"
+
+MANAGED_PREFIXES = (
+    "District_",
+    "Patrol_West_",
+    "Patrol_East_",
+    "Police_West",
+    "Police_East",
+    "Yard_West",
+    "Yard_Center",
+    "Yard_East",
+    "Landmark_Hospital",
+)
+
+assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
+levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+editor = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+
+
+def fail(msg):
+    unreal.log_error("build_district_map: " + msg)
+    raise RuntimeError(msg)
+
+
+def load_cls(path):
+    cls = unreal.load_class(None, path)
+    if not cls:
+        fail("C++ class %s not found; build the project first" % path)
+    return cls
+
+
+def all_by_label():
+    return {a.get_actor_label(): a for a in actors.get_all_level_actors()}
+
+
+def spawn(cls, loc, yaw=0.0, pitch=0.0, label=None, folder=None):
+    actor = actors.spawn_actor_from_class(
+        cls,
+        unreal.Vector(*loc),
+        unreal.Rotator(roll=0.0, pitch=pitch, yaw=yaw),
+    )
+    if not actor:
+        fail("cannot spawn %s (%s)" % (cls, label))
+    if label:
+        actor.set_actor_label(label)
+    if folder:
+        actor.set_folder_path(folder)
+    return actor
+
+
+def block(label, loc, size_cm, mat=GRID, folder="Greybox/District", collision=True, yaw=0.0):
+    actor = spawn(unreal.StaticMeshActor, loc, yaw=yaw, label=label, folder=folder)
+    comp = actor.static_mesh_component
+    comp.set_static_mesh(unreal.load_asset(CUBE))
+    comp.set_material(0, unreal.load_asset(mat))
+    if not collision:
+        comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    actor.set_actor_scale3d(
+        unreal.Vector(size_cm[0] / 100.0, size_cm[1] / 100.0, size_cm[2] / 100.0)
+    )
+    return actor
+
+
+def move_or_spawn_block(existing, label, loc, size_cm, mat=GRID, folder="Greybox"):
+    actor = existing.get(label)
+    if actor:
+        actor.set_actor_location(unreal.Vector(*loc), False, False)
+        actor.set_actor_rotation(unreal.Rotator(0.0, 0.0, 0.0), False)
+        actor.set_actor_scale3d(
+            unreal.Vector(size_cm[0] / 100.0, size_cm[1] / 100.0, size_cm[2] / 100.0)
+        )
+        actor.set_folder_path(folder)
+        return actor
+    return block(label, loc, size_cm, mat=mat, folder=folder)
+
+
+def move_or_spawn_client(existing, label, client_id, loc, yaw):
+    actor = existing.get(label)
+    if not actor:
+        actor = spawn(load_cls(CLIENT_CLASS), loc, yaw=yaw, label=label, folder="Clients")
+    else:
+        actor.set_actor_location(unreal.Vector(*loc), False, False)
+        actor.set_actor_rotation(unreal.Rotator(0.0, yaw, 0.0), False)
+        actor.set_folder_path("Clients")
+    actor.set_editor_property("client_id", client_id)
+    return actor
+
+
+def clean_managed_actors():
+    removed = 0
+    for actor in list(actors.get_all_level_actors()):
+        label = actor.get_actor_label()
+        if any(label.startswith(prefix) for prefix in MANAGED_PREFIXES):
+            actors.destroy_actor(actor)
+            removed += 1
+    unreal.log("build_district_map: cleaned %d previously managed actors" % removed)
+
+
+def build_ground_and_roads(existing):
+    move_or_spawn_block(existing, "Ground", (0.0, 0.0, -10.0), (10000.0, 9000.0, 20.0), folder="Greybox")
+
+    # Outer perimeter walls (260 cm tall, 40 cm thick).
+    block("District_Border_North", (0.0, 4480.0, 130.0), (10000.0, 40.0, 260.0), folder="Greybox/Borders")
+    block("District_Border_South", (0.0, -4480.0, 130.0), (10000.0, 40.0, 260.0), folder="Greybox/Borders")
+    block("District_Border_East", (4980.0, 0.0, 130.0), (40.0, 8920.0, 260.0), folder="Greybox/Borders")
+    block("District_Border_West", (-4980.0, 0.0, 130.0), (40.0, 8920.0, 260.0), folder="Greybox/Borders")
+
+    # Flat visual road slabs (NoCollision, Z = 1 cm).
+    road_specs = (
+        ("District_Road_Central", (0.0, -1100.0, 1.0), (9600.0, 600.0, 2.0)),
+        ("District_Road_MarketAve", (-1850.0, 250.0, 1.0), (400.0, 2100.0, 2.0)),
+        ("District_Road_ResidentialLane", (-100.0, -500.0, 1.0), (500.0, 600.0, 2.0)),
+        ("District_Road_EscapeAlley", (-400.0, -3700.0, 1.0), (7200.0, 500.0, 2.0)),
+    )
+    for label, loc, size_cm in road_specs:
+        block(label, loc, size_cm, mat=BASIC_MAT, folder="Greybox/Roads", collision=False)
+
+
+def build_residential_reserves():
+    # Shed (Сарай, F-07 reserve) centered at (2600, +1600), 800 x 600 x 340 cm, south doorway 180 cm.
+    shed_folder = "Greybox/Residential/Shed"
+    block("District_Shed_WallNorth", (2600.0, 1900.0, 170.0), (800.0, 20.0, 340.0), folder=shed_folder)
+    block("District_Shed_WallWest", (2200.0, 1600.0, 170.0), (20.0, 600.0, 340.0), folder=shed_folder)
+    block("District_Shed_WallEast", (3000.0, 1600.0, 170.0), (20.0, 600.0, 340.0), folder=shed_folder)
+    block("District_Shed_WallSouthLeft", (2355.0, 1300.0, 170.0), (310.0, 20.0, 340.0), folder=shed_folder)
+    block("District_Shed_WallSouthRight", (2845.0, 1300.0, 170.0), (310.0, 20.0, 340.0), folder=shed_folder)
+    block("District_Shed_Roof", (2600.0, 1600.0, 350.0), (820.0, 620.0, 20.0), folder=shed_folder)
+
+    # Cellar (Підвал, F-07 reserve) centered at (2600, +100), 600 x 500 x 280 cm, west doorway 150 cm.
+    cellar_folder = "Greybox/Residential/Cellar"
+    block("District_Cellar_WallNorth", (2600.0, 350.0, 140.0), (600.0, 20.0, 280.0), folder=cellar_folder)
+    block("District_Cellar_WallSouth", (2600.0, -150.0, 140.0), (600.0, 20.0, 280.0), folder=cellar_folder)
+    block("District_Cellar_WallEast", (2900.0, 100.0, 140.0), (20.0, 500.0, 280.0), folder=cellar_folder)
+    block("District_Cellar_WallWestNorth", (2300.0, 262.5, 140.0), (20.0, 175.0, 280.0), folder=cellar_folder)
+    block("District_Cellar_WallWestSouth", (2300.0, -62.5, 140.0), (20.0, 175.0, 280.0), folder=cellar_folder)
+    block("District_Cellar_Roof", (2600.0, 100.0, 290.0), (620.0, 520.0, 20.0), folder=cellar_folder)
+
+    # Yard perimeter fence around residential outer edges.
+    fence_folder = "Greybox/Residential/Fence"
+    block("District_Residential_FenceEast", (3300.0, 950.0, 70.0), (20.0, 2300.0, 140.0), folder=fence_folder)
+    block("District_Residential_FenceNorth", (2150.0, 2100.0, 70.0), (2300.0, 20.0, 140.0), folder=fence_folder)
+
+
+def build_market(existing):
+    market_folder = "Greybox/Market"
+    block("District_Market_Pad", (-1900.0, 2200.0, 1.0), (2400.0, 1800.0, 2.0), mat=BASIC_MAT, folder=market_folder, collision=False)
+
+    move_or_spawn_block(existing, "Market_Counter", (-1900.0, 2400.0, 50.0), (340.0, 80.0, 100.0), folder=market_folder)
+    move_or_spawn_block(existing, "Market_Canopy", (-1900.0, 2460.0, 260.0), (400.0, 220.0, 10.0), folder=market_folder)
+
+    posts = ((-2080.0, 2360.0), (-1720.0, 2360.0), (-2080.0, 2550.0), (-1720.0, 2550.0))
+    for idx, (px, py) in enumerate(posts, start=1):
+        block("District_Market_Post_%d" % idx, (px, py, 130.0), (12.0, 12.0, 260.0), folder=market_folder)
+
+    shop_cls = load_cls(SHOP_ITEM_CLASS)
+    ingredients = ("Sugar", "Yeast", "Pepper", "Salo", "Horseradish", "Honey", "Potato", "Nuts", "Jam", "Fruit")
+    for idx, item_id in enumerate(ingredients):
+        label = "Shop_Paraska_" + item_id
+        loc = (-2035.0 + idx * 30.0, 2400.0, 110.0)
+        item = existing.get(label)
+        if not item:
+            item = spawn(shop_cls, loc, label=label, folder="Shops/Paraska")
+        else:
+            item.set_actor_location(unreal.Vector(*loc), False, False)
+            item.set_folder_path("Shops/Paraska")
+        item.set_editor_property("item_id", item_id)
+        item.set_editor_property("shop_name", "Баба Параска")
+
+    # Neighbor market stalls & perimeter fence (south entrance kept open).
+    block("District_Market_StallWest_Counter", (-2550.0, 2400.0, 50.0), (280.0, 80.0, 100.0), folder=market_folder)
+    block("District_Market_StallWest_Canopy", (-2550.0, 2460.0, 260.0), (340.0, 220.0, 10.0), folder=market_folder)
+    block("District_Market_StallEast_Counter", (-1250.0, 2400.0, 50.0), (280.0, 80.0, 100.0), folder=market_folder)
+    block("District_Market_StallEast_Canopy", (-1250.0, 2460.0, 260.0), (340.0, 220.0, 10.0), folder=market_folder)
+
+    block("District_Market_FenceNorth", (-1900.0, 3100.0, 70.0), (2400.0, 20.0, 140.0), folder=market_folder)
+    block("District_Market_FenceWest", (-3100.0, 2200.0, 70.0), (20.0, 1800.0, 140.0), folder=market_folder)
+    block("District_Market_FenceEast", (-700.0, 2200.0, 70.0), (20.0, 1800.0, 140.0), folder=market_folder)
+
+
+def build_central_street_buildings(existing):
+    shops_folder = "Greybox/Shops"
+
+    # Consumables shop (bottles).
+    block("District_ShopConsumables_Building", (-2400.0, -150.0, 160.0), (500.0, 450.0, 320.0), folder=shops_folder)
+    move_or_spawn_block(existing, "Shop_Consumables_Counter", (-2400.0, -520.0, 50.0), (240.0, 80.0, 100.0), folder=shops_folder)
+    move_or_spawn_block(existing, "Shop_Consumables_Canopy", (-2400.0, -480.0, 260.0), (300.0, 220.0, 10.0), folder=shops_folder)
+    block("District_ShopConsumables_PostLeft", (-2530.0, -570.0, 130.0), (12.0, 12.0, 260.0), folder=shops_folder)
+    block("District_ShopConsumables_PostRight", (-2270.0, -570.0, 130.0), (12.0, 12.0, 260.0), folder=shops_folder)
+
+    bottle_label = "Shop_Consumables_EmptyBottle"
+    bottle_loc = (-2400.0, -520.0, 110.0)
+    bottle = existing.get(bottle_label)
+    if not bottle:
+        bottle = spawn(load_cls(SHOP_ITEM_CLASS), bottle_loc, label=bottle_label, folder="Shops/Consumables")
+    else:
+        bottle.set_actor_location(unreal.Vector(*bottle_loc), False, False)
+        bottle.set_folder_path("Shops/Consumables")
+    bottle.set_editor_property("item_id", "EmptyBottle")
+    bottle.set_editor_property("shop_name", "Магазин розхідників")
+
+    # Equipment shop (F-07 reserve).
+    block("District_ShopEquipment_Building", (-1200.0, -150.0, 170.0), (600.0, 450.0, 340.0), folder=shops_folder)
+    block("District_ShopEquipment_Counter", (-1200.0, -520.0, 50.0), (260.0, 80.0, 100.0), folder=shops_folder)
+    block("District_ShopEquipment_Canopy", (-1200.0, -480.0, 260.0), (340.0, 220.0, 10.0), folder=shops_folder)
+    block("District_ShopEquipment_PostLeft", (-1350.0, -570.0, 130.0), (12.0, 12.0, 260.0), folder=shops_folder)
+    block("District_ShopEquipment_PostRight", (-1050.0, -570.0, 130.0), (12.0, 12.0, 260.0), folder=shops_folder)
+
+    # Village Club landmark.
+    club_folder = "Greybox/Club"
+    block("District_Club_Building", (3200.0, -150.0, 210.0), (1100.0, 700.0, 420.0), folder=club_folder)
+    block("District_Club_PorchCanopy", (3200.0, -580.0, 290.0), (500.0, 200.0, 15.0), folder=club_folder)
+    block("District_Club_PostLeft", (2970.0, -660.0, 145.0), (16.0, 16.0, 290.0), folder=club_folder)
+    block("District_Club_PostRight", (3430.0, -660.0, 145.0), (16.0, 16.0, 290.0), folder=club_folder)
+
+    # Factory alley gate landmark.
+    gate_folder = "Greybox/Landmarks"
+    block("District_FactoryGate_Wall", (4450.0, -1700.0, 160.0), (40.0, 600.0, 320.0), folder=gate_folder)
+    block("District_FactoryGate_Wing", (4350.0, -2000.0, 140.0), (240.0, 30.0, 280.0), folder=gate_folder)
+
+
+def build_south_zone(existing):
+    # Bus stop shelter & bench.
+    stop_folder = "Greybox/BusStop"
+    block("District_BusStop_Back", (-3650.0, -2050.0, 130.0), (400.0, 20.0, 260.0), folder=stop_folder)
+    block("District_BusStop_SideLeft", (-3840.0, -1950.0, 130.0), (20.0, 200.0, 260.0), folder=stop_folder)
+    block("District_BusStop_SideRight", (-3460.0, -1950.0, 130.0), (20.0, 200.0, 260.0), folder=stop_folder)
+    block("District_BusStop_Roof", (-3650.0, -1950.0, 265.0), (420.0, 220.0, 12.0), folder=stop_folder)
+    move_or_spawn_block(existing, "Bench", (-3250.0, -1900.0, 22.0), (200.0, 50.0, 45.0), folder="Greybox/Clients")
+
+    # 3 Walled stealth yards (AYosypYard).
+    yard_cls = load_cls(YARD_CLASS)
+    yards = (("Yard_West", -2100.0), ("Yard_Center", -200.0), ("Yard_East", 1700.0))
+    for yard_label, cx in yards:
+        wall_folder = "Greybox/Yards/" + yard_label
+        block(yard_label + "_WallWest", (cx - 550.0, -2700.0, 130.0), (25.0, 1100.0, 260.0), folder=wall_folder)
+        block(yard_label + "_WallEast", (cx + 550.0, -2700.0, 130.0), (25.0, 1100.0, 260.0), folder=wall_folder)
+
+        # North wall with 220 cm doorway at cx - 250.
+        block(yard_label + "_WallNorthLeft", (cx - 455.0, -2150.0, 130.0), (190.0, 25.0, 260.0), folder=wall_folder)
+        block(yard_label + "_WallNorthRight", (cx + 205.0, -2150.0, 130.0), (690.0, 25.0, 260.0), folder=wall_folder)
+
+        # Sight-blocking baffle inside yard.
+        block(yard_label + "_Baffle", (cx - 250.0, -2420.0, 130.0), (340.0, 25.0, 260.0), folder=wall_folder)
+
+        # South wall with 220 cm rear exit at cx + 250.
+        block(yard_label + "_WallSouthLeft", (cx - 205.0, -3250.0, 130.0), (690.0, 25.0, 260.0), folder=wall_folder)
+        block(yard_label + "_WallSouthRight", (cx + 455.0, -3250.0, 130.0), (190.0, 25.0, 260.0), folder=wall_folder)
+
+        yard = spawn(yard_cls, (cx, -2700.0, 150.0), label=yard_label, folder="Police/Yards")
+        yard.set_extent(unreal.Vector(480.0, 480.0, 200.0))
+
+    # Hospital landmark + cross + TargetPoint marker.
+    hosp_folder = "Greybox/Hospital"
+    block("District_Hospital_Building", (3550.0, -3050.0, 190.0), (900.0, 700.0, 380.0), folder=hosp_folder)
+    block("District_Hospital_CrossV", (3550.0, -2685.0, 260.0), (45.0, 30.0, 160.0), mat=BASIC_MAT, folder=hosp_folder)
+    block("District_Hospital_CrossH", (3550.0, -2685.0, 260.0), (160.0, 30.0, 45.0), mat=BASIC_MAT, folder=hosp_folder)
+    spawn(unreal.TargetPoint, (3550.0, -2450.0, 100.0), label="Landmark_Hospital", folder=hosp_folder)
+
+
+def build_clients(existing):
+    clients_spec = (
+        ("Client_Mykhailo", "Mykhailo", (-3250.0, -1750.0, 0.0), 90.0),
+        ("Client_Stepan", "Stepan", (-3650.0, -1700.0, 0.0), 90.0),
+        ("Client_Nina", "Nina", (-1300.0, 1900.0, 0.0), -90.0),
+        ("Client_Halyna", "Halyna", (-1200.0, -680.0, 0.0), -90.0),
+        ("Client_Kolyan", "Kolyan", (750.0, -2150.0, 0.0), 90.0),
+        ("Client_Valera", "Valera", (4050.0, -1700.0, 0.0), 180.0),
+        ("Client_Dimon", "Dimon", (2850.0, -660.0, 0.0), -90.0),
+        ("Client_Arkadiy", "Arkadiy", (3950.0, -450.0, 0.0), 180.0),
+    )
+    placed = []
+    for label, client_id, loc, yaw in clients_spec:
+        move_or_spawn_client(existing, label, client_id, loc, yaw)
+        placed.append(client_id)
+    return placed
+
+
+def build_police_and_navmesh():
+    police_cls = load_cls(POLICE_CLASS)
+    patrols = (
+        (
+            "Police_West",
+            (-3000.0, -1100.0, 92.0),
+            "Police/Patrol_West",
+            "Patrol_West_",
+            (
+                (-3400.0, -1100.0, 10.0),
+                (-1850.0, -1100.0, 10.0),
+                (-1850.0, 700.0, 10.0),
+                (-600.0, 700.0, 10.0),
+                (-600.0, -1100.0, 10.0),
+            ),
+        ),
+        (
+            "Police_East",
+            (800.0, -1100.0, 92.0),
+            "Police/Patrol_East",
+            "Patrol_East_",
+            (
+                (200.0, -1100.0, 10.0),
+                (1800.0, -1100.0, 10.0),
+                (3400.0, -1100.0, 10.0),
+                (2700.0, -1800.0, 10.0),
+                (800.0, -1800.0, 10.0),
+            ),
+        ),
+    )
+
+    police_summary = []
+    for label, spawn_loc, folder, wp_prefix, coords in patrols:
+        waypoints = []
+        for idx, pt in enumerate(coords, start=1):
+            wp = spawn(unreal.TargetPoint, pt, label="%s%02d" % (wp_prefix, idx), folder=folder)
+            waypoints.append(wp)
+        officer = spawn(police_cls, spawn_loc, label=label, folder="Police")
+        officer.set_editor_property("patrol_points", waypoints)
+        police_summary.append((label, len(waypoints)))
+
+    nav = spawn(unreal.NavMeshBoundsVolume, (0.0, 0.0, 300.0), label="District_NavMesh", folder="Navigation")
+    nav.set_actor_scale3d(unreal.Vector(50.0, 45.0, 5.0))
+    brush_comp = nav.get_component_by_class(unreal.BrushComponent)
+    origin, extent = nav.get_actor_bounds(False)
+    unreal.log(
+        "build_district_map: NavMeshBoundsVolume brush=%s brush_obj=%s bounds_origin=(%.0f,%.0f,%.0f) bounds_extent=(%.0f,%.0f,%.0f)"
+        % (
+            bool(brush_comp),
+            bool(nav.brush) if hasattr(nav, "brush") else False,
+            origin.x, origin.y, origin.z,
+            extent.x, extent.y, extent.z,
+        )
+    )
+
+    world = editor.get_editor_world()
+    unreal.SystemLibrary.execute_console_command(world, "RebuildNavigation")
+    return police_summary
+
+
+def log_summary(placed_clients, police_summary):
+    all_actors = actors.get_all_level_actors()
+    by_label = {a.get_actor_label(): a for a in all_actors}
+    preserved = [
+        name for name in ("PlayerStart", "Sun", "Moon", "DayNightCycle", "Shack_Fermenter", "Shack_Still", "Shack_Bed")
+        if name in by_label
+    ]
+    missing_preserved = [
+        name for name in ("PlayerStart", "Sun", "Moon", "DayNightCycle", "Shack_Fermenter", "Shack_Still", "Shack_Bed")
+        if name not in by_label
+    ]
+    if missing_preserved:
+        fail("missing critical preserved actors: " + ", ".join(missing_preserved))
+
+    unreal.log("build_district_map: total_actors=%d" % len(all_actors))
+    unreal.log("build_district_map: preserved=%s" % ", ".join(preserved))
+    unreal.log("build_district_map: clients(%d)=%s" % (len(placed_clients), ", ".join(placed_clients)))
+    unreal.log("build_district_map: police=%s" % ", ".join("%s(%d wps)" % p for p in police_summary))
+
+
+if not assets.does_asset_exist(MAP_PATH):
+    fail("map %s does not exist" % MAP_PATH)
+if not levels.load_level(MAP_PATH):
+    fail("cannot load " + MAP_PATH)
+
+clean_managed_actors()
+existing = all_by_label()
+
+build_ground_and_roads(existing)
+build_residential_reserves()
+build_market(existing)
+build_central_street_buildings(existing)
+build_south_zone(existing)
+placed_clients = build_clients(existing)
+police_summary = build_police_and_navmesh()
+log_summary(placed_clients, police_summary)
+
+if not levels.save_current_level():
+    fail("save_current_level failed (check git lfs lock on Content/Maps/L_Prototype.umap)")
+unreal.log("build_district_map: saved " + MAP_PATH)
