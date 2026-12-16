@@ -68,7 +68,7 @@ bool FYosypVendorTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("No character while not imported"), Placeholder->HasCharacter());
 		TestTrue(TEXT("Placeholder visible while not imported"), YosypVendorTest::BodyOf(Placeholder)->IsVisible());
 		TestEqual(TEXT("Placeholder stands on the floor (cylinder centre at half height)"),
-			YosypVendorTest::BodyOf(Placeholder)->GetRelativeLocation().Z, 77.5f);
+			YosypVendorTest::BodyOf(Placeholder)->GetRelativeLocation().Z, 77.5);
 	}
 	Settings->Characters.Reset();
 
@@ -82,7 +82,7 @@ bool FYosypVendorTest::RunTest(const FString& Parameters)
 	AYosypVendor* Vendor = World->SpawnActor<AYosypVendor>(Far, FRotator::ZeroRotator);
 	if (TestNotNull(TEXT("Vendor with art"), Vendor))
 	{
-		TestEqual(TEXT("Exact vendor key wins"), YosypVendorTest::BodyOf(Vendor)->GetStaticMesh(), Sphere);
+		TestTrue(TEXT("Exact vendor key wins"), YosypVendorTest::BodyOf(Vendor)->GetStaticMesh() == Sphere);
 		TestEqual(TEXT("Static art stands at the actor point"), YosypVendorTest::BodyOf(Vendor)->GetRelativeLocation(), FVector::ZeroVector);
 	}
 
