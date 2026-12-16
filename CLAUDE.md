@@ -13,6 +13,10 @@
   - Прострочене замовлення можна довезти, поки клієнт ще на місці (у свій період доби), зі штрафом до репутації; після цього воно провалене.
   - Репутація (F-04) — одна шкала 0–100 на все смт; поріг для кожного клієнта — `MinReputation` у `Data/Clients.csv`.
   - Продаж «з рук» без замовлення лишається запасним каналом: через той самий торг, без впливу на репутацію.
+  - Увага поліції (F-05.6) — «підозра + погоня»: пляшка в руці на очах у патруля повільно піднімає підозру (без погоні); продаж на очах або удар по поліцейському — погоня; поза зором увага спадає до втечі; двір поза зором — втеча одразу.
+  - Арешт і лікарня закінчують день (зранку Йосип удома); замовлення дня зриваються. Партія в чані/апараті при арешті не вилучається.
+  - Удар (ЛКМ) по поліцейському: кілька поспіль оглушують на кілька секунд, але будь-який удар починає погоню.
+  - Поліція — стан-машина на C++ (`Police/YosypPolice`) з власною перевіркою зору (конус + трасування), а не Behavior Tree/AIPerception: BT потребує `.uasset`, а детермінований зір покривається автотестом. Рух — через NavMesh, якщо він є на рівні, інакше напряму.
 - Ідеї на майбутнє — у `docs/BACKLOG.md`. Не реалізуй їх, поки команда не попросить.
 - Якщо GDD позначає щось як «визначається при балансуванні», не вигадуй числа в коді: додай рядок у таблицю балансу (`Data/`).
 
@@ -37,7 +41,7 @@
 - Тестова greybox-карта `/Game/Maps/L_Prototype`: `./scripts/make-prototype-map.sh` (`scripts/make_prototype_map.py`; створює карту, якщо її немає, і додає відсутній тестовий контент за мітками акторів, нічого наявного не змінює)
 - Імпорт таблиць `Data/*.csv` → `/Game/Data/DT_*`: `./scripts/import-data.sh`. CSV — джерело правди; після зміни CSV запусти імпорт. `DT_*` — lockable: імпорт пропускає read-only таблиці, тож змінену таблицю спершу заблокуй (`git lfs lock`, з дозволу людини). Нова таблиця = рядок у `TABLES` в `scripts/import_data.py` + поле в `UYosypGameSettings`.
 - Будь-який editor-Python скрипт без вікна: `./scripts/run-editor-python.sh <script.py>`. Усі ці скрипти потребують закритого редактора.
-- Тестові консольні команди (клавіша `` ` ``): `YosypGiveItem <ID> [N]`, `YosypGiveMoney <N>`, `YosypClearInventory`, `YosypListItems`, `YosypFinishProduction`, `YosypResetClients`, `YosypSetTime <год>`, `YosypEndDay`, `YosypSetReputation <N>`, `YosypOrder <ClientId> [ItemId]` (`Core/YosypCheatManager`).
+- Тестові консольні команди (клавіша `` ` ``): `YosypGiveItem <ID> [N]`, `YosypGiveMoney <N>`, `YosypClearInventory`, `YosypListItems`, `YosypFinishProduction`, `YosypResetClients`, `YosypSetTime <год>`, `YosypEndDay`, `YosypSetReputation <N>`, `YosypOrder <ClientId> [ItemId]`, `YosypSpawnPolice [см]`, `YosypSpawnYard [см]`, `YosypSetHealth <N>` (`Core/YosypCheatManager`).
 - Автотести (`Source/BetterCallYosyp/Tests/`, префікс `BetterCallYosyp.`): `./scripts/run-tests.sh [фільтр]`, лог у `Saved/Logs/Tests.log`. Після змін у системах запускай їх; для нової системи додавай тест.
 - Логи редактора й гри: `Saved/Logs/BetterCallYosyp.log`. Читай їх сам, коли користувач повідомляє про проблему.
 - compile_commands і VS Code: `./scripts/gen-project-files.sh`

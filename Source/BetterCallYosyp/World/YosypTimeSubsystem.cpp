@@ -10,6 +10,8 @@
 #include "Orders/YosypClient.h"
 #include "Orders/YosypOrderSubsystem.h"
 #include "Orders/YosypReputationSubsystem.h"
+#include "Player/YosypHealthComponent.h"
+#include "Police/YosypPoliceSubsystem.h"
 #include "Production/YosypEquipmentBase.h"
 #include "World/YosypBed.h"
 
@@ -62,7 +64,7 @@ void UYosypTimeSubsystem::Tick(float DeltaTime)
 	ApplyHour(Hour + DeltaTime * HoursPerSecond);
 	if (Hour >= DayEnd)
 	{
-		EndDay(/*bPassedOut*/ true);
+		EndDay(EYosypDayEndReason::PassedOut);
 	}
 }
 
@@ -118,7 +120,7 @@ bool UYosypTimeSubsystem::CanSleepNow() const
 	return !bShowingSummary && Hour >= EveningStart;
 }
 
-void UYosypTimeSubsystem::EndDay(bool bPassedOut)
+void UYosypTimeSubsystem::EndDay(EYosypDayEndReason Reason, int32 MoneyLost, int32 GoodsConfiscated)
 {
 	if (bShowingSummary)
 	{
@@ -144,7 +146,9 @@ void UYosypTimeSubsystem::EndDay(bool bPassedOut)
 		LastSummary.Reputation = Reputation->GetReputation();
 		LastSummary.ReputationDelta = Reputation->GetDeltaToday();
 	}
-	LastSummary.bPassedOut = bPassedOut;
+	LastSummary.Reason = Reason;
+	LastSummary.MoneyLost = MoneyLost;
+	LastSummary.GoodsConfiscated = GoodsConfiscated;
 	const APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0);
 	if (const UYosypWalletComponent* Wallet = Player ? Player->FindComponentByClass<UYosypWalletComponent>() : nullptr)
 	{
@@ -155,8 +159,8 @@ void UYosypTimeSubsystem::EndDay(bool bPassedOut)
 
 	bShowingSummary = true;
 	UGameplayStatics::SetGamePaused(this, true);
-	UE_LOG(LogYosyp, Log, TEXT("Day %d ended (%s): earned %d, spent %d"), Day,
-		bPassedOut ? TEXT("passed out") : TEXT("slept"), LastSummary.Earned, LastSummary.Spent);
+	UE_LOG(LogYosyp, Log, TEXT("Day %d ended (%s): earned %d, spent %d, lost %d, confiscated %d"), Day,
+		*UEnum::GetValueAsString(Reason), LastSummary.Earned, LastSummary.Spent, MoneyLost, GoodsConfiscated);
 	OnDayEnded.Broadcast(LastSummary);
 }
 
@@ -182,6 +186,14 @@ void UYosypTimeSubsystem::StartNextDay()
 	if (UYosypWalletComponent* Wallet = Player ? Player->FindComponentByClass<UYosypWalletComponent>() : nullptr)
 	{
 		Wallet->ResetDailyStats();
+	}
+	if (UYosypHealthComponent* Health = Player ? Player->FindComponentByClass<UYosypHealthComponent>() : nullptr)
+	{
+		Health->RestoreFull(); // за ніч усе загоїлось
+	}
+	if (UYosypPoliceSubsystem* Police = UYosypPoliceSubsystem::Get(this))
+	{
+		Police->ResetForNewDay();
 	}
 	if (UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(this))
 	{

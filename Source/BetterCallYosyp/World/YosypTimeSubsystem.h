@@ -64,9 +64,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Time")
 	const FYosypDaySummary& GetLastSummary() const { return LastSummary; }
 
-	/** Завершити день: пауза й підсумок. */
+	/** Завершити день: пауза й підсумок. Втрати (арешт, лікарня) записуються в підсумок. */
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Time")
-	void EndDay(bool bPassedOut);
+	void EndDay(EYosypDayEndReason Reason, int32 MoneyLost = 0, int32 GoodsConfiscated = 0);
 
 	/** Закрити підсумок і почати новий день о DayStartHour. */
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Time")

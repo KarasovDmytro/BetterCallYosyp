@@ -137,7 +137,7 @@ bool FYosypProductionChainTest::RunTest(const FString& Parameters)
 		UseEmptyHanded(*Character, *Fermenter);
 		TestEqual(TEXT("Samohon fermenting"), Fermenter->GetState(), EYosypFermenterState::Fermenting);
 
-		Time->EndDay(/*bPassedOut*/ false);
+		Time->EndDay(EYosypDayEndReason::Slept);
 		Time->StartNextDay();
 		TestEqual(TEXT("Overnight: fermenter done"), Fermenter->GetState(), EYosypFermenterState::Empty);
 		TestEqual(TEXT("Overnight: distilled, ready to bottle"), Still->GetState(), EYosypStillState::ReadyToBottle);

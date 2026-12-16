@@ -53,6 +53,21 @@ public:
 	UFUNCTION(Exec)
 	void YosypOrder(FName ClientId, FName Product = NAME_None);
 
+	/**
+	 * Поставити поліцейського на Distance см перед Йосипом обличчям до нього (лише до кінця сесії, карта не змінюється):
+	 * YosypSpawnPolice [1000]
+	 */
+	UFUNCTION(Exec)
+	void YosypSpawnPolice(float Distance = 1000.f);
+
+	/** Двір-сховок з центром там, де стоїть Йосип: YosypSpawnYard [400] (половина розміру, см). */
+	UFUNCTION(Exec)
+	void YosypSpawnYard(float HalfSize = 400.f);
+
+	/** Встановити здоров'я: YosypSetHealth 30 (0 не приймається — для перевірки арешту бийся з поліцією). */
+	UFUNCTION(Exec)
+	void YosypSetHealth(int32 Value);
+
 	/** Вивести в лог усі ID предметів. */
 	UFUNCTION(Exec)
 	void YosypListItems();

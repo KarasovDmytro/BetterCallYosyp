@@ -8,7 +8,7 @@ class UFont;
 
 /**
  * Тимчасовий HUD прототипу, малюється через Canvas, щоб не залежати від ассетів:
- * приціл і підказка «[E] …», гроші, репутація, час доби, предмет у руці, список інвентаря (Tab),
+ * приціл і підказка «[E] …», гроші, репутація, здоров'я, увага поліції, час доби, предмет у руці, список інвентаря (Tab),
  * телефон із замовленнями (Q), сповіщення про нове замовлення, вікно торгу (1–3) і підсумок дня.
  * Справжній HUD (гроші, здоров'я, час доби — GDD 9.2) буде UMG-віджетом.
  */
@@ -64,6 +64,9 @@ private:
 	void DrawBargain(const AYosypCharacter& Character);
 	void DrawDaySummary();
 	void DrawPanel(FVector2D Origin, FVector2D Size);
+	void DrawBar(FVector2D Origin, FVector2D Size, float Fraction, const FLinearColor& Color);
+	void DrawHealth(const AYosypCharacter& Character);
+	void DrawPoliceAttention();
 
 	static FText DescribeStack(const struct FYosypItemStack& Stack);
 	static FText FormatHour(float Hour);

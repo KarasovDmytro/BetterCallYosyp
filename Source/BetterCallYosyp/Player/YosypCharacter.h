@@ -2,12 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Player/YosypHealthComponent.h"
 #include "YosypCharacter.generated.h"
 
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
 class UYosypBargainComponent;
+class UYosypHealthComponent;
 class UYosypInteractionComponent;
 class UYosypInventoryComponent;
 class UYosypWalletComponent;
@@ -16,7 +18,10 @@ struct FInputActionValue;
 /**
  * Йосип: персонаж від першої особи (GDD 4.3 «Керування»).
  * WASD — рух, миша — огляд, Left Shift — біг, Left Ctrl — присісти, Space — стрибок, E — взаємодія,
- * Tab — інвентар, колесо миші — предмет у руці, Q — телефон із замовленнями, 1–3 — варіант ціни на торгу.
+ * Tab — інвентар, колесо миші — предмет у руці, Q — телефон із замовленнями, 1–3 — варіант ціни на торгу,
+ * ліва кнопка миші — удар (F-06).
+ * Нуль здоров'я: від поліції — арешт (увесь товар і частка грошей, F-05.5), від клієнта — лікарня (частка грошей);
+ * в обох випадках день закінчується (рішення команди 16.12.2026).
  * Стрибка в GDD 4.3 немає; його додано за рішенням команди.
  *
  * Input Actions і Mapping Context можна призначити в Blueprint-нащадку.
@@ -46,6 +51,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Orders")
 	UYosypBargainComponent* GetBargain() const { return Bargain; }
 
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Health")
+	UYosypHealthComponent* GetHealth() const { return Health; }
+
+	/** Удар перед собою (ЛКМ). Повертає актора, у якого влучив. */
+	UFUNCTION(BlueprintCallable, Category = "Yosyp|Combat")
+	AActor* Punch();
+
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Camera")
 	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
 
@@ -66,6 +78,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Orders")
 	TObjectPtr<UYosypBargainComponent> Bargain;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Health")
+	TObjectPtr<UYosypHealthComponent> Health;
 
 	/** Швидкість ходьби, см/с. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Movement", meta = (ClampMin = "0"))
@@ -109,6 +124,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> PhoneAction;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> PunchAction;
+
 	/** Клавіші 1, 2, 3 — варіанти ціни на торгу. */
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> BargainNeighborlyAction;
@@ -136,4 +154,10 @@ private:
 	void ChooseNeighborly();
 	void ChooseFair();
 	void ChooseGreedy();
+	void DoPunch();
+
+	UFUNCTION()
+	void HandleHealthDepleted(EYosypDamageSource Source);
+
+	float LastPunchTime = -1000.f;
 };

@@ -13,6 +13,20 @@ enum class EYosypDayPeriod : uint8
 	Night
 };
 
+/** Чим закінчився день (GDD 4.4: поразка не завершує гру, лише день). */
+UENUM(BlueprintType)
+enum class EYosypDayEndReason : uint8
+{
+	/** Ліг на ліжко. */
+	Slept,
+	/** О 2:00 заснув де стояв. */
+	PassedOut,
+	/** Поліція забила дубинками (F-05.4). */
+	Arrested,
+	/** Побили в бійці з клієнтом (F-06). */
+	Hospital
+};
+
 /** Підсумок дня (GDD 4.1, крок 6 «Вечір»). */
 USTRUCT(BlueprintType)
 struct BETTERCALLYOSYP_API FYosypDaySummary
@@ -44,7 +58,14 @@ struct BETTERCALLYOSYP_API FYosypDaySummary
 	UPROPERTY(BlueprintReadOnly, Category = "Time")
 	int32 ReputationDelta = 0;
 
-	/** Заснув о 2:00 де стояв, а не ліг на ліжко. */
 	UPROPERTY(BlueprintReadOnly, Category = "Time")
-	bool bPassedOut = false;
+	EYosypDayEndReason Reason = EYosypDayEndReason::Slept;
+
+	/** Скільки грошей забрали при арешті чи в лікарні (GDD 4.4). */
+	UPROPERTY(BlueprintReadOnly, Category = "Time")
+	int32 MoneyLost = 0;
+
+	/** Скільки пляшок товару вилучила поліція (F-05.5). */
+	UPROPERTY(BlueprintReadOnly, Category = "Time")
+	int32 GoodsConfiscated = 0;
 };

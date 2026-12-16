@@ -9,6 +9,7 @@
 #include "Orders/YosypClient.h"
 #include "Orders/YosypOrderSubsystem.h"
 #include "Orders/YosypReputationSubsystem.h"
+#include "Police/YosypPoliceSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YosypBargain"
 
@@ -172,12 +173,20 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 		SetReply(FText::Format(LOCTEXT("ReplyFormat", "{0}: «{1}»  +{2} грн"), Name, Reply, Price));
 		UE_LOG(LogYosyp, Log, TEXT("Bargain accepted (%s): option %d, %d UAH"), *Tag, static_cast<int32>(Option), Price);
 		SoldTo->NotifyBought(SoldProduct, Price);
+
+		// F-05.2: продаж на очах у патруля — погоня. F-02: запальний клієнт після напою може полізти битися.
+		APawn* Seller = Cast<APawn>(GetOwner());
+		if (UYosypPoliceSubsystem* Police = UYosypPoliceSubsystem::Get(this))
+		{
+			Police->ReportSale(Seller);
+		}
+		SoldTo->TryBecomeAggressive(Seller, UYosypDataLibrary::GetBalanceValue(TEXT("ClientAggressionChance"), 0.25f));
 	}
 	else
 	{
 		if (Order && Order->IsActive())
 		{
-			// Образився — замовлення зірвано. TODO(F-06): запальний клієнт може полізти битися.
+			// Образився — замовлення зірвано.
 			if (Reputation)
 			{
 				Reputation->AddFromBalance(bHot ? TEXT("RepGreedyFailHot") : TEXT("RepGreedyFail"), TEXT("greedy refused: ") + Tag);
@@ -188,6 +197,7 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 		{
 			SoldTo->StartCooldown();
 		}
+		SoldTo->TryBecomeAggressive(Cast<APawn>(GetOwner()), UYosypDataLibrary::GetBalanceValue(TEXT("ClientAggressionOnRefuseChance"), 0.5f));
 		SetReply(FText::Format(LOCTEXT("RefusedFormat", "{0}: «{1}»"), Name,
 			bHot ? LOCTEXT("RefusedHot", "Ти мене за дурня тримаєш?!") : LOCTEXT("Refused", "Та ти здурів? Обійдуся.")));
 		UE_LOG(LogYosyp, Log, TEXT("Bargain refused (%s)"), *Tag);
