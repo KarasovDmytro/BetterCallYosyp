@@ -25,8 +25,60 @@
 #include "Production/YosypRecipeBookSubsystem.h"
 #include "World/YosypPrologueSubsystem.h"
 #include "World/YosypGoalsSubsystem.h"
+#include "UI/YosypGameWidget.h"
+#include "Blueprint/UserWidget.h"
+#include "HAL/IConsoleManager.h"
 
 #define LOCTEXT_NAMESPACE "YosypHUD"
+
+namespace
+{
+	TAutoConsoleVariable<int32> CVarYosypHUD(TEXT("yosyp.HUD"), 1,
+		TEXT("Інтерфейс гри: 1 — новий UMG «смт-ретро», 0 — старий текстовий (для порівняння)."), ECVF_Default);
+}
+
+bool AYosypHUD::IsRetroUI()
+{
+	return CVarYosypHUD.GetValueOnGameThread() != 0;
+}
+
+void AYosypHUD::BeginPlay()
+{
+	Super::BeginPlay();
+	if (PlayerOwner && PlayerOwner->IsLocalController())
+	{
+		GameWidget = CreateWidget<UYosypGameWidget>(PlayerOwner, UYosypGameWidget::StaticClass());
+		if (GameWidget)
+		{
+			GameWidget->AddToViewport(0);
+		}
+	}
+}
+
+void AYosypHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (GameWidget)
+	{
+		GameWidget->RemoveFromParent();
+		GameWidget = nullptr;
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AYosypHUD::TogglePhone()
+{
+	if (IsRetroUI())
+	{
+		PhonePage = (PhonePage + 1) % 4;
+		bPhoneVisible = PhonePage > 0;
+	}
+	else
+	{
+		bPhoneVisible = !bPhoneVisible;
+		PhonePage = bPhoneVisible ? 1 : 0;
+	}
+	bInventoryListVisible &= !bPhoneVisible;
+}
 
 AYosypHUD::AYosypHUD()
 {
@@ -60,6 +112,13 @@ void AYosypHUD::DrawHUD()
 
 	if (!Canvas || !Font)
 	{
+		return;
+	}
+
+	if (IsRetroUI())
+	{
+		// Новий інтерфейс малює UMG; тут лишаються лише підписи над головами клієнтів (прив'язані до світу).
+		DrawDrinkEffects();
 		return;
 	}
 

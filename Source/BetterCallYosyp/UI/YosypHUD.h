@@ -5,6 +5,7 @@
 #include "YosypHUD.generated.h"
 
 class UFont;
+class UYosypGameWidget;
 
 /**
  * Тимчасовий HUD прототипу, малюється через Canvas, щоб не залежати від ассетів:
@@ -21,16 +22,32 @@ public:
 	AYosypHUD();
 
 	virtual void DrawHUD() override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/** Новий інтерфейс на UMG («смт-ретро», UYosypGameWidget) чи старий текстовий. Консоль: yosyp.HUD 1 / 0. */
+	static bool IsRetroUI();
+
+	/** Сторінка телефона в новому інтерфейсі: 0 — сховано, 1 — замовлення, 2 — рецепти, 3 — бізнес-план. */
+	int32 GetPhonePage() const { return PhonePage; }
+
+	UYosypGameWidget* GetGameWidget() const { return GameWidget; }
 
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|HUD")
 	/** Інвентар і телефон — по черзі: відкриття одного закриває інше (плейтест: панелі накладалися). */
-	void ToggleInventoryList() { bInventoryListVisible = !bInventoryListVisible; bPhoneVisible &= !bInventoryListVisible; }
+	void ToggleInventoryList()
+	{
+		bInventoryListVisible = !bInventoryListVisible;
+		bPhoneVisible &= !bInventoryListVisible;
+		PhonePage = bInventoryListVisible ? 0 : PhonePage;
+	}
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|HUD")
 	bool IsInventoryListVisible() const { return bInventoryListVisible; }
 
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|HUD")
-	void TogglePhone() { bPhoneVisible = !bPhoneVisible; bInventoryListVisible &= !bPhoneVisible; }
+	/** Старий HUD: показати/сховати. Новий: Q гортає сторінки (замовлення → рецепти → план → сховати). */
+	void TogglePhone();
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|HUD")
 	bool IsPhoneVisible() const { return bPhoneVisible; }
@@ -91,6 +108,10 @@ private:
 	static FText DescribeStack(const struct FYosypItemStack& Stack);
 	static FText FormatHour(float Hour);
 
+	UPROPERTY()
+	TObjectPtr<UYosypGameWidget> GameWidget;
+
+	int32 PhonePage = 0;
 	bool bInventoryListVisible = false;
 	bool bPhoneVisible = false;
 };
