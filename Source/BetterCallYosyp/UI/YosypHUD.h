@@ -5,12 +5,12 @@
 #include "YosypHUD.generated.h"
 
 class UFont;
+class UYosypHUDWidget;
 
 /**
- * Тимчасовий HUD прототипу, малюється через Canvas, щоб не залежати від ассетів:
- * приціл і підказка «[E] …», гроші, репутація, здоров'я, увага поліції, час доби, предмет у руці, список інвентаря (Tab),
- * телефон із замовленнями (Q), сповіщення про нове замовлення, вікно торгу (1–3) і підсумок дня.
- * Справжній HUD (гроші, здоров'я, час доби — GDD 9.2) буде UMG-віджетом.
+ * Гібридний HUD: основні постійні індикатори (GDD 9.2) відображаються UMG-віджетом UYosypHUDWidget,
+ * а інвентар (Tab), телефон (Q), торг (1–3), пауза, підсумок дня і 3D-підписи ефектів малюються через Canvas
+ * (також лишається Canvas-фолбек у headless-тестах без Slate/Viewport).
  */
 UCLASS()
 class BETTERCALLYOSYP_API AYosypHUD : public AHUD
@@ -20,6 +20,8 @@ class BETTERCALLYOSYP_API AYosypHUD : public AHUD
 public:
 	AYosypHUD();
 
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void DrawHUD() override;
 
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|HUD")
@@ -51,6 +53,13 @@ protected:
 	/** Шрифт HUD. Canvas малює лише UFont-ассети; Roboto містить кирилицю. */
 	UPROPERTY(EditAnywhere, Category = "Yosyp|HUD")
 	TObjectPtr<UFont> Font;
+
+	/** Клас UMG-віджета основного HUD (можна замінити на Blueprint-нащадок WBP_HUD). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|HUD")
+	TSubclassOf<UYosypHUDWidget> HUDWidgetClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UYosypHUDWidget> HUDWidget;
 
 private:
 	void DrawLine(const FText& Text, FVector2D Position, const FLinearColor& Color, bool bCentered = false, int32 SizeOverride = 0);

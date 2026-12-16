@@ -1,10 +1,12 @@
 #include "UI/YosypHUD.h"
 
+#include "Blueprint/UserWidget.h"
 #include "CanvasItem.h"
 #include "Core/YosypDataLibrary.h"
 #include "Economy/YosypWalletComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "Inventory/YosypInventoryComponent.h"
 #include "Orders/YosypBargainComponent.h"
@@ -15,12 +17,12 @@
 #include "Police/YosypPoliceSubsystem.h"
 #include "Player/YosypCharacter.h"
 #include "Player/YosypInteractionComponent.h"
+#include "UI/YosypHUDWidget.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypTimeSubsystem.h"
 #include "Save/YosypSaveSubsystem.h"
 #include "Player/YosypPlacementComponent.h"
 #include "EngineUtils.h"
-#include "Orders/YosypClient.h"
 #include "Orders/YosypDrinkEffectComponent.h"
 #include "Production/YosypRecipeBookSubsystem.h"
 #include "World/YosypPrologueSubsystem.h"
@@ -30,11 +32,39 @@
 
 AYosypHUD::AYosypHUD()
 {
+	HUDWidgetClass = UYosypHUDWidget::StaticClass();
 	static ConstructorHelpers::FObjectFinder<UFont> Roboto(TEXT("/Engine/EngineFonts/Roboto.Roboto"));
 	if (Roboto.Succeeded())
 	{
 		Font = Roboto.Object;
 	}
+}
+
+void AYosypHUD::BeginPlay()
+{
+	Super::BeginPlay();
+
+	const UWorld* World = GetWorld();
+	if (HUDWidgetClass && PlayerOwner && PlayerOwner->IsLocalController()
+		&& World && World->GetGameViewport() && FSlateApplication::IsInitialized())
+	{
+		HUDWidget = CreateWidget<UYosypHUDWidget>(PlayerOwner, HUDWidgetClass);
+		if (HUDWidget)
+		{
+			HUDWidget->AddToViewport(0);
+			HUDWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+	}
+}
+
+void AYosypHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (HUDWidget)
+	{
+		HUDWidget->RemoveFromParent();
+		HUDWidget = nullptr;
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AYosypHUD::DrawLine(const FText& Text, FVector2D Position, const FLinearColor& Color, bool bCentered, int32 SizeOverride)
@@ -63,29 +93,49 @@ void AYosypHUD::DrawHUD()
 		return;
 	}
 
-	const FVector2D Center(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+	const bool bHasUMG = HUDWidget != nullptr;
 
-	// Приціл: квадрат 4x4 px у центрі екрана.
-	FCanvasTileItem Dot(Center - FVector2D(2.f, 2.f), FVector2D(4.f, 4.f), CrosshairColor);
-	Dot.BlendMode = SE_BLEND_Translucent;
-	Canvas->DrawItem(Dot);
+	if (!bHasUMG)
+	{
+		const FVector2D Center(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+
+		// Приціл: квадрат 4x4 px у центрі екрана (Canvas-фолбек).
+		FCanvasTileItem Dot(Center - FVector2D(2.f, 2.f), FVector2D(4.f, 4.f), CrosshairColor);
+		Dot.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Dot);
+	}
 
 	const AYosypCharacter* Character = PlayerOwner ? Cast<AYosypCharacter>(PlayerOwner->GetPawn()) : nullptr;
 	if (!Character)
 	{
+		if (HUDWidget)
+		{
+			HUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
 		return;
 	}
 
 	const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
 	if (Time && Time->IsShowingSummary())
 	{
-		DrawMoney(*Character);
+		if (HUDWidget)
+		{
+			HUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		else
+		{
+			DrawMoney(*Character);
+		}
 		DrawDaySummary();
 		return;
 	}
 
 	if (Character->IsPauseMenuOpen())
 	{
+		if (HUDWidget)
+		{
+			HUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
 		DrawPauseMenu(*Character);
 		return;
 	}
@@ -93,26 +143,39 @@ void AYosypHUD::DrawHUD()
 	const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
 	if (Prologue && Prologue->IsShowingIntro())
 	{
+		if (HUDWidget)
+		{
+			HUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
 		DrawPrologueIntro();
 		return;
 	}
-	if (Prologue && Prologue->IsActive())
+
+	if (HUDWidget)
 	{
-		DrawPrologueObjective(*Character);
+		HUDWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	else
+	{
+		const FVector2D Center(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+		if (Prologue && Prologue->IsActive())
+		{
+			DrawPrologueObjective(*Character);
+		}
+		DrawInteractionPrompt(*Character, Center);
+		DrawMoney(*Character);
+		DrawClock();
+		DrawCurrentGoal();
+		DrawGoalCompleted();
+		DrawReputation();
+		DrawHealth(*Character);
+		DrawPoliceAttention();
+		DrawHeldItem(*Character);
+		DrawOrderNotification();
+		DrawRecipeDiscovered();
 	}
 
-	DrawInteractionPrompt(*Character, Center);
-	DrawMoney(*Character);
-	DrawClock();
-	DrawCurrentGoal();
-	DrawGoalCompleted();
-	DrawReputation();
-	DrawHealth(*Character);
-	DrawPoliceAttention();
-	DrawHeldItem(*Character);
-	DrawOrderNotification();
 	DrawDrinkEffects();
-	DrawRecipeDiscovered();
 	DrawBargain(*Character);
 	if (bInventoryListVisible)
 	{
@@ -466,7 +529,7 @@ void AYosypHUD::DrawClock()
 
 float AYosypHUD::LeftPanelTop() const
 {
-	return FMath::Max(Canvas->ClipY * 0.25f, StatsRowY(4) + 24.f);
+	return FMath::Max(Canvas->ClipY * 0.25f, FMath::Max(225.f, StatsRowY(4) + 24.f));
 }
 
 void AYosypHUD::DrawCurrentGoal()
