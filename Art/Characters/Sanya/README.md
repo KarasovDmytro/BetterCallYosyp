@@ -50,6 +50,7 @@ npx -y sculta-3d eval --strict --scene --out Sanya_parts.glb < Sanya_parts.scult
 | `A_Sanya_Attack` | 21, раз | удар дубинкою (замах з-за голови) |
 | `A_Sanya_Stunned` | 48, цикл | оглушений (хитається) |
 | `A_Sanya_Suspicious` | 90, цикл | придивляється до Йосипа: гладить вуса лівою рукою (у правій дубинка), оглядається |
+| `A_Sanya_Hit` | 24, раз | отримав удар від Йосипа, ще не оглушений: голова назад, руки в боки, півкроку назад (поле `HitAnim`) |
 
 Перевірка: `SK_Sanya_anim_test.png` — рендер ключових кадрів із експортованих FBX. Швидкості циклів рахуються з довжини ноги й розмаху стегна (`cycle_speed`) і вписані в `WalkAnimSpeed`/`RunAnimSpeed` у `Config/DefaultGame.ini`; якщо змінюєш цикл, онови й їх.
 
