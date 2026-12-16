@@ -1,0 +1,18 @@
+Name,DisplayName,Category,MaxStack,BuyPrice,SellPrice
+Sugar,Цукор (мішок),Ingredient,10,25,0
+Yeast,Дріжджі,Ingredient,10,10,0
+Potato,Картопля,Ingredient,10,8,0
+Nuts,Горіхи,Ingredient,10,30,0
+Honey,Мед,Ingredient,10,40,0
+Jam,Варення,Ingredient,10,25,0
+Fruit,Фрукти,Ingredient,10,15,0
+Pepper,Перець,Ingredient,10,10,0
+Horseradish,Хрін,Ingredient,10,10,0
+Salo,Сало,Ingredient,10,30,0
+EmptyBottle,Порожня пляшка,Consumable,20,5,0
+Samohon,Самогон,Product,10,0,60
+Pertsivka,Перцівка,Product,10,0,80
+VodkaWithSalo,Горілка з салом,Product,10,0,90
+HoneyPepper,Медова з перцем,Product,10,0,110
+Khrinivka,Хрінівка,Product,10,0,80
+Pillow,Подушка,Misc,1,0,0
