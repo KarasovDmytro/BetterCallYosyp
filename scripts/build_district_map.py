@@ -13,6 +13,7 @@ MAP_PATH = "/Game/Maps/L_Prototype"
 GRID = "/Engine/EngineMaterials/WorldGridMaterial"
 BASIC_MAT = "/Engine/BasicShapes/BasicShapeMaterial"
 CUBE = "/Engine/BasicShapes/Cube"
+CYLINDER = "/Engine/BasicShapes/Cylinder"
 
 SHOP_ITEM_CLASS = "/Script/BetterCallYosyp.YosypShopItem"
 CLIENT_CLASS = "/Script/BetterCallYosyp.YosypClient"
@@ -81,11 +82,36 @@ def block(label, loc, size_cm, mat=GRID, folder="Greybox/District", collision=Tr
     return actor
 
 
+def cylinder(label, loc, radius_cm, height_cm, mat=GRID, folder="Greybox/District", collision=True):
+    actor = spawn(unreal.StaticMeshActor, loc, label=label, folder=folder)
+    comp = actor.static_mesh_component
+    comp.set_static_mesh(unreal.load_asset(CYLINDER))
+    comp.set_material(0, unreal.load_asset(mat))
+    if not collision:
+        comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    actor.set_actor_scale3d(
+        unreal.Vector(radius_cm / 50.0, radius_cm / 50.0, height_cm / 100.0)
+    )
+    return actor
+
+
+def point_light(label, loc, intensity_lumens, radius_cm, color_rgb, folder="Lighting/District"):
+    light = spawn(unreal.PointLight, loc, label=label, folder=folder)
+    comp = light.light_component
+    comp.set_mobility(unreal.ComponentMobility.MOVABLE)
+    comp.set_intensity_units(unreal.LightUnits.LUMENS)
+    comp.set_intensity(intensity_lumens)
+    comp.set_attenuation_radius(radius_cm)
+    comp.set_light_color(unreal.LinearColor(color_rgb[0], color_rgb[1], color_rgb[2], 1.0))
+    comp.set_cast_shadows(False)
+    return light
+
+
 def move_or_spawn_block(existing, label, loc, size_cm, mat=GRID, folder="Greybox"):
     actor = existing.get(label)
     if actor:
         actor.set_actor_location(unreal.Vector(*loc), False, False)
-        actor.set_actor_rotation(unreal.Rotator(0.0, 0.0, 0.0), False)
+        actor.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0), False)
         actor.set_actor_scale3d(
             unreal.Vector(size_cm[0] / 100.0, size_cm[1] / 100.0, size_cm[2] / 100.0)
         )
@@ -100,7 +126,7 @@ def move_or_spawn_client(existing, label, client_id, loc, yaw):
         actor = spawn(load_cls(CLIENT_CLASS), loc, yaw=yaw, label=label, folder="Clients")
     else:
         actor.set_actor_location(unreal.Vector(*loc), False, False)
-        actor.set_actor_rotation(unreal.Rotator(0.0, yaw, 0.0), False)
+        actor.set_actor_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=yaw), False)
         actor.set_folder_path("Clients")
     actor.set_editor_property("client_id", client_id)
     return actor
@@ -110,7 +136,7 @@ def clean_managed_actors():
     removed = 0
     for actor in list(actors.get_all_level_actors()):
         label = actor.get_actor_label()
-        if any(label.startswith(prefix) for prefix in MANAGED_PREFIXES):
+        if isinstance(actor, unreal.RecastNavMesh) or any(label.startswith(prefix) for prefix in MANAGED_PREFIXES):
             actors.destroy_actor(actor)
             removed += 1
     unreal.log("build_district_map: cleaned %d previously managed actors" % removed)
@@ -355,7 +381,75 @@ def build_police_and_navmesh():
     return police_summary
 
 
-def log_summary(placed_clients, police_summary):
+def build_landmarks():
+    lm_folder = "Greybox/Landmarks"
+
+    # Shack silhouette: chimney + porch awning (without altering Shack_* actors).
+    block("District_Shack_Chimney", (1220.0, 140.0, 360.0), (50.0, 50.0, 110.0), folder=lm_folder)
+    block("District_Shack_Awning", (650.0, 0.0, 245.0), (100.0, 180.0, 12.0), folder=lm_folder)
+
+    # Market South entrance arch.
+    block("District_Market_ArchLeft", (-2150.0, 1300.0, 170.0), (30.0, 30.0, 340.0), folder="Greybox/Market")
+    block("District_Market_ArchRight", (-1550.0, 1300.0, 170.0), (30.0, 30.0, 340.0), folder="Greybox/Market")
+    block("District_Market_ArchTop", (-1850.0, 1300.0, 330.0), (660.0, 40.0, 36.0), mat=BASIC_MAT, folder="Greybox/Market")
+
+    # Bus stop signpost.
+    cylinder("District_BusStop_SignPost", (-3410.0, -1620.0, 140.0), 5.0, 280.0, folder="Greybox/BusStop")
+    block("District_BusStop_SignBoard", (-3410.0, -1620.0, 250.0), (65.0, 10.0, 45.0), mat=BASIC_MAT, folder="Greybox/BusStop")
+
+    # Club architectural crown & smooth entrance step.
+    block("District_Club_Crown", (3200.0, -470.0, 465.0), (760.0, 60.0, 90.0), mat=BASIC_MAT, folder="Greybox/Club")
+    block("District_Club_Steps", (3200.0, -540.0, 6.0), (460.0, 100.0, 12.0), folder="Greybox/Club")
+
+    # Twin entrance gate markers for the 3 hideout yards.
+    for yard_label, cx in (("Yard_West", -2100.0), ("Yard_Center", -200.0), ("Yard_East", 1700.0)):
+        folder = "Greybox/Yards/" + yard_label
+        block("District_" + yard_label + "_GateL", (cx - 375.0, -2130.0, 140.0), (28.0, 28.0, 280.0), mat=BASIC_MAT, folder=folder)
+        block("District_" + yard_label + "_GateR", (cx - 125.0, -2130.0, 140.0), (28.0, 28.0, 280.0), mat=BASIC_MAT, folder=folder)
+
+    # Shop fascia signboards.
+    block("District_ShopConsumables_Sign", (-2400.0, -595.0, 295.0), (220.0, 12.0, 65.0), mat=BASIC_MAT, folder="Greybox/Shops")
+    block("District_ShopEquipment_Sign", (-1200.0, -595.0, 295.0), (260.0, 12.0, 65.0), mat=BASIC_MAT, folder="Greybox/Shops")
+
+
+def build_lighting():
+    lights = []
+
+    def streetlamp(name, x, y, arm_dir_y=1.0, color=(1.0, 0.78, 0.45), lumens=4500.0, radius=1300.0):
+        folder = "Lighting/Streetlamps"
+        cylinder("District_Lamp_" + name + "_Pole", (x, y, 220.0), 8.0, 440.0, folder=folder)
+        block("District_Lamp_" + name + "_Arm", (x, y + arm_dir_y * 36.0, 434.0), (16.0, 80.0, 12.0), folder=folder, collision=False)
+        block("District_Lamp_" + name + "_Head", (x, y + arm_dir_y * 72.0, 422.0), (28.0, 28.0, 16.0), mat=BASIC_MAT, folder=folder, collision=False)
+        lights.append(point_light("District_Light_" + name, (x, y + arm_dir_y * 72.0, 415.0), lumens, radius, color))
+
+    # Central Street (5 lamps).
+    streetlamp("Street_BusStop", -3550.0, -1480.0, arm_dir_y=1.0)
+    streetlamp("Street_Consumables", -2400.0, -720.0, arm_dir_y=-1.0)
+    streetlamp("Street_Equipment", -1100.0, -720.0, arm_dir_y=-1.0)
+    streetlamp("Street_ResTurn", 600.0, -720.0, arm_dir_y=-1.0)
+    streetlamp("Street_ClubApproach", 2600.0, -720.0, arm_dir_y=-1.0)
+
+    # Market Plaza (2 lamps).
+    streetlamp("Market_West", -2350.0, 1950.0, arm_dir_y=1.0)
+    streetlamp("Market_East", -1450.0, 1950.0, arm_dir_y=1.0)
+
+    # Residential (Shack porch + lane lamp).
+    lights.append(point_light("District_Light_ShackPorch", (640.0, 0.0, 230.0), 2200.0, 700.0, (1.0, 0.78, 0.45)))
+    streetlamp("Residential_Lane", 2050.0, 850.0, arm_dir_y=-1.0)
+
+    # Club porch accents (2 warm festive lights).
+    lights.append(point_light("District_Light_ClubLeft", (2980.0, -580.0, 270.0), 3000.0, 900.0, (1.0, 0.65, 0.35)))
+    lights.append(point_light("District_Light_ClubRight", (3420.0, -580.0, 270.0), 3000.0, 900.0, (1.0, 0.65, 0.35)))
+
+    # Back escape alley (1 dim lamp to keep stealth mood).
+    streetlamp("EscapeAlley", -200.0, -3700.0, arm_dir_y=1.0, lumens=1800.0, radius=900.0)
+
+    # Hospital cross cool accent.
+    lights.append(point_light("District_Light_Hospital", (3550.0, -2580.0, 260.0), 3200.0, 900.0, (0.75, 0.9, 1.0)))
+    return len(lights)
+
+
+def log_summary(placed_clients, police_summary, light_count):
     all_actors = actors.get_all_level_actors()
     by_label = {a.get_actor_label(): a for a in all_actors}
     preserved = [
@@ -369,10 +463,20 @@ def log_summary(placed_clients, police_summary):
     if missing_preserved:
         fail("missing critical preserved actors: " + ", ".join(missing_preserved))
 
+    upright = 0
+    for actor in all_actors:
+        if actor.get_actor_label().startswith("Client_"):
+            rot = actor.get_actor_rotation()
+            if abs(rot.roll) >= 0.1 or abs(rot.pitch) >= 0.1:
+                fail("client %s is tilted: roll=%.2f pitch=%.2f yaw=%.2f" % (actor.get_actor_label(), rot.roll, rot.pitch, rot.yaw))
+            upright += 1
+
     unreal.log("build_district_map: total_actors=%d" % len(all_actors))
     unreal.log("build_district_map: preserved=%s" % ", ".join(preserved))
     unreal.log("build_district_map: clients(%d)=%s" % (len(placed_clients), ", ".join(placed_clients)))
+    unreal.log("build_district_map: clients_upright=%d/%d" % (upright, len(placed_clients)))
     unreal.log("build_district_map: police=%s" % ", ".join("%s(%d wps)" % p for p in police_summary))
+    unreal.log("build_district_map: lights=%d" % light_count)
 
 
 if not assets.does_asset_exist(MAP_PATH):
@@ -388,9 +492,11 @@ build_residential_reserves()
 build_market(existing)
 build_central_street_buildings(existing)
 build_south_zone(existing)
+build_landmarks()
+light_count = build_lighting()
 placed_clients = build_clients(existing)
 police_summary = build_police_and_navmesh()
-log_summary(placed_clients, police_summary)
+log_summary(placed_clients, police_summary, light_count)
 
 if not levels.save_current_level():
     fail("save_current_level failed (check git lfs lock on Content/Maps/L_Prototype.umap)")
