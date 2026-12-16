@@ -1,0 +1,12 @@
+# Fruit — плетений кошик з яблуками й грушею.
+# Z-up, метри. # pivot: center — предмет: півот у центрі (як кубик-заглушка 30 см).
+basket = revolve([(0.0, 0.0), (0.1, 0.0), (0.14, 0.1), (0.0, 0.1)], segs=12) | shell(0.01, open_top=true)
+  | mat("wicker", color=(0.72, 0.52, 0.28), roughness=0.95) | flat()
+rim = torus(0.14, 0.012, segs=12, rings=5) | move(0, 0, 0.1) | mat("wicker_dark", color=(0.55, 0.38, 0.2), roughness=0.95) | flat()
+handle = arc_tube(center=(0, 0, 0.1), rx=0.13, rz=0.13, start=0, end=180, r=0.01) | mat("wicker_dark", color=(0.55, 0.38, 0.2), roughness=0.95) | flat()
+apples = [sphere(0.045, segs=10, rings=7) | scale(1, 1, 0.9) | move(0.05 * cos(2 * pi * i / 3), 0.05 * sin(2 * pi * i / 3), 0.1) for i in range(3)]
+  | mat("apple_red", color=(0.85, 0.2, 0.15), roughness=0.5) | flat()
+pear = loft([(0.0, [(0.035 * cos(2 * pi * i / 10), 0.035 * sin(2 * pi * i / 10)) for i in range(10)]), (0.05, [(0.04 * cos(2 * pi * i / 10), 0.04 * sin(2 * pi * i / 10)) for i in range(10)]), (0.1, [(0.018 * cos(2 * pi * i / 10), 0.018 * sin(2 * pi * i / 10)) for i in range(10)])])
+  | move(0, 0, 0.11) | mat("pear_green", color=(0.65, 0.8, 0.25), roughness=0.5) | flat()
+stems = [cyl(0.004, 0.025, segs=5, at=(0.05 * cos(2 * pi * i / 3), 0.05 * sin(2 * pi * i / 3), 0), z0=0.13) for i in range(3)] + [cyl(0.004, 0.025, segs=5, z0=0.2)]
+stems = union(stems) | mat("stem", color=(0.35, 0.22, 0.1), roughness=0.9) | flat()

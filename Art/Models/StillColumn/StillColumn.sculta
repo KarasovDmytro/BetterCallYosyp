@@ -1,0 +1,20 @@
+# StillColumn — колонний апарат, рівень 3: великий куб, висока колона з віконцями, манометр, холодильник.
+# Z-up, метри, півот по центру дна, «перед» по +X. Займає 2×3 клітинки (1 м по X × 1.5 м по Y).
+cube = revolve([(0.0, 0.0), (0.30, 0.0), (0.33, 0.06), (0.33, 0.50), (0.26, 0.60), (0.08, 0.64), (0.0, 0.64)], segs=24)
+  | move(0.0, -0.4, 0.12) | mat("steel", color=(0.78, 0.80, 0.83), metallic=0.85, roughness=0.45) | smooth(40)
+base = box(0.8, 1.4, 0.12, z0=0.0) | bevel(vertical, 0.05) | mat("steel_dark", color=(0.35, 0.36, 0.38), metallic=0.8, roughness=0.45) | flat()
+column = cyl(0.08, 1.15, segs=16, at=(0.0, -0.4, 0), z0=0.74)
+  | add([torus(0.085, 0.012, segs=16, rings=6) | move(0.0, -0.4, z) for z in [0.8, 1.1, 1.4, 1.75]])
+  | mat("steel", color=(0.78, 0.80, 0.83), metallic=0.85, roughness=0.45) | smooth(40)
+windows = [cyl(0.04, 0.04, axis=x, segs=12, at=(0.07, -0.4, z)) for z in [0.95, 1.25, 1.58]]
+  | mat("sight_glass", color=(0.9, 0.85, 0.5, 0.7), emissive=(0.5, 0.4, 0.1), roughness=0.1) | flat()
+cap = sphere(0.1, segs=14, rings=8) | scale(1, 1, 0.7) | move(0.0, -0.4, 1.9) | mat("copper", color=(0.85, 0.45, 0.25), metallic=0.85, roughness=0.4) | smooth(40)
+gauge = cyl(0.07, 0.04, axis=x, segs=16, at=(0.31, -0.4, 0.5)) | mat("gauge_face", color=(0.96, 0.95, 0.9), roughness=0.6) | flat()
+needle = box(0.012, 0.01, 0.055, at=(0.335, -0.39, 0.52)) | rot(0, 0, 0) | mat("needle_red", color=(0.85, 0.1, 0.1), roughness=0.5) | flat()
+line = tube([(0.0, -0.4, 1.85), (0.0, -0.1, 1.95), (0.0, 0.25, 1.6), (0.0, 0.35, 1.0)], r=0.025)
+  | mat("copper", color=(0.85, 0.45, 0.25), metallic=0.85, roughness=0.4) | smooth(40)
+cooler = cyl(0.1, 0.75, segs=16, at=(0.0, 0.35, 0), z0=0.25) | add(cyl(0.02, 0.15, axis=x, segs=8, at=(0.1, 0.35, 0.3)))
+  | mat("steel", color=(0.78, 0.80, 0.83), metallic=0.85, roughness=0.45) | smooth(40)
+jug = revolve([(0.0, 0.0), (0.1, 0.0), (0.12, 0.12), (0.06, 0.24), (0.03, 0.27), (0.0, 0.27)], segs=14) | move(0.24, 0.35, 0.12)
+  | mat("glass_jug", color=(0.8, 0.9, 0.9, 0.55), roughness=0.1) | flat()
+valves = [cyl(0.04, 0.015, axis=x, segs=6, at=(0.09, -0.4, z)) for z in [0.85, 1.42]] | mat("valve_red", color=(0.8, 0.15, 0.12), roughness=0.5) | flat()

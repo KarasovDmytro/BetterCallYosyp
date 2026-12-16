@@ -1,0 +1,12 @@
+# Pertsivka — перцівка: червонуватий напій зі стручком перцю всередині.
+# Z-up, метри. # pivot: center — предмет: півот у центрі (як кубик-заглушка 30 см).
+glass = revolve([(0.0, 0.0), (0.05, 0.0), (0.052, 0.01), (0.052, 0.19), (0.04, 0.225), (0.019, 0.245), (0.018, 0.285), (0.022, 0.29), (0.0, 0.29)], segs=16)
+  | mat("bottle_glass", color=(0.78, 0.92, 0.85, 0.45), roughness=0.08) | smooth(40)
+
+liquid = revolve([(0.0, 0.012), (0.046, 0.012), (0.047, 0.2), (0.032, 0.222), (0.0, 0.222)], segs=16)
+  | mat("liquid_Pertsivka", color=(0.95, 0.55, 0.35, 0.6), roughness=0.1) | smooth(40)
+label = pipe(0.054, 0.05, 0.075, segs=16) | move(0, 0, 0.075) | mat("label_Pertsivka", color=(0.85, 0.15, 0.12), roughness=0.9) | flat()
+stripe = pipe(0.0545, 0.05, 0.012, segs=16) | move(0, 0, 0.125) | mat("label_stripe", color=(0.95, 0.92, 0.8), roughness=0.9) | flat()
+cork = cyl(0.017, 0.03, segs=10, z0=0.28) | mat("cork", color=(0.72, 0.55, 0.36), roughness=0.95) | flat()
+pepper = cone(0.014, 0.004, 0.13, segs=8, z0=0.03) | rot(0, 6, 0) | move(0.005, 0, 0.0) | add(cyl(0.005, 0.03, segs=6, at=(0.0, 0, 0), z0=0.165))
+  | mat("pepper_red", color=(0.85, 0.1, 0.08), roughness=0.5) | flat()

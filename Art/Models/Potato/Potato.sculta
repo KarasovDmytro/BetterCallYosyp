@@ -1,0 +1,9 @@
+# Potato — картопля в авоськi: купка бульб у сітці з ручками.
+# Z-up, метри. # pivot: center — предмет: півот у центрі (як кубик-заглушка 30 см).
+potatoes = [icosphere(0.045, subdiv=1) | scale(1.25, 1.0, 0.85) | rot(0, 0, 37 * i) | move(0.055 * cos(2 * pi * i / 5), 0.055 * sin(2 * pi * i / 5), 0.05) for i in range(5)] + [icosphere(0.045, subdiv=1) | scale(1.2, 1.0, 0.85) | rot(0, 0, 70) | move(0.0, 0.0, 0.12)]
+potatoes = union(potatoes)
+  | mat("potato", color=(0.72, 0.55, 0.32), roughness=0.95) | flat()
+bag = [torus(0.1 - 0.012 * k, 0.004, segs=12, rings=4) | move(0, 0, 0.03 + 0.035 * k) for k in range(4)] + [tube([(0.1 * cos(2 * pi * i / 8), 0.1 * sin(2 * pi * i / 8), 0.02), (0.06 * cos(2 * pi * i / 8), 0.06 * sin(2 * pi * i / 8), 0.17)], r=0.004) for i in range(8)]
+bag = union(bag) | mat("net_red", color=(0.8, 0.15, 0.12), roughness=0.8) | flat()
+handles = [arc_tube(center=(0, 0, 0.17), rx=0.06, rz=0.07, start=0, end=180, r=0.007) | rot(0, 0, 90 * k) for k in range(2)]
+  | mat("net_red", color=(0.8, 0.15, 0.12), roughness=0.8) | flat()

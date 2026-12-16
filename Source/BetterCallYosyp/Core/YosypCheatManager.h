@@ -18,6 +18,10 @@ class BETTERCALLYOSYP_API UYosypCheatManager : public UCheatManager
 
 public:
 	/** Додати предмет в інвентар: YosypGiveItem <ID> [кількість] [якість 1–5] */
+	/** Інтерфейс: YosypHud Retro (новий UMG) або YosypHud Classic (старий текстовий) — для порівняння. */
+	UFUNCTION(Exec)
+	void YosypHud(const FString& Style);
+
 	UFUNCTION(Exec)
 	void YosypGiveItem(FName ItemId, int32 Count = 1, int32 Quality = 0);
 

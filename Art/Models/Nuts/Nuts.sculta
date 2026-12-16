@@ -1,0 +1,6 @@
+# Nuts — волоські горіхи в паперовому кульку.
+# Z-up, метри. # pivot: center — предмет: півот у центрі (як кубик-заглушка 30 см).
+bag = revolve([(0.0, 0.0), (0.07, 0.0), (0.09, 0.12), (0.095, 0.16), (0.0, 0.16)], segs=10) | shell(0.008, open_top=true)
+  | mat("paper_bag", color=(0.78, 0.65, 0.45), roughness=0.95) | flat()
+nuts = [icosphere(0.028, subdiv=1) | scale(1, 1, 1.1) | move(0.045 * cos(2 * pi * i / 6), 0.045 * sin(2 * pi * i / 6), 0.155) for i in range(6)] + [icosphere(0.03, subdiv=1) | move(0, 0, 0.175)]
+nuts = union(nuts) | mat("walnut", color=(0.6, 0.42, 0.24), roughness=0.9) | flat()

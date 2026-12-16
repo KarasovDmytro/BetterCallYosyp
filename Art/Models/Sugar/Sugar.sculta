@@ -1,0 +1,9 @@
+# Sugar — мішок цукру: пузатий мішковинний, зав'язаний мотузкою, синя пляма-етикетка з кубиком.
+# Z-up, метри. # pivot: center — предмет: півот у центрі (як кубик-заглушка 30 см).
+def ell(a, b, n=14) = [(a * cos(2 * pi * i / n), b * sin(2 * pi * i / n)) for i in range(n)]
+sack = loft([(0.0, ell(0.12, 0.09)), (0.02, ell(0.15, 0.11)), (0.17, ell(0.16, 0.12)), (0.27, ell(0.09, 0.07)), (0.31, ell(0.035, 0.03))])
+  | mat("burlap", color=(0.82, 0.72, 0.52), roughness=0.95) | flat()
+tie = torus(0.04, 0.012, segs=12, rings=5) | move(0, 0, 0.3) | mat("twine", color=(0.6, 0.45, 0.28), roughness=0.95) | flat()
+tuft = cone(0.03, 0.06, 0.06, segs=10, z0=0.3) | mat("burlap", color=(0.82, 0.72, 0.52), roughness=0.95) | flat()
+label = box(0.02, 0.13, 0.1, at=(0.155, 0, 0), z0=0.09) | rot(0, 0, 0) | mat("print_blue", color=(0.2, 0.35, 0.75), roughness=0.9) | flat()
+icon = box(0.02, 0.04, 0.04, at=(0.165, 0, 0), z0=0.12) | rot(20, 0, 0) | mat("print_white", color=(0.98, 0.98, 0.98), roughness=0.9) | flat()
