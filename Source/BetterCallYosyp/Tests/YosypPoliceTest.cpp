@@ -71,9 +71,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypPoliceTest, "BetterCallYosyp.Police.Chase
 
 bool FYosypPoliceTest::RunTest(const FString& Parameters)
 {
-	using namespace YosypPoliceTest;
 
-	UWorld* World = FindGameWorld();
+
+	UWorld* World = YosypPoliceTest::FindGameWorld();
 	UYosypTimeSubsystem* Time = World ? UYosypTimeSubsystem::Get(World) : nullptr;
 	UYosypPoliceSubsystem* Police = World ? UYosypPoliceSubsystem::Get(World) : nullptr;
 	UYosypOrderSubsystem* Orders = World ? UYosypOrderSubsystem::Get(World) : nullptr;
@@ -128,13 +128,13 @@ bool FYosypPoliceTest::RunTest(const FString& Parameters)
 	PlacePlayer(800.f, 0.f);
 	Inventory.AddItem(TEXT("Samohon"), 3);
 	Inventory.AddItem(TEXT("Sugar"), 2);
-	Hold(Inventory, TEXT("Samohon"));
+	YosypPoliceTest::Hold(Inventory, TEXT("Samohon"));
 	Police->Tick(3.f);
 	TestTrue(TEXT("Suspicion grows"), Police->GetAttention() > 0.f);
 	Police->Tick(30.f);
 	TestEqual(TEXT("Suspicion capped"), Police->GetAttention(), UYosypDataLibrary::GetBalanceValue(TEXT("PoliceSuspicionCap"), 60.f));
 	TestFalse(TEXT("Suspicion alone is no chase"), Police->IsChaseActive());
-	Hold(Inventory, NAME_None);
+	YosypPoliceTest::Hold(Inventory, NAME_None);
 	const float Suspicion = Police->GetAttention();
 	Police->Tick(2.f);
 	TestTrue(TEXT("Suspicion decays with empty hands"), Police->GetAttention() < Suspicion);
@@ -143,9 +143,9 @@ bool FYosypPoliceTest::RunTest(const FString& Parameters)
 	Time->SetHour(8.f);
 	Orders->GenerateForDay();
 	Orders->ExpireAll();
-	AYosypClient* Mykhailo = SpawnClient(World, Base + FVector(-800.f, 120.f, -100.f), TEXT("Mykhailo"));
+	AYosypClient* Mykhailo = YosypPoliceTest::SpawnClient(World, Base + FVector(-800.f, 120.f, -100.f), TEXT("Mykhailo"));
 	PlacePlayer(-800.f, 0.f); // за спиною в поліцейського
-	Hold(Inventory, TEXT("Samohon"));
+	YosypPoliceTest::Hold(Inventory, TEXT("Samohon"));
 	IYosypInteractable::Execute_Interact(Mykhailo, Player);
 	TestEqual(TEXT("Hidden sale accepted"), Player->GetBargain()->Choose(EYosypBargainOption::Fair), EYosypBargainResult::Accepted);
 	TestFalse(TEXT("Sale out of sight: no chase"), Police->IsChaseActive());
@@ -213,8 +213,8 @@ bool FYosypPoliceTest::RunTest(const FString& Parameters)
 
 	// --- Бійка з клієнтом і лікарня: гроші забирають, товар лишається ---
 	Time->SetHour(18.f);
-	AYosypClient* Valera = SpawnClient(World, Base + FVector(150.f, 300.f, -100.f), TEXT("Valera"));  // запальний, ввечері
-	AYosypClient* Stepan = SpawnClient(World, Base + FVector(150.f, -300.f, -100.f), TEXT("Stepan")); // спокійний, ввечері
+	AYosypClient* Valera = YosypPoliceTest::SpawnClient(World, Base + FVector(150.f, 300.f, -100.f), TEXT("Valera"));  // запальний, ввечері
+	AYosypClient* Stepan = YosypPoliceTest::SpawnClient(World, Base + FVector(150.f, -300.f, -100.f), TEXT("Stepan")); // спокійний, ввечері
 	PlacePlayer(150.f, 150.f);
 	TestFalse(TEXT("Calm client never gets aggressive"), Stepan->TryBecomeAggressive(Player, 1.f, 0.f));
 	TestTrue(TEXT("Hot-tempered client gets aggressive"), Valera->TryBecomeAggressive(Player, 1.f, 0.f));

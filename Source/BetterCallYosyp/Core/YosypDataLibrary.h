@@ -30,6 +30,36 @@ public:
 	/** Рецепт, склад якого точно збігається з Contents. Повертає nullptr, якщо такого немає. */
 	static const FYosypRecipeRow* FindRecipeByIngredients(const TMap<FName, int32>& Contents, FName* OutRecipeId = nullptr);
 
+	/**
+	 * Рецепт для партії в чані (F-01.5): точний склад або «щедра порція» —
+	 * на одну одиницю основи (інгредієнта з найбільшою кількістю: цукор, мед) більше.
+	 */
+	static const FYosypRecipeRow* FindRecipeForBatch(const TMap<FName, int32>& Contents, FName* OutRecipeId = nullptr, bool* bOutGenerous = nullptr);
+
+	/** Рецепт, що дає цей напій (перший знайдений). */
+	static const FYosypRecipeRow* FindRecipeForProduct(FName ProductId, FName* OutRecipeId = nullptr);
+
+	/** Усі ID рецептів у порядку таблиці. */
+	static TArray<FName> GetAllRecipeIds();
+
+	/** Якість 1..QualityMax; 0 (стара/невизначена) вважається QualityBase. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Data")
+	static int32 GetEffectiveQuality(int32 Quality);
+
+	/** Множник ціни напою від якості: 1 + (якість − база) × QualityPriceStep. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Data")
+	static float GetQualityPriceMultiplier(int32 Quality);
+
+	/** Шанс, що запальний клієнт полізе битися після напою такої якості (F-02: росте, коли якість низька). */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Data")
+	static float GetDrinkAggressionChance(int32 Quality);
+
+	/** «якість 4/5» для підказок. */
+	static FText FormatQuality(int32 Quality);
+
+	/** Назва напою з якістю: «Перцівка (якість 4/5)»; для інших предметів — просто назва. */
+	static FText GetStackDisplayName(FName ItemId, int32 Quality);
+
 	static const FYosypRecipeRow* FindRecipe(FName RecipeId);
 
 	static const FYosypClientRow* FindClient(FName ClientId);

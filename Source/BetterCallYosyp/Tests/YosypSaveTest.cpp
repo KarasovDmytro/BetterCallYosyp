@@ -55,9 +55,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypSaveTest, "BetterCallYosyp.Save.SaveAndLo
 
 bool FYosypSaveTest::RunTest(const FString& Parameters)
 {
-	using namespace YosypSaveTest;
 
-	UWorld* World = FindGameWorld();
+
+	UWorld* World = YosypSaveTest::FindGameWorld();
 	UYosypTimeSubsystem* Time = World ? UYosypTimeSubsystem::Get(World) : nullptr;
 	UYosypSaveSubsystem* Save = World ? UYosypSaveSubsystem::Get(World) : nullptr;
 	UYosypOrderSubsystem* Orders = World ? UYosypOrderSubsystem::Get(World) : nullptr;
@@ -93,10 +93,10 @@ bool FYosypSaveTest::RunTest(const FString& Parameters)
 	Inventory.Clear();
 	Inventory.AddItem(TEXT("Sugar"), 2);
 	Inventory.AddItem(TEXT("Yeast"), 1);
-	UseWith(*Player, *Fermenter, TEXT("Sugar"));
-	UseWith(*Player, *Fermenter, TEXT("Sugar"));
-	UseWith(*Player, *Fermenter, TEXT("Yeast"));
-	UseWith(*Player, *Fermenter, NAME_None);
+	YosypSaveTest::UseWith(*Player, *Fermenter, TEXT("Sugar"));
+	YosypSaveTest::UseWith(*Player, *Fermenter, TEXT("Sugar"));
+	YosypSaveTest::UseWith(*Player, *Fermenter, TEXT("Yeast"));
+	YosypSaveTest::UseWith(*Player, *Fermenter, NAME_None);
 	TestEqual(TEXT("Fermenting before save"), Fermenter->GetState(), EYosypFermenterState::Fermenting);
 
 	Time->SetHour(9.5f);

@@ -7,6 +7,7 @@
 #include "GameFramework/Pawn.h"
 #include "Inventory/YosypInventoryComponent.h"
 #include "TimerManager.h"
+#include "World/YosypTimeSubsystem.h"
 #include "UObject/ConstructorHelpers.h"
 
 #define LOCTEXT_NAMESPACE "YosypStill"
@@ -70,6 +71,8 @@ bool AYosypStill::StartDistillation(FName RecipeId, int32 InQuality)
 void AYosypStill::FinishDistillation()
 {
 	GetWorldTimerManager().ClearTimer(DistillTimer);
+	const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
+	ReadyAtHours = Time ? Time->GetTotalHours() : 0.f;
 	SetState(EYosypStillState::ReadyToBottle);
 	UE_LOG(LogYosyp, Log, TEXT("%s: %s ready to bottle"), *GetName(), *Product.ToString());
 }
@@ -100,12 +103,12 @@ FText AYosypStill::GetInteractionPrompt_Implementation(APawn* Interactor) const
 			return FText::Format(LOCTEXT("NeedBottles", "{0}: {1} готова ({2} пл.) — потрібні порожні пляшки"),
 				DisplayName, ProductName, BottlesLeft);
 		}
-		if (Inventory->GetRoomFor(Product, Quality) == 0)
+		if (Inventory->GetRoomFor(Product, GetBottlingQuality()) == 0)
 		{
 			return FText::Format(LOCTEXT("NoRoom", "{0}: {1} готова — немає місця в інвентарі"), DisplayName, ProductName);
 		}
 		return FText::Format(LOCTEXT("Bottle", "Розлити {0}: {1} пл. (порожніх: {2})"),
-			ProductName, FMath::Min(BottlesLeft, Empty), Empty);
+			UYosypDataLibrary::GetStackDisplayName(Product, GetBottlingQuality()), FMath::Min(BottlesLeft, Empty), Empty);
 	}
 
 	default:
@@ -122,10 +125,11 @@ void AYosypStill::Interact_Implementation(APawn* Interactor)
 	}
 
 	// Пляшка за пляшкою: порожню забираємо, повну кладемо. Якщо повна не влізла — повертаємо порожню.
+	const int32 BottleQuality = GetBottlingQuality();
 	int32 Filled = 0;
 	while (BottlesLeft > 0 && Inventory->RemoveItem(EmptyBottleId, 1))
 	{
-		if (Inventory->AddItem(Product, 1, Quality) == 0)
+		if (Inventory->AddItem(Product, 1, BottleQuality) == 0)
 		{
 			Inventory->AddItem(EmptyBottleId, 1);
 			break;
@@ -143,12 +147,22 @@ void AYosypStill::Interact_Implementation(APawn* Interactor)
 	}
 }
 
+int32 AYosypStill::GetBottlingQuality() const
+{
+	const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
+	const bool bStale = State == EYosypStillState::ReadyToBottle && Time
+		&& Time->GetTotalHours() - ReadyAtHours > UYosypDataLibrary::GetBalanceValue(TEXT("QualityStaleHours"), 12.f);
+	const int32 Penalty = bStale ? FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("QualityStalePenalty"), 1.f)) : 0;
+	return UYosypDataLibrary::GetEffectiveQuality(FMath::Max(1, UYosypDataLibrary::GetEffectiveQuality(Quality) - Penalty));
+}
+
 void AYosypStill::WriteSave(FYosypEquipmentSave& Out) const
 {
 	Out.State = static_cast<uint8>(State);
 	Out.Batch = Product;
 	Out.Bottles = BottlesLeft;
 	Out.Quality = Quality;
+	Out.ReadyAtHours = ReadyAtHours;
 	Out.TimerRemaining = GetTimerRemaining(DistillTimer);
 }
 
@@ -158,6 +172,7 @@ void AYosypStill::ReadSave(const FYosypEquipmentSave& In)
 	Product = In.Batch;
 	BottlesLeft = In.Bottles;
 	Quality = In.Quality;
+	ReadyAtHours = In.ReadyAtHours;
 	const EYosypStillState Saved = static_cast<EYosypStillState>(FMath::Min<uint8>(In.State, static_cast<uint8>(EYosypStillState::ReadyToBottle)));
 	SetState(Saved);
 	if (Saved == EYosypStillState::Distilling)

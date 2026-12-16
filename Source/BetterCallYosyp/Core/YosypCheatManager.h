@@ -17,9 +17,9 @@ class BETTERCALLYOSYP_API UYosypCheatManager : public UCheatManager
 	GENERATED_BODY()
 
 public:
-	/** Додати предмет в інвентар: YosypGiveItem <ID> [кількість] */
+	/** Додати предмет в інвентар: YosypGiveItem <ID> [кількість] [якість 1–5] */
 	UFUNCTION(Exec)
-	void YosypGiveItem(FName ItemId, int32 Count = 1);
+	void YosypGiveItem(FName ItemId, int32 Count = 1, int32 Quality = 0);
 
 	/** Додати гроші: YosypGiveMoney <сума> */
 	UFUNCTION(Exec)
@@ -71,6 +71,10 @@ public:
 	/** Вивести в лог усі ID предметів. */
 	UFUNCTION(Exec)
 	void YosypListItems();
+
+	/** Відкрити всі рецепти в записнику (F-02). */
+	UFUNCTION(Exec)
+	void YosypLearnRecipes();
 
 private:
 	UYosypInventoryComponent* GetInventory() const;

@@ -1,6 +1,6 @@
-Name,Product,Ingredients,Bottles,Comment
-Samohon,Samohon,"((""Sugar"", 2),(""Yeast"", 1))",5,"Звичайний самогон (синє обличчя). Кількості чорнові"
-Pertsivka,Pertsivka,"((""Sugar"", 2),(""Yeast"", 1),(""Pepper"", 1))",5,"Перцівка (вогонь з рота). Кількості чорнові"
-VodkaWithSalo,VodkaWithSalo,"((""Sugar"", 2),(""Yeast"", 1),(""Salo"", 1))",5,"Горілка з салом (гопак). Кількості чорнові"
-HoneyPepper,HoneyPepper,"((""Honey"", 2),(""Yeast"", 1),(""Pepper"", 1))",5,"Медова з перцем (дим з вух). Кількості чорнові"
-Khrinivka,Khrinivka,"((""Sugar"", 2),(""Yeast"", 1),(""Horseradish"", 1))",5,"Хрінівка (великі зіниці й червоні очі). Кількості чорнові"
+Name,Product,Ingredients,Bottles,Effect,KnownAtStart,Comment
+Samohon,Samohon,"((""Sugar"", 2),(""Yeast"", 1))",5,BlueFace,True,"Звичайний самогон (синє обличчя). Кількості чорнові"
+Pertsivka,Pertsivka,"((""Sugar"", 2),(""Yeast"", 1),(""Pepper"", 1))",5,FireBreath,False,"Перцівка (вогонь з рота). Кількості чорнові"
+VodkaWithSalo,VodkaWithSalo,"((""Sugar"", 2),(""Yeast"", 1),(""Salo"", 1))",5,Hopak,False,"Горілка з салом (гопак). Кількості чорнові"
+HoneyPepper,HoneyPepper,"((""Honey"", 2),(""Yeast"", 1),(""Pepper"", 1))",5,EarSmoke,False,"Медова з перцем (дим з вух). Кількості чорнові"
+Khrinivka,Khrinivka,"((""Sugar"", 2),(""Yeast"", 1),(""Horseradish"", 1))",5,RedEyes,False,"Хрінівка (великі зіниці й червоні очі). Кількості чорнові"

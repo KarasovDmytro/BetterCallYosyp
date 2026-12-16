@@ -30,7 +30,7 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	/** Ціни й шанс для клієнта, напою й репутації. */
-	static FYosypBargainOffer MakeOffer(FName ClientId, FName Product, int32 Reputation);
+	static FYosypBargainOffer MakeOffer(FName ClientId, FName Product, int32 Reputation, int32 Quality = 0);
 
 	/** Почати торг за напій у руці. Повертає false, якщо продати не можна. */
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Bargain")
@@ -54,6 +54,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Bargain")
 	FName GetProduct() const { return Product; }
+
+	/** Якість напою, що продається (F-01.5). */
+	int32 GetQuality() const { return Quality; }
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Bargain")
 	const FYosypBargainOffer& GetOffer() const { return Offer; }
@@ -84,6 +87,7 @@ private:
 	TObjectPtr<AYosypClient> Client;
 
 	FName Product;
+	int32 Quality = 0;
 	FName OrderedProduct;
 	int32 SlotIndex = INDEX_NONE;
 	int32 OrderId = INDEX_NONE;

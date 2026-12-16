@@ -7,6 +7,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "Inventory/YosypInventoryComponent.h"
+#include "Production/YosypRecipeBookSubsystem.h"
 #include "Production/YosypStill.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
@@ -83,7 +84,7 @@ AYosypFermenter::EAction AYosypFermenter::GetAction(const APawn* Interactor, FNa
 
 	if (State == EYosypFermenterState::Loaded)
 	{
-		return UYosypDataLibrary::FindRecipeByIngredients(Contents) ? EAction::StartFermentation : EAction::TakeBack;
+		return UYosypDataLibrary::FindRecipeForBatch(Contents) ? EAction::StartFermentation : EAction::TakeBack;
 	}
 	return EAction::None;
 }
@@ -120,9 +121,19 @@ FText AYosypFermenter::GetInteractionPrompt_Implementation(APawn* Interactor) co
 	}
 	if (Action == EAction::StartFermentation)
 	{
-		const FYosypRecipeRow* Recipe = UYosypDataLibrary::FindRecipeByIngredients(Contents);
-		return FText::Format(LOCTEXT("Start", "Запустити бродіння: {0}  (у чані: {1})"),
-			UYosypDataLibrary::GetItemDisplayName(Recipe->Product), DescribeContents());
+		FName RecipeId;
+		bool bGenerous = false;
+		UYosypDataLibrary::FindRecipeForBatch(Contents, &RecipeId, &bGenerous);
+		const FYosypRecipeRow* Recipe = UYosypDataLibrary::FindRecipe(RecipeId);
+		const UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this);
+		// Невідомий рецепт не називаємо: гравець дізнається, що зварив, лише після запуску (F-02).
+		const FText Drink = Book && !Book->IsKnown(RecipeId)
+			? LOCTEXT("UnknownDrink", "щось новеньке?..")
+			: UYosypDataLibrary::GetItemDisplayName(Recipe->Product);
+		return FText::Format(bGenerous
+				? LOCTEXT("StartGenerous", "Запустити бродіння: {0}, щедра порція  (у чані: {1})")
+				: LOCTEXT("Start", "Запустити бродіння: {0}  (у чані: {1})"),
+			Drink, DescribeContents());
 	}
 	if (Action == EAction::TakeBack)
 	{
@@ -147,7 +158,15 @@ void AYosypFermenter::Interact_Implementation(APawn* Interactor)
 
 	case EAction::StartFermentation:
 	{
-		UYosypDataLibrary::FindRecipeByIngredients(Contents, &BatchRecipe);
+		// F-01.5: якість = база + «щедра порція» (обладнання додасться з F-07). F-02: перша вдала варка відкриває рецепт.
+		bool bGenerous = false;
+		UYosypDataLibrary::FindRecipeForBatch(Contents, &BatchRecipe, &bGenerous);
+		BatchQuality = UYosypDataLibrary::GetEffectiveQuality(UYosypDataLibrary::GetEffectiveQuality(0)
+			+ (bGenerous ? FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("QualityGenerousBonus"), 1.f)) : 0));
+		if (UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this))
+		{
+			Book->Discover(BatchRecipe);
+		}
 		Contents.Reset();
 		const float Duration = UYosypDataLibrary::GetBalanceValue(TEXT("FermentationSeconds"), 120.f);
 		GetWorldTimerManager().SetTimer(FermentTimer, this, &AYosypFermenter::FinishFermentation, FMath::Max(0.1f, Duration));
@@ -190,9 +209,10 @@ void AYosypFermenter::TryTransferToStill()
 	{
 		return;
 	}
-	if (Still && Still->StartDistillation(BatchRecipe, /*Quality*/ 0))
+	if (Still && Still->StartDistillation(BatchRecipe, BatchQuality))
 	{
 		BatchRecipe = NAME_None;
+		BatchQuality = 0;
 		GetWorldTimerManager().ClearTimer(RetryTransferTimer);
 		SetState(EYosypFermenterState::Empty);
 		return;
@@ -217,6 +237,7 @@ void AYosypFermenter::WriteSave(FYosypEquipmentSave& Out) const
 	Out.State = static_cast<uint8>(State);
 	Out.Contents = Contents;
 	Out.Batch = BatchRecipe;
+	Out.Quality = BatchQuality;
 	Out.TimerRemaining = GetTimerRemaining(FermentTimer);
 }
 
@@ -226,6 +247,7 @@ void AYosypFermenter::ReadSave(const FYosypEquipmentSave& In)
 	GetWorldTimerManager().ClearTimer(RetryTransferTimer);
 	Contents = In.Contents;
 	BatchRecipe = In.Batch;
+	BatchQuality = In.Quality;
 	const EYosypFermenterState Saved = static_cast<EYosypFermenterState>(FMath::Min<uint8>(In.State, static_cast<uint8>(EYosypFermenterState::WaitingForStill)));
 	SetState(Saved);
 	if (Saved == EYosypFermenterState::Fermenting)

@@ -19,7 +19,7 @@ UYosypBargainComponent::UYosypBargainComponent()
 	PrimaryComponentTick.TickInterval = 0.1f;
 }
 
-FYosypBargainOffer UYosypBargainComponent::MakeOffer(FName ClientId, FName Product, int32 Reputation)
+FYosypBargainOffer UYosypBargainComponent::MakeOffer(FName ClientId, FName Product, int32 Reputation, int32 Quality)
 {
 	FYosypBargainOffer Result;
 	const FYosypItemRow* Item = UYosypDataLibrary::FindItemRow(Product);
@@ -29,12 +29,13 @@ FYosypBargainOffer UYosypBargainComponent::MakeOffer(FName ClientId, FName Produ
 		return Result;
 	}
 
-	// Ціна напою — SellPrice (F-03.4; якість додасться з F-01.5). Більше за свій бюджет клієнт не дасть.
+	// Ціна напою = SellPrice × множник якості (F-01.5, GDD 6.1). Більше за свій бюджет клієнт не дасть.
 	const int32 Budget = UYosypDataLibrary::GetBudgetAmount(ClientRow->Budget);
-	auto PriceFor = [Item, Budget](FName MultiplierKey, float Fallback)
+	const float BasePrice = Item->SellPrice * UYosypDataLibrary::GetQualityPriceMultiplier(Quality);
+	auto PriceFor = [BasePrice, Budget](FName MultiplierKey, float Fallback)
 	{
 		const float Multiplier = UYosypDataLibrary::GetBalanceValue(MultiplierKey, Fallback);
-		return FMath::Max(1, FMath::Min(FMath::RoundToInt(Item->SellPrice * Multiplier), Budget));
+		return FMath::Max(1, FMath::Min(FMath::RoundToInt(BasePrice * Multiplier), Budget));
 	};
 	Result.NeighborlyPrice = PriceFor(TEXT("BargainNeighborlyMult"), 0.8f);
 	Result.FairPrice = PriceFor(TEXT("BargainFairMult"), 1.f);
@@ -68,7 +69,7 @@ bool UYosypBargainComponent::StartBargain(AYosypClient* InClient)
 	}
 
 	const UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(this);
-	const FYosypBargainOffer NewOffer = MakeOffer(InClient->GetClientId(), Held.ItemId, Reputation ? Reputation->GetReputation() : 0);
+	const FYosypBargainOffer NewOffer = MakeOffer(InClient->GetClientId(), Held.ItemId, Reputation ? Reputation->GetReputation() : 0, Held.Quality);
 	if (Held.IsEmpty() || !NewOffer.IsValid())
 	{
 		return false;
@@ -76,6 +77,7 @@ bool UYosypBargainComponent::StartBargain(AYosypClient* InClient)
 
 	Client = InClient;
 	Product = Held.ItemId;
+	Quality = Held.Quality;
 	SlotIndex = Inventory->GetSelectedIndex();
 	OrderId = Order ? Order->Id : INDEX_NONE;
 	OrderedProduct = Order ? Order->Product : NAME_None;
@@ -97,7 +99,8 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 
 	UYosypInventoryComponent* Inventory = GetOwner()->FindComponentByClass<UYosypInventoryComponent>();
 	UYosypWalletComponent* Wallet = GetOwner()->FindComponentByClass<UYosypWalletComponent>();
-	if (!Inventory || !Wallet || !Inventory->GetSlots().IsValidIndex(SlotIndex) || Inventory->GetSlots()[SlotIndex].ItemId != Product)
+	if (!Inventory || !Wallet || !Inventory->GetSlots().IsValidIndex(SlotIndex) || Inventory->GetSlots()[SlotIndex].ItemId != Product
+		|| Inventory->GetSlots()[SlotIndex].Quality != Quality)
 	{
 		Cancel();
 		return EYosypBargainResult::None;
@@ -115,6 +118,7 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 	const int32 Price = Offer.GetPrice(Option);
 	AYosypClient* SoldTo = Client;
 	const FName SoldProduct = Product;
+	const int32 SoldQuality = Quality;
 
 	if (bAccepted)
 	{
@@ -172,7 +176,7 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 		}
 		SetReply(FText::Format(LOCTEXT("ReplyFormat", "{0}: «{1}»  +{2} грн"), Name, Reply, Price));
 		UE_LOG(LogYosyp, Log, TEXT("Bargain accepted (%s): option %d, %d UAH"), *Tag, static_cast<int32>(Option), Price);
-		SoldTo->NotifyBought(SoldProduct, Price);
+		SoldTo->NotifyBought(SoldProduct, Price, SoldQuality);
 
 		// F-05.2: продаж на очах у патруля — погоня. F-02: запальний клієнт після напою може полізти битися.
 		APawn* Seller = Cast<APawn>(GetOwner());
@@ -180,7 +184,7 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 		{
 			Police->ReportSale(Seller);
 		}
-		SoldTo->TryBecomeAggressive(Seller, UYosypDataLibrary::GetBalanceValue(TEXT("ClientAggressionChance"), 0.25f));
+		SoldTo->TryBecomeAggressive(Seller, UYosypDataLibrary::GetDrinkAggressionChance(SoldQuality));
 	}
 	else
 	{

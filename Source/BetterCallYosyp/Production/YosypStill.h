@@ -42,6 +42,13 @@ public:
 	virtual void WriteSave(FYosypEquipmentSave& Out) const override;
 	virtual void ReadSave(const FYosypEquipmentSave& In) override;
 
+	/** Якість, з якою зараз розіллються пляшки (з урахуванням «застояності»). */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Production")
+	int32 GetBottlingQuality() const;
+
+	/** Перевести «годинник готовності» (тести). */
+	void SetReadyAtHours(float Hours) { ReadyAtHours = Hours; }
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -60,8 +67,13 @@ private:
 	UPROPERTY(VisibleInstanceOnly, Category = "Yosyp|Production")
 	int32 BottlesLeft = 0;
 
+	/** Якість партії з чана (F-01.5). */
 	UPROPERTY(VisibleInstanceOnly, Category = "Yosyp|Production")
 	int32 Quality = 0;
+
+	/** Коли напій став готовим (ігрові години); застояний довше за QualityStaleHours втрачає якість. */
+	UPROPERTY(VisibleInstanceOnly, Category = "Yosyp|Production")
+	float ReadyAtHours = 0.f;
 
 	FTimerHandle DistillTimer;
 };

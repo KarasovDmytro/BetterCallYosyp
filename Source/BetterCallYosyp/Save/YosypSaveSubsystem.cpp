@@ -15,6 +15,7 @@
 #include "Player/YosypHealthComponent.h"
 #include "Police/YosypPoliceSubsystem.h"
 #include "Production/YosypEquipmentBase.h"
+#include "Production/YosypRecipeBookSubsystem.h"
 #include "Save/YosypSaveGame.h"
 #include "World/YosypTimeSubsystem.h"
 
@@ -118,6 +119,10 @@ bool UYosypSaveSubsystem::SaveGame()
 		Save->OrdersCompleted = Orders->GetCompletedToday();
 		Save->OrdersFailed = Orders->GetFailedToday();
 	}
+	if (const UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this))
+	{
+		Save->KnownRecipes = Book->GetKnownRecipes();
+	}
 	for (TActorIterator<AYosypEquipmentBase> It(GetWorld()); It; ++It)
 	{
 		FYosypEquipmentSave& Entry = Save->Equipment.AddDefaulted_GetRef();
@@ -176,6 +181,10 @@ bool UYosypSaveSubsystem::LoadGame()
 	if (UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this))
 	{
 		Orders->RestoreState(Save->Orders, Save->NextOrderId, Save->OrdersCompleted, Save->OrdersFailed);
+	}
+	if (UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this))
+	{
+		Book->RestoreState(Save->KnownRecipes);
 	}
 	for (TActorIterator<AYosypEquipmentBase> It(GetWorld()); It; ++It)
 	{
