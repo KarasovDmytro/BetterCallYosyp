@@ -1,0 +1,6 @@
+# Horseradish — корінь хрону з пучком зеленого листя.
+# Z-up, метри. # pivot: center — предмет: півот у центрі (як кубик-заглушка 30 см).
+root = cone(0.03, 0.008, 0.28, segs=8, z0=0.0) | rot(0, 80, 0) | mat("root_horseradish", color=(0.85, 0.78, 0.6), roughness=0.95) | flat()
+top = cyl(0.03, 0.02, axis=x, segs=8, at=(-0.01, 0, 0.0)) | mat("root_top", color=(0.55, 0.45, 0.3), roughness=0.95) | flat()
+leaves = [box(0.18, 0.05, 0.006) | rot(0, -15 - 8 * i, 25 * (i - 1)) | move(-0.08, 0.025 * (i - 1), 0.015 + 0.006 * i) for i in range(3)]
+leaves = union(leaves) | mat("leaf_green", color=(0.3, 0.6, 0.22), roughness=0.7) | flat()
