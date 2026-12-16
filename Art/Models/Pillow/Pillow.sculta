@@ -1,0 +1,4 @@
+# Pillow — подушка: пухка, у квіточку-ґудзик посередині.
+# Z-up, метри. # pivot: center — предмет: півот у центрі (як кубик-заглушка 30 см).
+pillow = box(0.42, 0.3, 0.16, z0=0.0) | subsurf(levels=2) | scale(1.0, 1.0, 1.2) | mat("pillow_cloth", color=(0.78, 0.86, 0.95), roughness=0.9) | smooth(50)
+button = [cyl(0.025, 0.02, segs=10, z0=z) for z in [-0.012, 0.175]] | mat("pillow_button", color=(0.9, 0.35, 0.45), roughness=0.8) | flat()

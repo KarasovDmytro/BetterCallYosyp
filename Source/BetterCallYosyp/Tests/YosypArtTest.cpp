@@ -6,6 +6,7 @@
 
 #include "Components/StaticMeshComponent.h"
 #include "Core/YosypArtSettings.h"
+#include "Core/YosypDataLibrary.h"
 #include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -103,6 +104,36 @@ bool FYosypArtTest::RunTest(const FString& Parameters)
 		}
 	}
 	Settings->Art = Saved;
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypProjectModelsTest, "BetterCallYosyp.Art.ProjectModels",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+// Моделі з Art/Models прописані в налаштуваннях проєкту й завантажуються: усе обладнання (і його коробки-набори) та ключові предмети.
+bool FYosypProjectModelsTest::RunTest(const FString& Parameters)
+{
+	const UYosypArtSettings* Settings = GetDefault<UYosypArtSettings>();
+	TArray<FName> Keys;
+	for (const FName Id : UYosypDataLibrary::GetAllEquipmentIds())
+	{
+		Keys.Add(UYosypArtSettings::Key(TEXT("Equipment"), Id));
+		Keys.Add(UYosypArtSettings::Key(TEXT("Item"), Id));
+	}
+	for (const TCHAR* Item : {TEXT("Sugar"), TEXT("Yeast"), TEXT("EmptyBottle"), TEXT("Samohon"), TEXT("Pertsivka"),
+			 TEXT("VodkaWithSalo"), TEXT("HoneyPepper"), TEXT("Khrinivka"), TEXT("Coil"), TEXT("Pillow")})
+	{
+		Keys.Add(UYosypArtSettings::Key(TEXT("Item"), FName(Item)));
+	}
+	TestTrue(TEXT("There is equipment in the data"), Keys.Num() > 10);
+	for (const FName Key : Keys)
+	{
+		const FYosypArtEntry* Entry = Settings->Art.Find(Key);
+		if (TestNotNull(*FString::Printf(TEXT("Model registered for %s"), *Key.ToString()), Entry))
+		{
+			TestNotNull(*FString::Printf(TEXT("Model loads for %s"), *Key.ToString()), Entry->Mesh.LoadSynchronous());
+		}
+	}
 	return true;
 }
 

@@ -1,0 +1,14 @@
+# FermenterSteel — чан з нержавійки на ніжках, рівень 3. Кран спереду, гідрозатвор зверху.
+# Z-up, метри, півот по центру дна, «перед» по +X.
+_tank = revolve([(0.0, 0.18), (0.33, 0.18), (0.36, 0.24), (0.36, 0.86), (0.30, 0.96), (0.12, 1.0), (0.0, 1.0)], segs=24)
+tank = _tank | mat("steel", color=(0.78, 0.80, 0.83), metallic=0.85, roughness=0.45) | smooth(40)
+legs = [cyl(0.03, 0.22, segs=8, at=(0.26 * cos(2 * pi * i / 3 + pi / 3), 0.26 * sin(2 * pi * i / 3 + pi / 3), 0), z0=0) for i in range(3)]
+  | mat("steel_dark", color=(0.45, 0.46, 0.48), metallic=0.85, roughness=0.4) | flat()
+bands = [torus(0.362, 0.012, segs=24, rings=6) | move(0, 0, z) for z in [0.3, 0.8]]
+  | mat("steel_dark", color=(0.45, 0.46, 0.48), metallic=0.85, roughness=0.4) | flat()
+tap = cyl(0.03, 0.12, axis=x, segs=10, at=(0.40, 0, 0.3)) | add(cyl(0.022, 0.08, segs=8, at=(0.45, 0, 0), z0=0.22))
+  | add(box(0.03, 0.10, 0.025, at=(0.43, 0, 0.36)))
+  | mat("brass", color=(0.85, 0.66, 0.25), metallic=0.8, roughness=0.4) | flat()
+airlock = cyl(0.02, 0.1, segs=8, z0=0.98) | add(sphere(0.05, segs=10, rings=6) | move(0, 0, 1.1)) | add(cyl(0.015, 0.08, segs=8, z0=1.12))
+  | mat("glass_airlock", color=(0.75, 0.9, 0.85, 0.6), roughness=0.1) | flat()
+gauge = cyl(0.05, 0.03, axis=x, segs=12, at=(0.36, 0.15, 0.7)) | mat("gauge_face", color=(0.95, 0.95, 0.9), roughness=0.6) | flat()

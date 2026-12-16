@@ -1,0 +1,16 @@
+# FermenterWood — дерев'яна діжка, чан рівня 1. Пухка, з обручами, кришкою й каменем-гнітом.
+# Z-up, метри, півот по центру дна, «перед» дивиться по +X. Слот під обладнання 2×2 клітинки (1×1 м).
+def r_at(z) = 0.36 + 0.07 * sin(pi * z / 0.92)
+_profile = [(0.0, 0.0)] + [(r_at(0.92 * i / 8), 0.92 * i / 8) for i in range(9)] + [(0.0, 0.92)]
+body = revolve(_profile, segs=18)
+  | cut(box(0.025, 0.04, 0.8, z0=0.06), at=[(r_at(0.46) * cos(2 * pi * i / 18 + pi / 18), r_at(0.46) * sin(2 * pi * i / 18 + pi / 18), 0) for i in range(18)])
+  | cut(cyl(0.31, 0.2, segs=18, z0=0.86))
+  | mat("wood_staves", color=(0.62, 0.40, 0.22), roughness=0.85)
+  | flat()
+def hoop(z) = pipe(r_at(z) + 0.022, r_at(z) - 0.01, 0.06, segs=18) | move(0, 0, z - 0.03)
+hoops = [hoop(0.16), hoop(0.46), hoop(0.76)] | mat("iron_hoop", color=(0.28, 0.27, 0.27), metallic=0.6, roughness=0.55) | flat()
+brew = cyl(0.31, 0.04, segs=18, z0=0.84) | mat("brew_foam", color=(0.86, 0.78, 0.55), roughness=0.9) | flat()
+lid = cyl(0.27, 0.035, segs=14, z0=0.905) | rot(7, 0, 0) | move(0.08, 0.05, 0.02)
+  | add(box(0.22, 0.05, 0.05, z0=0.955) | rot(7, 0, 0) | move(0.08, 0.05, 0.02))
+  | mat("wood_lid", color=(0.72, 0.50, 0.30), roughness=0.85) | flat()
+rock = sphere(0.07, segs=7, rings=5) | scale(1.2, 1, 0.8) | move(0.12, 0.08, 1.02) | mat("rock", color=(0.5, 0.5, 0.48), roughness=0.95) | flat()
