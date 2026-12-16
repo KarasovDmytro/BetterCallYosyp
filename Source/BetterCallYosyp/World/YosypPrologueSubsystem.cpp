@@ -413,6 +413,12 @@ void UYosypPrologueSubsystem::EnsureOrder()
 	{
 		return;
 	}
+	// Зірване замовлення (не той напій, відмова) — нове, але не частіше ніж раз на кілька секунд.
+	if (GetWorld()->GetTimeSeconds() - LastOrderTime < 3.f)
+	{
+		return;
+	}
+	LastOrderTime = GetWorld()->GetTimeSeconds();
 	// Замовлення навчання: дід Михайло (або перший клієнт, що знає Йосипа з нуля) хоче самогону.
 	FName ClientId = NAME_None;
 	for (TActorIterator<AYosypClient> It(GetWorld()); It; ++It)
@@ -433,6 +439,7 @@ void UYosypPrologueSubsystem::EnsureOrder()
 		return;
 	}
 	OrderId = ClientId.IsNone() ? INDEX_NONE : Orders->AddScriptedOrder(ClientId, SamohonId);
+	Orders->OnOrdersChanged.Broadcast(); // клієнт навчання лишається на місці, навіть поза своїм часом
 }
 
 static FName GetDeliverClient(const UYosypOrderSubsystem* Orders, int32 OrderId)

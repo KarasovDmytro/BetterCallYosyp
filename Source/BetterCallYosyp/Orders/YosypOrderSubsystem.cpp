@@ -98,7 +98,10 @@ void UYosypOrderSubsystem::GenerateForDay(bool bKeepExisting)
 int32 UYosypOrderSubsystem::AddScriptedOrder(FName ClientId, FName Product)
 {
 	bNeedsGeneration = false; // випадкові замовлення дня — після прологу
-	return AddOrder(ClientId, Product, -1.f);
+	bAddingScripted = true;
+	const int32 Id = AddOrder(ClientId, Product, -1.f);
+	bAddingScripted = false;
+	return Id;
 }
 
 int32 UYosypOrderSubsystem::AddOrder(FName ClientId, FName Product, float ArriveHour)
@@ -147,6 +150,11 @@ int32 UYosypOrderSubsystem::AddOrder(FName ClientId, FName Product, float Arrive
 	Order.ExpireHour = GetPeriodEnd(Client->Period);
 	Order.DeadlineHour = FMath::Min(Order.ExpireHour,
 		FMath::Max(PeriodStart, Order.ArriveHour) + UYosypDataLibrary::GetBalanceValue(TEXT("OrderOnTimeHours"), 3.f));
+	if (bAddingScripted)
+	{
+		// Замовлення за сценарієм не згорає і не запізнюється, хоч би котра була година (чит часу, довгий пролог).
+		Order.ExpireHour = Order.DeadlineHour = UYosypDataLibrary::GetBalanceValue(TEXT("DayEndHour"), 26.f);
+	}
 	Order.State = EYosypOrderState::Waiting;
 	UE_LOG(LogYosyp, Log, TEXT("Order #%d: %s wants %s (arrives %.1f, on time until %.1f, expires %.1f)"),
 		Order.Id, *ClientId.ToString(), *Product.ToString(), Order.ArriveHour, Order.DeadlineHour, Order.ExpireHour);

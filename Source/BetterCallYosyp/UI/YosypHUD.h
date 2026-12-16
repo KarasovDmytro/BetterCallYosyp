@@ -23,13 +23,14 @@ public:
 	virtual void DrawHUD() override;
 
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|HUD")
-	void ToggleInventoryList() { bInventoryListVisible = !bInventoryListVisible; }
+	/** Інвентар і телефон — по черзі: відкриття одного закриває інше (плейтест: панелі накладалися). */
+	void ToggleInventoryList() { bInventoryListVisible = !bInventoryListVisible; bPhoneVisible &= !bInventoryListVisible; }
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|HUD")
 	bool IsInventoryListVisible() const { return bInventoryListVisible; }
 
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|HUD")
-	void TogglePhone() { bPhoneVisible = !bPhoneVisible; }
+	void TogglePhone() { bPhoneVisible = !bPhoneVisible; bInventoryListVisible &= !bPhoneVisible; }
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|HUD")
 	bool IsPhoneVisible() const { return bPhoneVisible; }
@@ -71,6 +72,14 @@ private:
 	void DrawPauseMenu(const AYosypCharacter& Character);
 	/** Пролог (F-08): картки виселення на чорному екрані й поточне завдання. */
 	void DrawPrologueIntro();
+	/** Лівий верхній стовпчик: рядок Row під грошима (0 — годинник, 1 — ціль, 2 — репутація, 3 — здоров'я). */
+	float StatsRowY(int32 Row) const { return 28.f + FontSize * 2.2f + Row * FontSize * 1.7f; }
+	/** Де починаються панелі зліва (інвентар, бізнес-план) — під стовпчиком показників. */
+	float LeftPanelTop() const;
+	/** Бізнес-план: поточна ціль під годинником, жарт за виконану, список на телефоні. */
+	void DrawCurrentGoal();
+	void DrawGoalCompleted();
+	void DrawBusinessPlan();
 	void DrawPrologueObjective(const AYosypCharacter& Character);
 	/** Кілька рядків тексту з переносом по словах (до MaxChars символів у рядку). Повертає висоту. */
 	float DrawWrapped(const FText& Text, FVector2D Position, const FLinearColor& Color, int32 MaxChars, bool bCentered);

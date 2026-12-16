@@ -97,6 +97,7 @@ private:
 	TArray<FYosypOrder> Orders;
 	int32 NextId = 1;
 	bool bNeedsGeneration = false;
+	bool bAddingScripted = false;
 	int32 CompletedToday = 0;
 	int32 FailedToday = 0;
 	int32 LastReceivedId = INDEX_NONE;

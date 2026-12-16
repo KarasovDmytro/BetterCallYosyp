@@ -36,4 +36,8 @@ public:
 	/** Таблиця місць проживання (рядки FYosypPropertyRow), імпортується з Data/Properties.csv. */
 	UPROPERTY(Config, EditAnywhere, Category = "Data", meta = (RequiredAssetDataTags = "RowStructure=/Script/BetterCallYosyp.YosypPropertyRow"))
 	TSoftObjectPtr<UDataTable> PropertiesTable;
+
+	/** Бізнес-план Йосипа (рядки FYosypGoalRow), імпортується з Data/Goals.csv. */
+	UPROPERTY(Config, EditAnywhere, Category = "Data", meta = (RequiredAssetDataTags = "RowStructure=/Script/BetterCallYosyp.YosypGoalRow"))
+	TSoftObjectPtr<UDataTable> GoalsTable;
 };

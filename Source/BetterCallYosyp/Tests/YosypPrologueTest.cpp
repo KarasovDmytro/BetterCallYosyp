@@ -1,6 +1,7 @@
 // Автотест пролога-навчання (F-08). Запуск: ./scripts/run-tests.sh
 
 #include "Misc/AutomationTest.h"
+#include "Tests/AutomationCommon.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -100,7 +101,8 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 	AYosypShopItem* Stall = YosypPrologueTest::FindActor<AYosypShopItem>(World, [](const AYosypShopItem& S) { return S.IsMarketStall(); });
 	AYosypShopItem* Bottles = YosypPrologueTest::FindActor<AYosypShopItem>(World, [](const AYosypShopItem& S) { return S.GetItemId() == TEXT("EmptyBottle"); });
 	AYosypBed* Bed = YosypPrologueTest::FindActor<AYosypBed>(World, [](const AYosypBed&) { return true; });
-	if (!TestNotNull(TEXT("Shack still"), Still) || !TestNotNull(TEXT("Shack fermenter"), Fermenter) || !TestNotNull(TEXT("Mykhailo"), Mykhailo)
+	// Чан з карти може бути відсутній: коли на карті є зона халупи, пролог видає його коробкою (крок 4).
+	if (!TestNotNull(TEXT("Shack still"), Still) || !TestNotNull(TEXT("Mykhailo"), Mykhailo)
 		|| !TestNotNull(TEXT("Paraska's stall"), Stall) || !TestNotNull(TEXT("Bottle shop"), Bottles))
 	{
 		return false;
@@ -195,6 +197,10 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 		Prologue->Evaluate();
 	}
 	TestEqual(TEXT("Load the fermenter"), Prologue->GetStep(), EYosypPrologueStep::LoadFermenter);
+	if (!TestNotNull(TEXT("Fermenter to load"), Fermenter))
+	{
+		return false;
+	}
 	YosypPrologueTest::PressE(*Player, Fermenter, TEXT("Sugar"), 2);
 	YosypPrologueTest::PressE(*Player, Fermenter, TEXT("Yeast"));
 	YosypPrologueTest::PressE(*Player, Fermenter, NAME_None);
@@ -239,8 +245,16 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 	YosypPrologueTest::PressE(*Player, Still, NAME_None);
 	TestEqual(TEXT("Bottled the samohon"), Inventory.CountItem(TEXT("Samohon")), 5);
 
-	// --- 8–9. Замовлення діда Михайла й торг ---
+	// --- 8–9. Замовлення діда Михайла й торг (навіть якщо чит переставив годинник за межі ранку) ---
+	Time->SetHour(12.f);
 	Prologue->Evaluate();
+	Prologue->Evaluate();
+	int32 MykhailoOrders = 0;
+	for (const FYosypOrder& Any : Orders->GetVisibleOrders())
+	{
+		MykhailoOrders += Any.IsActive() && Any.ClientId == TEXT("Mykhailo") && Any.Product == TEXT("Samohon") ? 1 : 0;
+	}
+	TestEqual(TEXT("Exactly one prologue order"), MykhailoOrders, 1);
 	TestEqual(TEXT("Deliver"), Prologue->GetStep(), EYosypPrologueStep::Deliver);
 	const FYosypOrder* Order = Orders->FindActiveOrder(TEXT("Mykhailo"));
 	TestTrue(TEXT("Mykhailo ordered samohon"), Order && Order->Product == TEXT("Samohon"));
@@ -249,6 +263,7 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 	YosypPrologueTest::PressE(*Player, Mykhailo, TEXT("Samohon"));
 	UYosypBargainComponent& Bargain = *Player->GetBargain();
 	TestTrue(TEXT("Bargain opened"), Bargain.IsOpen() && Bargain.IsForOrder());
+	TestTrue(TEXT("Scripted order is on time at noon"), Order && Orders->IsOnTime(*Order));
 	TestEqual(TEXT("Deal"), Bargain.Choose(EYosypBargainOption::Neighborly), EYosypBargainResult::Accepted);
 	Prologue->Evaluate();
 	TestEqual(TEXT("Finale"), Prologue->GetStep(), EYosypPrologueStep::Finale);
@@ -292,6 +307,45 @@ bool FYosypPrologueTest::RunTest(const FString& Parameters)
 	Inventory.Clear();
 	Orders->ExpireAll();
 	Player->SetActorLocation(PlayerStart, false, nullptr, ETeleportType::TeleportPhysics);
+	return true;
+}
+
+// Годинник стоїть і тоді, коли світ тікає сам (рушій, а не тест викликає Tick).
+DEFINE_LATENT_AUTOMATION_COMMAND_TWO_PARAMETER(FYosypCheckClockFrozen, FAutomationTestBase*, Test, float, HourBefore);
+bool FYosypCheckClockFrozen::Update()
+{
+	UWorld* World = YosypPrologueTest::GetPrologueWorld();
+	UYosypTimeSubsystem* Time = World ? UYosypTimeSubsystem::Get(World) : nullptr;
+	UYosypPrologueSubsystem* Prologue = World ? UYosypPrologueSubsystem::Get(World) : nullptr;
+	if (Time && Prologue)
+	{
+		Test->TestEqual(TEXT("Clock frozen while the engine ticks"), Time->GetHour(), HourBefore);
+		Prologue->Skip();
+		Prologue->RestoreState(EYosypPrologueStep::None);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypPrologueClockTest, "BetterCallYosyp.Prologue.ClockFrozenInGame",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FYosypPrologueClockTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = YosypPrologueTest::GetPrologueWorld();
+	UYosypPrologueSubsystem* Prologue = World ? UYosypPrologueSubsystem::Get(World) : nullptr;
+	UYosypTimeSubsystem* Time = World ? UYosypTimeSubsystem::Get(World) : nullptr;
+	if (!TestNotNull(TEXT("Prologue"), Prologue) || !TestNotNull(TEXT("Time"), Time))
+	{
+		return false;
+	}
+	Time->SetHour(7.f);
+	Prologue->Begin();
+	Prologue->AdvanceIntro();
+	Prologue->AdvanceIntro();
+	Prologue->AdvanceIntro();
+	Prologue->AdvanceIntro();
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(3.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FYosypCheckClockFrozen(this, Time->GetHour()));
 	return true;
 }
 
