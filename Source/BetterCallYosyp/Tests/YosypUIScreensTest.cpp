@@ -9,6 +9,7 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
 #include "HAL/IConsoleManager.h"
 #include "Inventory/YosypInventoryComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -18,7 +19,10 @@
 #include "Orders/YosypClient.h"
 #include "Orders/YosypOrderSubsystem.h"
 #include "Player/YosypCharacter.h"
+#include "Production/YosypFermenter.h"
 #include "Production/YosypRecipeBookSubsystem.h"
+#include "Production/YosypStill.h"
+#include "World/YosypItemPickup.h"
 #include "Tests/AutomationCommon.h"
 #include "UI/YosypHUD.h"
 #include "UnrealClient.h"
@@ -134,8 +138,70 @@ bool FYosypUIScreensTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([]
 	{
 		IConsoleManager::Get().FindConsoleVariable(TEXT("yosyp.HUD"))->Set(1, ECVF_SetByConsole);
+		for (int32 Guard = 0; Guard < 4 && HUD()->GetPhonePage() != 0; ++Guard)
+		{
+			HUD()->TogglePhone();
+		}
 		return true;
 	}));
+	// Моделі з Art/Models: обладнання в ряд, предмети ближче. Дивимося туди, де найбільше вільного місця.
+	static FVector Floor, Forward, Right;
+	Step([]
+	{
+		UWorld* World = GetScreensWorld();
+		AYosypCharacter* Player = Yosyp();
+		UYosypTimeSubsystem::Get(World)->SetHour(13.f);
+		if (TActorIterator<APlayerStart> Start(World); Start)
+		{
+			Player->SetActorLocation(Start->GetActorLocation(), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		const FVector Eye = Player->GetActorLocation() + FVector(0.f, 0.f, 60.f);
+		FHitResult Hit;
+		World->LineTraceSingleByChannel(Hit, Eye, Eye - FVector(0.f, 0.f, 500.f), ECC_Visibility, FCollisionQueryParams(NAME_None, false, Player));
+		Floor = Hit.bBlockingHit ? Hit.ImpactPoint : Player->GetActorLocation() - FVector(0.f, 0.f, 90.f);
+		float BestYaw = 0.f, BestFree = -1.f;
+		for (int32 Index = 0; Index < 16; ++Index)
+		{
+			const float Yaw = Index * 22.5f;
+			const FVector Dir = FRotator(0.f, Yaw, 0.f).Vector();
+			const bool bBlocked = World->LineTraceSingleByChannel(Hit, Eye, Eye + Dir * 900.f, ECC_Visibility, FCollisionQueryParams(NAME_None, false, Player));
+			const float Free = bBlocked ? Hit.Distance : 900.f;
+			if (Free > BestFree)
+			{
+				BestFree = Free;
+				BestYaw = Yaw;
+			}
+		}
+		Forward = FRotator(0.f, BestYaw, 0.f).Vector();
+		Right = FRotator(0.f, BestYaw + 90.f, 0.f).Vector();
+		const TCHAR* Equipment[] = {TEXT("FermenterWood"), TEXT("FermenterPlastic"), TEXT("FermenterSteel"), TEXT("StillRusty"), TEXT("StillCopper"), TEXT("StillColumn")};
+		for (int32 Index = 0; Index < 6; ++Index)
+		{
+			const FVector At = Floor + Forward * 520.f + Right * ((Index - 2.5f) * 125.f);
+			const FTransform Transform(FRotator(0.f, BestYaw + 180.f, 0.f), At);
+			AYosypEquipmentBase* Actor = Index < 3
+				? static_cast<AYosypEquipmentBase*>(World->SpawnActorDeferred<AYosypFermenter>(AYosypFermenter::StaticClass(), Transform))
+				: static_cast<AYosypEquipmentBase*>(World->SpawnActorDeferred<AYosypStill>(AYosypStill::StaticClass(), Transform));
+			Actor->SetEquipmentId(Equipment[Index]);
+			Actor->FinishSpawning(Transform);
+		}
+		const TCHAR* Items[] = {TEXT("Sugar"), TEXT("Yeast"), TEXT("EmptyBottle"), TEXT("Samohon"), TEXT("Pertsivka"), TEXT("VodkaWithSalo"),
+			TEXT("HoneyPepper"), TEXT("Khrinivka"), TEXT("Coil"), TEXT("Pillow"), TEXT("FermenterPlastic"), TEXT("StillCopper")};
+		for (int32 Index = 0; Index < 12; ++Index)
+		{
+			const FVector At = Floor + FVector(0.f, 0.f, 20.f) + Forward * (Index < 6 ? 230.f : 300.f) + Right * (((Index % 6) - 2.5f) * 45.f);
+			if (AYosypItemPickup* Pickup = World->SpawnActor<AYosypItemPickup>(At, FRotator(0.f, BestYaw + 200.f, 0.f)))
+			{
+				Pickup->Setup(Items[Index], 1);
+			}
+		}
+		Player->SetActorRotation(FRotator(0.f, BestYaw, 0.f));
+		Player->GetController()->SetControlRotation(FRotator(-12.f, BestYaw, 0.f));
+	}, TEXT("12_models"));
+	Step([]
+	{
+		Yosyp()->GetController()->SetControlRotation(FRotator(-35.f, Forward.Rotation().Yaw, 0.f));
+	}, TEXT("13_items_close"));
 	return true;
 }
 

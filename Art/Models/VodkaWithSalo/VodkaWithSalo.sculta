@@ -1,0 +1,12 @@
+# VodkaWithSalo — горілка з салом: прозора, всередині брусок сала з прошарком.
+# Z-up, метри. # pivot: center — предмет: півот у центрі (як кубик-заглушка 30 см).
+glass = revolve([(0.0, 0.0), (0.05, 0.0), (0.052, 0.01), (0.052, 0.19), (0.04, 0.225), (0.019, 0.245), (0.018, 0.285), (0.022, 0.29), (0.0, 0.29)], segs=16)
+  | mat("bottle_glass", color=(0.78, 0.92, 0.85, 0.45), roughness=0.08) | smooth(40)
+
+liquid = revolve([(0.0, 0.012), (0.046, 0.012), (0.047, 0.2), (0.032, 0.222), (0.0, 0.222)], segs=16)
+  | mat("liquid_VodkaWithSalo", color=(0.9, 0.95, 1.0, 0.5), roughness=0.1) | smooth(40)
+label = pipe(0.054, 0.05, 0.075, segs=16) | move(0, 0, 0.075) | mat("label_VodkaWithSalo", color=(0.92, 0.55, 0.62), roughness=0.9) | flat()
+stripe = pipe(0.0545, 0.05, 0.012, segs=16) | move(0, 0, 0.125) | mat("label_stripe", color=(0.95, 0.92, 0.8), roughness=0.9) | flat()
+cork = cyl(0.017, 0.03, segs=10, z0=0.28) | mat("cork", color=(0.72, 0.55, 0.36), roughness=0.95) | flat()
+salo = box(0.04, 0.03, 0.07, at=(0, 0, 0), z0=0.03) | mat("salo_white", color=(0.98, 0.96, 0.9), roughness=0.7) | flat()
+salo_meat = box(0.042, 0.032, 0.012, at=(0, 0, 0), z0=0.07) | mat("salo_meat", color=(0.85, 0.4, 0.42), roughness=0.7) | flat()

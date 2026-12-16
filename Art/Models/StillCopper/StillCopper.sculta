@@ -1,0 +1,17 @@
+# StillCopper — мідний апарат-аламбік, рівень 2: пузатий куб, шолом-купол, «лебедина шия» до бочки-холодильника.
+# Z-up, метри, півот по центру дна, «перед» по +X. Займає 2×2 клітинки (1×1 м).
+stove = box(0.48, 0.48, 0.2, at=(-0.12, -0.05, 0), z0=0.0) | bevel(vertical, 0.04)
+  | mat("stove_iron", color=(0.22, 0.22, 0.24), metallic=0.5, roughness=0.6) | flat()
+fire = box(0.02, 0.2, 0.08, at=(0.12, -0.05, 0), z0=0.05) | mat("fire_glow", color=(1.0, 0.45, 0.1), emissive=(1.0, 0.4, 0.1), emissive_strength=2.0) | flat()
+pot = revolve([(0.0, 0.0), (0.18, 0.0), (0.27, 0.08), (0.30, 0.22), (0.27, 0.38), (0.16, 0.45), (0.10, 0.47), (0.0, 0.47)], segs=20)
+  | move(-0.12, -0.05, 0.2) | mat("copper", color=(0.85, 0.45, 0.25), metallic=0.85, roughness=0.4) | smooth(40)
+helm = revolve([(0.0, 0.0), (0.12, 0.0), (0.15, 0.08), (0.12, 0.17), (0.05, 0.21), (0.0, 0.21)], segs=16)
+  | move(-0.12, -0.05, 0.66) | mat("copper", color=(0.85, 0.45, 0.25), metallic=0.85, roughness=0.4) | smooth(40)
+neck = tube([(-0.05, -0.05, 0.80), (0.08, 0.0, 0.84), (0.2, 0.12, 0.76), (0.28, 0.22, 0.62)], r=0.025)
+  | mat("copper", color=(0.85, 0.45, 0.25), metallic=0.85, roughness=0.4) | smooth(40)
+def r_b(z) = 0.15 + 0.02 * sin(pi * z / 0.55)
+barrel = revolve([(0.0, 0.0)] + [(r_b(0.55 * i / 6), 0.55 * i / 6) for i in range(7)] + [(0.0, 0.55)], segs=14) | move(0.28, 0.24, 0.0)
+  | mat("wood_barrel", color=(0.55, 0.35, 0.18), roughness=0.85) | flat()
+spout = cyl(0.015, 0.1, axis=x, segs=8, at=(0.46, 0.24, 0.12)) | mat("copper", color=(0.85, 0.45, 0.25), metallic=0.85, roughness=0.4) | flat()
+rivets = [sphere(0.012, segs=6, rings=4) | move(-0.12 + 0.30 * cos(2 * pi * i / 12), -0.05 + 0.30 * sin(2 * pi * i / 12), 0.42) for i in range(12)]
+  | mat("brass", color=(0.85, 0.66, 0.25), metallic=0.8, roughness=0.4) | flat()
