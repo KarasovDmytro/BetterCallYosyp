@@ -18,10 +18,12 @@
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypTimeSubsystem.h"
 #include "Save/YosypSaveSubsystem.h"
+#include "Player/YosypPlacementComponent.h"
 #include "EngineUtils.h"
 #include "Orders/YosypClient.h"
 #include "Orders/YosypDrinkEffectComponent.h"
 #include "Production/YosypRecipeBookSubsystem.h"
+#include "World/YosypPrologueSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YosypHUD"
 
@@ -85,6 +87,17 @@ void AYosypHUD::DrawHUD()
 	{
 		DrawPauseMenu(*Character);
 		return;
+	}
+
+	const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
+	if (Prologue && Prologue->IsShowingIntro())
+	{
+		DrawPrologueIntro();
+		return;
+	}
+	if (Prologue && Prologue->IsActive())
+	{
+		DrawPrologueObjective(*Character);
 	}
 
 	DrawInteractionPrompt(*Character, Center);
@@ -372,6 +385,13 @@ void AYosypHUD::DrawBargain(const AYosypCharacter& Character)
 
 void AYosypHUD::DrawInteractionPrompt(const AYosypCharacter& Character, const FVector2D& Center)
 {
+	const UYosypPlacementComponent* Placement = Character.GetPlacement();
+	if (Placement && Placement->IsPlacing())
+	{
+		DrawLine(Placement->GetPrompt(), Center + FVector2D(0.f, 24.f),
+			Placement->IsPlacementValid() ? TextColor : FLinearColor(1.f, 0.45f, 0.35f), /*bCentered*/ true);
+		return;
+	}
 	const UYosypInteractionComponent* Interaction = Character.GetInteractionComponent();
 	if (Interaction && Interaction->GetFocusedActor())
 	{
@@ -468,13 +488,89 @@ void AYosypHUD::DrawPauseMenu(const AYosypCharacter& Character)
 		Character.IsNewGamePending() ? FLinearColor(1.f, 0.45f, 0.35f) : TextColor, true);
 	Y += Step;
 	DrawLine(LOCTEXT("PauseQuit", "[4]  Зберегти й вийти"), FVector2D(X, Y), TextColor, true);
-	Y += Step * 1.5f;
+	Y += Step;
+	if (UYosypPrologueSubsystem::IsRunning(this))
+	{
+		DrawLine(LOCTEXT("PauseSkipPrologue", "[5]  Пропустити навчання"), FVector2D(X, Y), TextColor, true);
+		Y += Step;
+	}
+	Y += Step * 0.5f;
 	if (!Character.GetPauseMenuMessage().IsEmpty())
 	{
 		DrawLine(Character.GetPauseMenuMessage(), FVector2D(X, Y), HighlightColor, true);
 		Y += Step;
 	}
 	DrawLine(LOCTEXT("PauseAutosave", "Гра зберігається сама на початку кожного дня."), FVector2D(X, Y), FLinearColor(0.6f, 0.6f, 0.6f), true);
+}
+
+float AYosypHUD::DrawWrapped(const FText& Text, FVector2D Position, const FLinearColor& Color, int32 MaxChars, bool bCentered)
+{
+	TArray<FString> Words;
+	Text.ToString().ParseIntoArray(Words, TEXT(" "));
+	TArray<FString> Lines;
+	FString Line;
+	for (const FString& Word : Words)
+	{
+		if (!Line.IsEmpty() && Line.Len() + 1 + Word.Len() > MaxChars)
+		{
+			Lines.Add(Line);
+			Line.Reset();
+		}
+		Line += Line.IsEmpty() ? Word : TEXT(" ") + Word;
+	}
+	if (!Line.IsEmpty())
+	{
+		Lines.Add(Line);
+	}
+	const float LineHeight = FontSize * 1.5f;
+	for (int32 Index = 0; Index < Lines.Num(); ++Index)
+	{
+		DrawLine(FText::FromString(Lines[Index]), Position + FVector2D(0.f, Index * LineHeight), Color, bCentered);
+	}
+	return Lines.Num() * LineHeight;
+}
+
+void AYosypHUD::DrawPrologueIntro()
+{
+	const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
+	FCanvasTileItem Backdrop(FVector2D::ZeroVector, FVector2D(Canvas->ClipX, Canvas->ClipY), FLinearColor::Black);
+	Canvas->DrawItem(Backdrop);
+	const float X = Canvas->ClipX * 0.5f;
+	float Y = Canvas->ClipY * 0.38f;
+	Y += DrawWrapped(Prologue->GetIntroCard(), FVector2D(X, Y), TextColor, 60, true);
+	Y += FontSize * 2.f;
+	DrawLine(FText::Format(LOCTEXT("IntroNext", "[E] далі   ({0}/{1})"), Prologue->GetIntroCardIndex() + 1, Prologue->GetIntroCardCount()),
+		FVector2D(X, Y), HighlightColor, true);
+	DrawLine(LOCTEXT("IntroSkip", "[Esc / P] меню — там навчання можна пропустити"),
+		FVector2D(X, Canvas->ClipY - FontSize * 3.f), FLinearColor(0.5f, 0.5f, 0.5f), true);
+}
+
+void AYosypHUD::DrawPrologueObjective(const AYosypCharacter& Character)
+{
+	const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
+	FText Objective = Prologue->GetObjective();
+	if (Objective.IsEmpty())
+	{
+		return;
+	}
+	if (const AActor* Target = Prologue->GetObjectiveTarget())
+	{
+		const int32 Meters = FMath::RoundToInt(FVector::Dist(Target->GetActorLocation(), Character.GetActorLocation()) / 100.f);
+		if (Meters >= 3)
+		{
+			Objective = FText::Format(LOCTEXT("ObjectiveDistance", "{0}   ({1} м)"), Objective, Meters);
+		}
+	}
+	const float Width = FMath::Min(Canvas->ClipX - 40.f, 900.f);
+	const FVector2D Origin((Canvas->ClipX - Width) * 0.5f, 70.f);
+	DrawPanel(Origin, FVector2D(Width, FontSize * 5.5f));
+	DrawLine(LOCTEXT("ObjectiveTitle", "Навчання"), Origin + FVector2D(Width * 0.5f, 8.f), HighlightColor, true);
+	DrawWrapped(Objective, Origin + FVector2D(Width * 0.5f, 8.f + FontSize * 1.6f), TextColor, 80, true);
+	const FText Message = Prologue->GetMessage();
+	if (!Message.IsEmpty())
+	{
+		DrawLine(Message, FVector2D(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.36f), HighlightColor, true);
+	}
 }
 
 void AYosypHUD::DrawDaySummary()

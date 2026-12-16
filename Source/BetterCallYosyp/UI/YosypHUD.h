@@ -69,6 +69,11 @@ private:
 	void DrawBargain(const AYosypCharacter& Character);
 	void DrawDaySummary();
 	void DrawPauseMenu(const AYosypCharacter& Character);
+	/** Пролог (F-08): картки виселення на чорному екрані й поточне завдання. */
+	void DrawPrologueIntro();
+	void DrawPrologueObjective(const AYosypCharacter& Character);
+	/** Кілька рядків тексту з переносом по словах (до MaxChars символів у рядку). Повертає висоту. */
+	float DrawWrapped(const FText& Text, FVector2D Position, const FLinearColor& Color, int32 MaxChars, bool bCentered);
 	void DrawPanel(FVector2D Origin, FVector2D Size);
 	void DrawBar(FVector2D Origin, FVector2D Size, float Fraction, const FLinearColor& Color);
 	void DrawHealth(const AYosypCharacter& Character);

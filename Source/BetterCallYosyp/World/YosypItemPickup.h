@@ -24,6 +24,11 @@ public:
 	virtual bool CanInteract_Implementation(APawn* Interactor) const override;
 	virtual void Interact_Implementation(APawn* Interactor) override;
 
+	/** Налаштувати створений у грі предмет (пролог). */
+	void Setup(FName InItemId, int32 InCount) { ItemId = InItemId; Count = InCount; }
+
+	FName GetItemId() const { return ItemId; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UStaticMeshComponent> Mesh;

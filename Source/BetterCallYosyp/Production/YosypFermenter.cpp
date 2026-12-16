@@ -26,6 +26,7 @@ AYosypFermenter::AYosypFermenter()
 	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 50.f));
 
 	DisplayName = LOCTEXT("DefaultName", "Чан");
+	EquipmentId = TEXT("FermenterWood");
 }
 
 void AYosypFermenter::BeginPlay()
@@ -34,19 +35,32 @@ void AYosypFermenter::BeginPlay()
 
 	if (!Still)
 	{
-		float BestDistSq = TNumericLimits<float>::Max();
-		for (TActorIterator<AYosypStill> It(GetWorld()); It; ++It)
-		{
-			const float DistSq = FVector::DistSquared(It->GetActorLocation(), GetActorLocation());
-			if (DistSq < BestDistSq)
-			{
-				BestDistSq = DistSq;
-				Still = *It;
-			}
-		}
-		UE_CLOG(!Still, LogYosyp, Warning, TEXT("%s: no still on the level, fermented braga will wait"), *GetName());
+		Still = FindNearbyStill();
 	}
 	SetState(State);
+}
+
+AYosypStill* AYosypFermenter::FindNearbyStill() const
+{
+	// F-07: брага йде в апарат поруч (у тому ж приміщенні); вільний апарат — у пріоритеті.
+	const float Range = UYosypDataLibrary::GetBalanceValue(TEXT("EquipmentLinkRange"), 600.f);
+	AYosypStill* Best = nullptr;
+	float BestScore = TNumericLimits<float>::Max();
+	for (TActorIterator<AYosypStill> It(GetWorld()); It; ++It)
+	{
+		const float Dist = FVector::Dist(It->GetActorLocation(), GetActorLocation());
+		if (Dist > Range || !IsValid(*It))
+		{
+			continue;
+		}
+		const float Score = Dist + (It->CanAcceptBatch() ? 0.f : Range * 2.f);
+		if (Score < BestScore)
+		{
+			BestScore = Score;
+			Best = *It;
+		}
+	}
+	return Best;
 }
 
 void AYosypFermenter::SetState(EYosypFermenterState NewState)
@@ -107,7 +121,9 @@ FText AYosypFermenter::GetInteractionPrompt_Implementation(APawn* Interactor) co
 		return FText::Format(LOCTEXT("Fermenting", "{0}: брага бродить, ще {1}"),
 			DisplayName, FormatSeconds(GetTimerRemaining(FermentTimer)));
 	case EYosypFermenterState::WaitingForStill:
-		return FText::Format(LOCTEXT("Waiting", "{0}: брага готова, чекає на вільний апарат"), DisplayName);
+		return IsValid(Still)
+			? FText::Format(LOCTEXT("Waiting", "{0}: брага готова, чекає на вільний апарат"), DisplayName)
+			: FText::Format(LOCTEXT("NoStill", "{0}: брага готова, але поруч немає апарата"), DisplayName);
 	default:
 		break;
 	}
@@ -139,7 +155,7 @@ FText AYosypFermenter::GetInteractionPrompt_Implementation(APawn* Interactor) co
 	{
 		return FText::Format(LOCTEXT("TakeBack", "Невідома суміш, забрати назад  (у чані: {0})"), DescribeContents());
 	}
-	return FText::Format(LOCTEXT("Empty", "{0}: порожній — візьми інгредієнт у руку"), DisplayName);
+	return FText::Format(LOCTEXT("Empty", "{0}: порожній — візьми інгредієнт у руку   [R] забрати"), DisplayName);
 }
 
 void AYosypFermenter::Interact_Implementation(APawn* Interactor)
@@ -158,17 +174,17 @@ void AYosypFermenter::Interact_Implementation(APawn* Interactor)
 
 	case EAction::StartFermentation:
 	{
-		// F-01.5: якість = база + «щедра порція» (обладнання додасться з F-07). F-02: перша вдала варка відкриває рецепт.
+		// F-01.5: якість = база + чан (F-07) + «щедра порція»; апарат додасть свій бонус. F-02: перша вдала варка відкриває рецепт.
 		bool bGenerous = false;
 		UYosypDataLibrary::FindRecipeForBatch(Contents, &BatchRecipe, &bGenerous);
-		BatchQuality = UYosypDataLibrary::GetEffectiveQuality(UYosypDataLibrary::GetEffectiveQuality(0)
+		BatchQuality = UYosypDataLibrary::GetEffectiveQuality(UYosypDataLibrary::GetEffectiveQuality(0) + GetQualityBonus()
 			+ (bGenerous ? FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("QualityGenerousBonus"), 1.f)) : 0));
 		if (UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this))
 		{
 			Book->Discover(BatchRecipe);
 		}
 		Contents.Reset();
-		const float Duration = UYosypDataLibrary::GetBalanceValue(TEXT("FermentationSeconds"), 120.f);
+		const float Duration = UYosypDataLibrary::GetBalanceValue(TEXT("FermentationSeconds"), 120.f) / GetSpeedMultiplier();
 		GetWorldTimerManager().SetTimer(FermentTimer, this, &AYosypFermenter::FinishFermentation, FMath::Max(0.1f, Duration));
 		SetState(EYosypFermenterState::Fermenting);
 		UE_LOG(LogYosyp, Log, TEXT("%s: fermenting %s for %.0f s"), *GetName(), *BatchRecipe.ToString(), Duration);
@@ -209,7 +225,15 @@ void AYosypFermenter::TryTransferToStill()
 	{
 		return;
 	}
-	if (Still && Still->StartDistillation(BatchRecipe, BatchQuality))
+	// Апарат могли забрати чи поставити новий (F-07): шукаємо, якщо з'єднаного немає або він зайнятий.
+	if (!IsValid(Still) || !Still->CanAcceptBatch())
+	{
+		if (AYosypStill* Nearby = FindNearbyStill())
+		{
+			Still = Nearby;
+		}
+	}
+	if (IsValid(Still) && Still->StartDistillation(BatchRecipe, BatchQuality))
 	{
 		BatchRecipe = NAME_None;
 		BatchQuality = 0;

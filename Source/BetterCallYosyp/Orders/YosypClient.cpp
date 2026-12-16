@@ -16,6 +16,7 @@
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypTimeSubsystem.h"
+#include "World/YosypPrologueSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YosypClient"
 
@@ -159,6 +160,10 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 	{
 		return FText::Format(LOCTEXT("Aggressive", "{0} лізе битися! [ЛКМ] — дати здачі"), Name);
 	}
+	if (const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this); Prologue && !Prologue->IsTradeAllowed(ClientId))
+	{
+		return FText::Format(LOCTEXT("PrologueBusy", "{0}: «Не зараз, синку»"), Name);
+	}
 	if (!IsUnlocked())
 	{
 		return FText::Format(LOCTEXT("Locked", "{0} тебе ще не знає (потрібна репутація {1})"), Name, GetMinReputation());
@@ -207,6 +212,10 @@ void AYosypClient::Interact_Implementation(APawn* Interactor)
 {
 	UYosypBargainComponent* Bargain = Interactor ? Interactor->FindComponentByClass<UYosypBargainComponent>() : nullptr;
 	if (!Bargain || !bPresent || bAggressive)
+	{
+		return;
+	}
+	if (const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this); Prologue && !Prologue->IsTradeAllowed(ClientId))
 	{
 		return;
 	}
@@ -259,7 +268,7 @@ bool AYosypClient::TryBecomeAggressive(APawn* Target, float Chance, float Roll)
 
 void AYosypClient::BecomeAggressive(APawn* Target)
 {
-	if (!Target || bAggressive)
+	if (!Target || bAggressive || UYosypPrologueSubsystem::IsRunning(this))
 	{
 		return;
 	}
@@ -295,7 +304,7 @@ bool AYosypClient::TryAttack()
 
 void AYosypClient::ReceivePunch(APawn* Attacker)
 {
-	if (!bPresent || !Attacker)
+	if (!bPresent || !Attacker || UYosypPrologueSubsystem::IsRunning(this))
 	{
 		return;
 	}

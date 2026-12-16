@@ -16,3 +16,10 @@ VodkaWithSalo,Горілка з салом,Product,10,0,90
 HoneyPepper,Медова з перцем,Product,10,0,110
 Khrinivka,Хрінівка,Product,10,0,80
 Pillow,Подушка,Misc,1,0,0
+FermenterWood,Дерев'яна діжка (чан),Equipment,1,0,0
+FermenterPlastic,Пластикова бочка (чан),Equipment,1,600,0
+FermenterSteel,Чан з нержавійки,Equipment,1,2000,0
+StillRusty,Іржавий апарат,Equipment,1,0,0
+StillCopper,Мідний апарат,Equipment,1,900,0
+StillColumn,Колонний апарат,Equipment,1,3000,0
+Coil,Змійовик,Misc,1,0,0

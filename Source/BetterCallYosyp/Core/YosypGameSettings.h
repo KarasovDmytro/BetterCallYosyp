@@ -28,4 +28,12 @@ public:
 	/** Таблиця архетипів клієнтів (рядки FYosypClientRow), імпортується з Data/Clients.csv. */
 	UPROPERTY(Config, EditAnywhere, Category = "Data", meta = (RequiredAssetDataTags = "RowStructure=/Script/BetterCallYosyp.YosypClientRow"))
 	TSoftObjectPtr<UDataTable> ClientsTable;
+
+	/** Таблиця обладнання (рядки FYosypEquipmentRow), імпортується з Data/Equipment.csv. */
+	UPROPERTY(Config, EditAnywhere, Category = "Data", meta = (RequiredAssetDataTags = "RowStructure=/Script/BetterCallYosyp.YosypEquipmentRow"))
+	TSoftObjectPtr<UDataTable> EquipmentTable;
+
+	/** Таблиця місць проживання (рядки FYosypPropertyRow), імпортується з Data/Properties.csv. */
+	UPROPERTY(Config, EditAnywhere, Category = "Data", meta = (RequiredAssetDataTags = "RowStructure=/Script/BetterCallYosyp.YosypPropertyRow"))
+	TSoftObjectPtr<UDataTable> PropertiesTable;
 };

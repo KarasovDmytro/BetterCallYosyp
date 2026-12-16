@@ -16,8 +16,11 @@
 #include "Police/YosypPoliceSubsystem.h"
 #include "Production/YosypEquipmentBase.h"
 #include "Production/YosypRecipeBookSubsystem.h"
+#include "Player/YosypPlacementComponent.h"
+#include "World/YosypPropertySubsystem.h"
 #include "Save/YosypSaveGame.h"
 #include "World/YosypTimeSubsystem.h"
+#include "World/YosypPrologueSubsystem.h"
 
 UYosypSaveSubsystem* UYosypSaveSubsystem::Get(const UObject* WorldContext)
 {
@@ -123,10 +126,22 @@ bool UYosypSaveSubsystem::SaveGame()
 	{
 		Save->KnownRecipes = Book->GetKnownRecipes();
 	}
+	if (const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this))
+	{
+		Save->PrologueStep = static_cast<uint8>(Prologue->GetStep());
+	}
+	if (const UYosypPropertySubsystem* Properties = UYosypPropertySubsystem::Get(this))
+	{
+		Save->OwnedProperties = Properties->GetOwned();
+		Save->RemovedLevelEquipment = Properties->GetRemovedLevelEquipment();
+	}
 	for (TActorIterator<AYosypEquipmentBase> It(GetWorld()); It; ++It)
 	{
 		FYosypEquipmentSave& Entry = Save->Equipment.AddDefaulted_GetRef();
 		Entry.ActorName = It->GetFName();
+		Entry.bPlacedByPlayer = It->IsPlacedByPlayer();
+		Entry.EquipmentId = It->GetEquipmentId();
+		Entry.Transform = It->GetActorTransform();
 		It->WriteSave(Entry);
 	}
 
@@ -186,10 +201,42 @@ bool UYosypSaveSubsystem::LoadGame()
 	{
 		Book->RestoreState(Save->KnownRecipes);
 	}
+	if (UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this))
+	{
+		Prologue->RestoreState(static_cast<EYosypPrologueStep>(FMath::Min<uint8>(Save->PrologueStep, static_cast<uint8>(EYosypPrologueStep::Done))));
+	}
+	// F-07: власність; обладнання з карти, яке забрали, прибираємо; поставлене гравцем створюємо заново.
+	TArray<FName> Removed;
+	if (UYosypPropertySubsystem* Properties = UYosypPropertySubsystem::Get(this))
+	{
+		Properties->RestoreState(Save->OwnedProperties, Save->RemovedLevelEquipment);
+		Removed = Properties->GetRemovedLevelEquipment();
+	}
+	for (TActorIterator<AYosypEquipmentBase> It(GetWorld()); It; ++It)
+	{
+		if (It->IsPlacedByPlayer() || Removed.Contains(It->GetFName()))
+		{
+			It->Destroy();
+		}
+	}
+	for (const FYosypEquipmentSave& Entry : Save->Equipment)
+	{
+		if (Entry.bPlacedByPlayer)
+		{
+			if (AYosypEquipmentBase* Spawned = UYosypPlacementComponent::SpawnEquipment(GetWorld(), Entry.EquipmentId, Entry.Transform))
+			{
+				Spawned->ReadSave(Entry);
+			}
+		}
+	}
 	for (TActorIterator<AYosypEquipmentBase> It(GetWorld()); It; ++It)
 	{
 		const FName Name = It->GetFName();
-		if (const FYosypEquipmentSave* Entry = Save->Equipment.FindByPredicate([Name](const FYosypEquipmentSave& E) { return E.ActorName == Name; }))
+		if (It->IsPlacedByPlayer() || !IsValid(*It))
+		{
+			continue;
+		}
+		if (const FYosypEquipmentSave* Entry = Save->Equipment.FindByPredicate([Name](const FYosypEquipmentSave& E) { return !E.bPlacedByPlayer && E.ActorName == Name; }))
 		{
 			It->ReadSave(*Entry);
 		}

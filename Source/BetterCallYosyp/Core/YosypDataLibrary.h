@@ -4,6 +4,7 @@
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Inventory/YosypItemTypes.h"
 #include "Orders/YosypClientTypes.h"
+#include "Production/YosypEquipmentTypes.h"
 #include "YosypDataLibrary.generated.h"
 
 /** Доступ до таблиць даних гри (предмети, баланс) з C++ і Blueprint. */
@@ -63,6 +64,18 @@ public:
 	static const FYosypRecipeRow* FindRecipe(FName RecipeId);
 
 	static const FYosypClientRow* FindClient(FName ClientId);
+
+	/** Обладнання (F-07) за ID; nullptr, якщо такого немає. */
+	static const FYosypEquipmentRow* FindEquipment(FName EquipmentId);
+
+	/** Місце проживання (F-07) за ID. */
+	static const FYosypPropertyRow* FindProperty(FName PropertyId);
+
+	UFUNCTION()
+	static TArray<FName> GetAllEquipmentIds();
+
+	UFUNCTION()
+	static TArray<FName> GetAllPropertyIds();
 
 	/** Максимальна сума за пляшку для рівня бюджету (BudgetLow/Medium/High у Data/Balance.csv). */
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Data")
