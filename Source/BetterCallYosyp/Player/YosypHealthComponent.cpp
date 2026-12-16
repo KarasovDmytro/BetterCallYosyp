@@ -41,3 +41,10 @@ void UYosypHealthComponent::RestoreFull()
 		OnHealthChanged.Broadcast(Health, Health - Old);
 	}
 }
+
+void UYosypHealthComponent::RestoreState(int32 InHealth)
+{
+	const int32 Old = Health;
+	Health = FMath::Clamp(InHealth, 1, MaxHealth);
+	OnHealthChanged.Broadcast(Health, Health - Old);
+}

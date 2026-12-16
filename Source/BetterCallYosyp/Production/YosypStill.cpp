@@ -143,4 +143,27 @@ void AYosypStill::Interact_Implementation(APawn* Interactor)
 	}
 }
 
+void AYosypStill::WriteSave(FYosypEquipmentSave& Out) const
+{
+	Out.State = static_cast<uint8>(State);
+	Out.Batch = Product;
+	Out.Bottles = BottlesLeft;
+	Out.Quality = Quality;
+	Out.TimerRemaining = GetTimerRemaining(DistillTimer);
+}
+
+void AYosypStill::ReadSave(const FYosypEquipmentSave& In)
+{
+	GetWorldTimerManager().ClearTimer(DistillTimer);
+	Product = In.Batch;
+	BottlesLeft = In.Bottles;
+	Quality = In.Quality;
+	const EYosypStillState Saved = static_cast<EYosypStillState>(FMath::Min<uint8>(In.State, static_cast<uint8>(EYosypStillState::ReadyToBottle)));
+	SetState(Saved);
+	if (Saved == EYosypStillState::Distilling)
+	{
+		GetWorldTimerManager().SetTimer(DistillTimer, this, &AYosypStill::FinishDistillation, FMath::Max(0.1f, In.TimerRemaining));
+	}
+}
+
 #undef LOCTEXT_NAMESPACE

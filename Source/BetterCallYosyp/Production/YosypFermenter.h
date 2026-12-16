@@ -41,6 +41,8 @@ public:
 	virtual FText GetInteractionPrompt_Implementation(APawn* Interactor) const override;
 	virtual void Interact_Implementation(APawn* Interactor) override;
 	virtual void FinishTimerNow() override;
+	virtual void WriteSave(FYosypEquipmentSave& Out) const override;
+	virtual void ReadSave(const FYosypEquipmentSave& In) override;
 
 protected:
 	virtual void BeginPlay() override;

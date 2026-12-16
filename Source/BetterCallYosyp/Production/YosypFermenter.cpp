@@ -212,4 +212,30 @@ void AYosypFermenter::FinishTimerNow()
 	}
 }
 
+void AYosypFermenter::WriteSave(FYosypEquipmentSave& Out) const
+{
+	Out.State = static_cast<uint8>(State);
+	Out.Contents = Contents;
+	Out.Batch = BatchRecipe;
+	Out.TimerRemaining = GetTimerRemaining(FermentTimer);
+}
+
+void AYosypFermenter::ReadSave(const FYosypEquipmentSave& In)
+{
+	GetWorldTimerManager().ClearTimer(FermentTimer);
+	GetWorldTimerManager().ClearTimer(RetryTransferTimer);
+	Contents = In.Contents;
+	BatchRecipe = In.Batch;
+	const EYosypFermenterState Saved = static_cast<EYosypFermenterState>(FMath::Min<uint8>(In.State, static_cast<uint8>(EYosypFermenterState::WaitingForStill)));
+	SetState(Saved);
+	if (Saved == EYosypFermenterState::Fermenting)
+	{
+		GetWorldTimerManager().SetTimer(FermentTimer, this, &AYosypFermenter::FinishFermentation, FMath::Max(0.1f, In.TimerRemaining));
+	}
+	else if (Saved == EYosypFermenterState::WaitingForStill)
+	{
+		TryTransferToStill();
+	}
+}
+
 #undef LOCTEXT_NAMESPACE

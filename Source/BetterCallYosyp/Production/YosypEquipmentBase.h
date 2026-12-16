@@ -6,6 +6,38 @@
 #include "YosypEquipmentBase.generated.h"
 
 class UMaterialInstanceDynamic;
+
+/** Стан одиниці обладнання у збереженні (F-09). Поля спільні для чана й апарата; кожен бере свої. */
+USTRUCT(BlueprintType)
+struct BETTERCALLYOSYP_API FYosypEquipmentSave
+{
+	GENERATED_BODY()
+
+	/** Ім'я актора на рівні — ключ, за яким стан повертається на місце. */
+	UPROPERTY()
+	FName ActorName;
+
+	UPROPERTY()
+	uint8 State = 0;
+
+	UPROPERTY()
+	TMap<FName, int32> Contents;
+
+	/** Рецепт (чан) або напій (апарат). */
+	UPROPERTY()
+	FName Batch;
+
+	UPROPERTY()
+	int32 Bottles = 0;
+
+	UPROPERTY()
+	int32 Quality = 0;
+
+	/** Скільки секунд лишалося до кінця бродіння чи перегону. */
+	UPROPERTY()
+	float TimerRemaining = 0.f;
+};
+
 class UStaticMeshComponent;
 
 /**
@@ -23,6 +55,12 @@ public:
 
 	/** Миттєво завершити поточний таймер (бродіння чи перегін): за ніч, чит YosypFinishProduction, тести. */
 	virtual void FinishTimerNow() {}
+
+	/** Записати стан у збереження. ActorName заповнює той, хто зберігає. */
+	virtual void WriteSave(FYosypEquipmentSave& Out) const {}
+
+	/** Відновити стан зі збереження. */
+	virtual void ReadSave(const FYosypEquipmentSave& In) {}
 
 	/** Завершити все виробництво на рівні: чан віддає брагу в апарат, апарат доганяє (за ніч). */
 	static void FinishAllInWorld(UWorld* World);

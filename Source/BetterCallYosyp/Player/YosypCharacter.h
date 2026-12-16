@@ -58,6 +58,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Combat")
 	AActor* Punch();
 
+	/** Меню паузи (F-09): Esc або P. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Menu")
+	bool IsPauseMenuOpen() const { return bPauseMenuOpen; }
+
+	/** Чи чекає «Нова гра» на повторне натискання. */
+	bool IsNewGamePending() const { return bConfirmNewGame; }
+
+	/** Остання відповідь меню («Збережено» тощо). */
+	const FText& GetPauseMenuMessage() const { return PauseMenuMessage; }
+
+	UFUNCTION(BlueprintCallable, Category = "Yosyp|Menu")
+	void TogglePauseMenu();
+
+	/** Пункт меню паузи 1–4. */
+	UFUNCTION(BlueprintCallable, Category = "Yosyp|Menu")
+	void ChoosePauseOption(int32 Option);
+
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Camera")
 	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
 
@@ -137,6 +154,14 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> BargainGreedyAction;
 
+	/** Esc / P: меню паузи. */
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> PauseAction;
+
+	/** Клавіша 4: четвертий пункт меню паузи (1–3 — ті самі клавіші, що й торг). */
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> MenuOption4Action;
+
 private:
 	/** Створює відсутні Input Actions і Mapping Context з розкладкою GDD 4.3. */
 	void EnsureDefaultInput();
@@ -155,9 +180,13 @@ private:
 	void ChooseFair();
 	void ChooseGreedy();
 	void DoPunch();
+	void ChooseMenuOption4();
 
 	UFUNCTION()
 	void HandleHealthDepleted(EYosypDamageSource Source);
 
 	float LastPunchTime = -1000.f;
+	bool bPauseMenuOpen = false;
+	bool bConfirmNewGame = false;
+	FText PauseMenuMessage;
 };

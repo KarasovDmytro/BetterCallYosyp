@@ -72,6 +72,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Time")
 	void StartNextDay();
 
+	/** Відновити зі збереження (F-09): день і година. */
+	void RestoreState(int32 InDay, float InHour);
+
 	/** Перевести годинник (тести, чити). Години до DayStartHour вважаються ніччю того ж дня. */
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Time")
 	void SetHour(float NewHour);

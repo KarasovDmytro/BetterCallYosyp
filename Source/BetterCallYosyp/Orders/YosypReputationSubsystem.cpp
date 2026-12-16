@@ -19,7 +19,7 @@ void UYosypReputationSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
 	MaxReputation = FMath::Max(1, FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("ReputationMax"), 100.f)));
-	// TODO(F-09): брати збережене значення.
+	// Збережене значення підставляє UYosypSaveSubsystem після старту.
 	Reputation = FMath::Clamp(FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("ReputationStart"), 10.f)), 0, MaxReputation);
 	DeltaToday = 0;
 }
@@ -45,4 +45,12 @@ void UYosypReputationSubsystem::AddFromBalance(FName BalanceKey, const FString& 
 void UYosypReputationSubsystem::SetReputation(int32 NewReputation)
 {
 	AddReputation(NewReputation - Reputation, TEXT("set"));
+}
+
+void UYosypReputationSubsystem::RestoreState(int32 InReputation, int32 InDeltaToday)
+{
+	const int32 Old = Reputation;
+	Reputation = FMath::Clamp(InReputation, 0, MaxReputation);
+	DeltaToday = InDeltaToday;
+	OnReputationChanged.Broadcast(Reputation, Reputation - Old);
 }

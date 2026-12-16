@@ -50,3 +50,12 @@ int32 UYosypWalletComponent::TakeShare(float Share)
 	SetMoney(Money - Taken);
 	return Taken;
 }
+
+void UYosypWalletComponent::RestoreState(int32 InMoney, int32 InEarnedToday, int32 InSpentToday)
+{
+	const int32 Delta = FMath::Max(0, InMoney) - Money;
+	Money = FMath::Max(0, InMoney);
+	EarnedToday = FMath::Max(0, InEarnedToday);
+	SpentToday = FMath::Max(0, InSpentToday);
+	OnMoneyChanged.Broadcast(Money, Delta);
+}
