@@ -25,6 +25,9 @@ MI_ACCENT_RED = "/Game/Materials/MI_AccentRed"
 MI_ACCENT_BLUE = "/Game/Materials/MI_AccentBlue"
 MI_ACCENT_AMBER = "/Game/Materials/MI_AccentAmber"
 MI_LAMP_GLOW = "/Game/Materials/MI_LampGlow"
+MI_SKIN = "/Game/Materials/MI_Skin"
+MI_FABRIC_CREAM = "/Game/Materials/MI_FabricCream"
+MI_GLASS_BOTTLE = "/Game/Materials/MI_GlassBottle"
 
 GRID = "/Engine/EngineMaterials/WorldGridMaterial"
 BASIC_MAT = "/Engine/BasicShapes/BasicShapeMaterial"
@@ -73,11 +76,11 @@ def all_by_label():
     return {a.get_actor_label(): a for a in actors.get_all_level_actors()}
 
 
-def spawn(cls, loc, yaw=0.0, pitch=0.0, label=None, folder=None):
+def spawn(cls, loc, yaw=0.0, pitch=0.0, roll=0.0, label=None, folder=None):
     actor = actors.spawn_actor_from_class(
         cls,
         unreal.Vector(*loc),
-        unreal.Rotator(roll=0.0, pitch=pitch, yaw=yaw),
+        unreal.Rotator(roll=roll, pitch=pitch, yaw=yaw),
     )
     if not actor:
         fail("cannot spawn %s (%s)" % (cls, label))
@@ -88,8 +91,8 @@ def spawn(cls, loc, yaw=0.0, pitch=0.0, label=None, folder=None):
     return actor
 
 
-def block(label, loc, size_cm, mat=GRID, folder="Greybox/District", collision=True, yaw=0.0):
-    actor = spawn(unreal.StaticMeshActor, loc, yaw=yaw, label=label, folder=folder)
+def block(label, loc, size_cm, mat=GRID, folder="Greybox/District", collision=True, yaw=0.0, pitch=0.0, roll=0.0):
+    actor = spawn(unreal.StaticMeshActor, loc, yaw=yaw, pitch=pitch, roll=roll, label=label, folder=folder)
     comp = actor.static_mesh_component
     comp.set_static_mesh(unreal.load_asset(CUBE))
     comp.set_material(0, unreal.load_asset(mat))
@@ -101,8 +104,8 @@ def block(label, loc, size_cm, mat=GRID, folder="Greybox/District", collision=Tr
     return actor
 
 
-def cylinder(label, loc, radius_cm, height_cm, mat=GRID, folder="Greybox/District", collision=True):
-    actor = spawn(unreal.StaticMeshActor, loc, label=label, folder=folder)
+def cylinder(label, loc, radius_cm, height_cm, mat=GRID, folder="Greybox/District", collision=True, yaw=0.0, pitch=0.0, roll=0.0):
+    actor = spawn(unreal.StaticMeshActor, loc, yaw=yaw, pitch=pitch, roll=roll, label=label, folder=folder)
     comp = actor.static_mesh_component
     comp.set_static_mesh(unreal.load_asset(CYLINDER))
     comp.set_material(0, unreal.load_asset(mat))
@@ -141,45 +144,47 @@ def ensure_materials():
 
     if assets.does_asset_exist(MAT_MASTER):
         master_mat = unreal.load_asset(MAT_MASTER)
+        if not master_mat:
+            fail("cannot load " + MAT_MASTER)
     else:
         master_mat = asset_tools.create_asset(
             "M_LowPolyMaster", MAT_DIR, unreal.Material, unreal.MaterialFactoryNew()
         )
-    if not master_mat:
-        fail("cannot create or load " + MAT_MASTER)
+        if not master_mat:
+            fail("cannot create " + MAT_MASTER)
 
-    mel.delete_all_material_expressions(master_mat)
+        mel.delete_all_material_expressions(master_mat)
 
-    base_expr = mel.create_material_expression(
-        master_mat, unreal.MaterialExpressionVectorParameter, -320, -180
-    )
-    base_expr.set_editor_property("parameter_name", "BaseColor")
-    base_expr.set_editor_property("default_value", unreal.LinearColor(0.5, 0.5, 0.5, 1.0))
-    mel.connect_material_property(base_expr, "", unreal.MaterialProperty.MP_BASE_COLOR)
+        base_expr = mel.create_material_expression(
+            master_mat, unreal.MaterialExpressionVectorParameter, -320, -180
+        )
+        base_expr.set_editor_property("parameter_name", "BaseColor")
+        base_expr.set_editor_property("default_value", unreal.LinearColor(0.5, 0.5, 0.5, 1.0))
+        mel.connect_material_property(base_expr, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
-    rough_expr = mel.create_material_expression(
-        master_mat, unreal.MaterialExpressionScalarParameter, -320, 0
-    )
-    rough_expr.set_editor_property("parameter_name", "Roughness")
-    rough_expr.set_editor_property("default_value", 0.85)
-    mel.connect_material_property(rough_expr, "", unreal.MaterialProperty.MP_ROUGHNESS)
+        rough_expr = mel.create_material_expression(
+            master_mat, unreal.MaterialExpressionScalarParameter, -320, 0
+        )
+        rough_expr.set_editor_property("parameter_name", "Roughness")
+        rough_expr.set_editor_property("default_value", 0.85)
+        mel.connect_material_property(rough_expr, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
-    metal_expr = mel.create_material_expression(
-        master_mat, unreal.MaterialExpressionScalarParameter, -320, 120
-    )
-    metal_expr.set_editor_property("parameter_name", "Metallic")
-    metal_expr.set_editor_property("default_value", 0.0)
-    mel.connect_material_property(metal_expr, "", unreal.MaterialProperty.MP_METALLIC)
+        metal_expr = mel.create_material_expression(
+            master_mat, unreal.MaterialExpressionScalarParameter, -320, 120
+        )
+        metal_expr.set_editor_property("parameter_name", "Metallic")
+        metal_expr.set_editor_property("default_value", 0.0)
+        mel.connect_material_property(metal_expr, "", unreal.MaterialProperty.MP_METALLIC)
 
-    emissive_expr = mel.create_material_expression(
-        master_mat, unreal.MaterialExpressionVectorParameter, -320, 260
-    )
-    emissive_expr.set_editor_property("parameter_name", "EmissiveColor")
-    emissive_expr.set_editor_property("default_value", unreal.LinearColor(0.0, 0.0, 0.0, 1.0))
-    mel.connect_material_property(emissive_expr, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        emissive_expr = mel.create_material_expression(
+            master_mat, unreal.MaterialExpressionVectorParameter, -320, 260
+        )
+        emissive_expr.set_editor_property("parameter_name", "EmissiveColor")
+        emissive_expr.set_editor_property("default_value", unreal.LinearColor(0.0, 0.0, 0.0, 1.0))
+        mel.connect_material_property(emissive_expr, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
-    mel.recompile_material(master_mat)
-    assets.save_asset(MAT_MASTER, only_if_is_dirty=False)
+        mel.recompile_material(master_mat)
+        assets.save_asset(MAT_MASTER, only_if_is_dirty=False)
 
     instances = (
         ("MI_Grass", (0.18, 0.30, 0.14), 0.95, 0.0, (0.0, 0.0, 0.0)),
@@ -195,17 +200,19 @@ def ensure_materials():
         ("MI_AccentBlue", (0.16, 0.42, 0.62), 0.60, 0.0, (0.0, 0.0, 0.0)),
         ("MI_AccentAmber", (0.82, 0.56, 0.14), 0.50, 0.0, (0.0, 0.0, 0.0)),
         ("MI_LampGlow", (1.0, 0.88, 0.62), 0.20, 0.0, (1.4, 1.0, 0.45)),
+        ("MI_Skin", (0.86, 0.70, 0.56), 0.85, 0.0, (0.0, 0.0, 0.0)),
+        ("MI_FabricCream", (0.90, 0.86, 0.76), 0.92, 0.0, (0.0, 0.0, 0.0)),
+        ("MI_GlassBottle", (0.34, 0.68, 0.48), 0.18, 0.05, (0.0, 0.0, 0.0)),
     )
     for name, base_rgb, roughness, metallic, emissive_rgb in instances:
         path = MAT_DIR + "/" + name
         if assets.does_asset_exist(path):
-            mi = unreal.load_asset(path)
-        else:
-            mi = asset_tools.create_asset(
-                name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()
-            )
+            continue
+        mi = asset_tools.create_asset(
+            name, MAT_DIR, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew()
+        )
         if not mi:
-            fail("cannot create or load " + path)
+            fail("cannot create " + path)
         mel.set_material_instance_parent(mi, master_mat)
         mel.set_material_instance_vector_parameter_value(
             mi, "BaseColor", unreal.LinearColor(base_rgb[0], base_rgb[1], base_rgb[2], 1.0)
@@ -258,7 +265,11 @@ def clean_managed_actors():
 
 
 def build_ground_and_roads(existing):
-    move_or_spawn_block(existing, "Ground", (0.0, 0.0, -10.0), (10000.0, 9000.0, 20.0), mat=MI_GRASS, folder="Greybox")
+    # Split ground around underground Basement stairwell opening X in [1940, 2300], Y in [670, 830].
+    move_or_spawn_block(existing, "Ground", (-1530.0, 0.0, -10.0), (6940.0, 9000.0, 20.0), mat=MI_GRASS, folder="Greybox")
+    block("District_Ground_East", (3650.0, 0.0, -10.0), (2700.0, 9000.0, 20.0), mat=MI_GRASS, folder="Greybox")
+    block("District_Ground_CellarSouth", (2120.0, -1915.0, -10.0), (360.0, 5170.0, 20.0), mat=MI_GRASS, folder="Greybox")
+    block("District_Ground_CellarNorth", (2120.0, 2665.0, -10.0), (360.0, 3670.0, 20.0), mat=MI_GRASS, folder="Greybox")
 
     # Outer perimeter walls (260 cm tall, 40 cm thick).
     block("District_Border_North", (0.0, 4480.0, 130.0), (10000.0, 40.0, 260.0), mat=MI_CONCRETE, folder="Greybox/Borders")
@@ -297,15 +308,41 @@ def build_residential_reserves(existing):
     block("District_Shed_Roof", (2600.0, 1600.0, 350.0), (820.0, 620.0, 20.0), mat=MI_ROOF, folder=shed_folder)
     block("District_Barn_Floor", (2600.0, 1600.0, 0.5), (775.0, 575.0, 1.0), mat=MI_WOOD_FLOOR, folder=shed_folder, collision=False)
 
-    # Cellar (Підвал, F-07) centered at (2600, +100), 600 x 500 x 280 cm, west doorway 150 cm.
+    # Underground Cellar (Підвал / Погріб, F-07) at (2600, +750), floor at Z = -240, stairs down from X = 1940..2300.
     cellar_folder = "Greybox/Residential/Cellar"
-    block("District_Cellar_WallNorth", (2600.0, 350.0, 140.0), (600.0, 20.0, 280.0), mat=MI_CONCRETE, folder=cellar_folder)
-    block("District_Cellar_WallSouth", (2600.0, -150.0, 140.0), (600.0, 20.0, 280.0), mat=MI_CONCRETE, folder=cellar_folder)
-    block("District_Cellar_WallEast", (2900.0, 100.0, 140.0), (20.0, 500.0, 280.0), mat=MI_CONCRETE, folder=cellar_folder)
-    block("District_Cellar_WallWestNorth", (2300.0, 262.5, 140.0), (20.0, 175.0, 280.0), mat=MI_CONCRETE, folder=cellar_folder)
-    block("District_Cellar_WallWestSouth", (2300.0, -62.5, 140.0), (20.0, 175.0, 280.0), mat=MI_CONCRETE, folder=cellar_folder)
-    block("District_Cellar_Roof", (2600.0, 100.0, 290.0), (620.0, 520.0, 20.0), mat=MI_ROOF, folder=cellar_folder)
-    block("District_Basement_Floor", (2600.0, 100.0, 0.5), (575.0, 475.0, 1.0), mat=MI_CONCRETE, folder=cellar_folder, collision=False)
+    block("District_Basement_Floor", (2600.0, 750.0, -250.0), (640.0, 540.0, 20.0), mat=MI_CONCRETE, folder=cellar_folder)
+    block("District_Cellar_WallNorth", (2600.0, 1000.0, -125.0), (600.0, 20.0, 250.0), mat=MI_CONCRETE, folder=cellar_folder)
+    block("District_Cellar_WallSouth", (2600.0, 500.0, -125.0), (600.0, 20.0, 250.0), mat=MI_CONCRETE, folder=cellar_folder)
+    block("District_Cellar_WallEast", (2900.0, 750.0, -125.0), (20.0, 520.0, 250.0), mat=MI_CONCRETE, folder=cellar_folder)
+    block("District_Cellar_WallWestNorth", (2300.0, 915.0, -125.0), (20.0, 170.0, 250.0), mat=MI_CONCRETE, folder=cellar_folder)
+    block("District_Cellar_WallWestSouth", (2300.0, 585.0, -125.0), (20.0, 170.0, 250.0), mat=MI_CONCRETE, folder=cellar_folder)
+    block("District_Cellar_Ceiling", (2600.0, 750.0, -10.0), (620.0, 520.0, 20.0), mat=MI_CONCRETE, folder=cellar_folder)
+    block("District_Cellar_Mound", (2600.0, 750.0, 18.0), (640.0, 540.0, 36.0), mat=MI_GRASS, folder=cellar_folder)
+    cylinder("District_Cellar_VentPipe", (2820.0, 920.0, 52.0), 8.0, 70.0, mat=MI_METAL_DARK, folder=cellar_folder)
+    cylinder("District_Cellar_VentCap", (2820.0, 920.0, 90.0), 14.0, 8.0, mat=MI_METAL_DARK, folder=cellar_folder)
+
+    # Stairwell descending from ground (X=1940, Z=0) to cellar doorway (X=2300, Z=-240).
+    for idx in range(12):
+        top_z = -20.0 * (idx + 1)
+        step_height = top_z - (-260.0)
+        step_x = 1940.0 + idx * 26.0 + 13.0
+        block(
+            "District_Cellar_Step_%02d" % (idx + 1),
+            (step_x, 750.0, -260.0 + step_height * 0.5),
+            (28.0, 160.0, step_height),
+            mat=MI_CONCRETE,
+            folder=cellar_folder,
+        )
+    block("District_Cellar_Landing", (2280.0, 750.0, -250.0), (64.0, 180.0, 20.0), mat=MI_CONCRETE, folder=cellar_folder)
+
+    # Stairwell retaining walls & above-ground cellar entry hut ("погрібник").
+    block("District_Cellar_StairWallNorth", (2120.0, 840.0, -25.0), (390.0, 20.0, 470.0), mat=MI_CONCRETE, folder=cellar_folder)
+    block("District_Cellar_StairWallSouth", (2120.0, 660.0, -25.0), (390.0, 20.0, 470.0), mat=MI_CONCRETE, folder=cellar_folder)
+    block("District_Cellar_HutBack", (2310.0, 750.0, 95.0), (20.0, 180.0, 230.0), mat=MI_BRICK, folder=cellar_folder)
+    block("District_Cellar_HutRoof", (2120.0, 750.0, 220.0), (440.0, 220.0, 20.0), mat=MI_ROOF, folder=cellar_folder)
+    block("District_Cellar_DoorPostL", (1935.0, 675.0, 105.0), (18.0, 18.0, 210.0), mat=MI_WOOD, folder=cellar_folder)
+    block("District_Cellar_DoorPostR", (1935.0, 825.0, 105.0), (18.0, 18.0, 210.0), mat=MI_WOOD, folder=cellar_folder)
+    block("District_Cellar_DoorLintel", (1935.0, 750.0, 202.0), (22.0, 170.0, 20.0), mat=MI_WOOD, folder=cellar_folder)
 
     # Yard perimeter fence around residential outer edges.
     fence_folder = "Greybox/Residential/Fence"
@@ -499,8 +536,8 @@ def build_police_and_navmesh():
         officer.set_editor_property("patrol_points", waypoints)
         police_summary.append((label, len(waypoints)))
 
-    nav = spawn(unreal.NavMeshBoundsVolume, (0.0, 0.0, 300.0), label="District_NavMesh", folder="Navigation")
-    nav.set_actor_scale3d(unreal.Vector(50.0, 45.0, 5.0))
+    nav = spawn(unreal.NavMeshBoundsVolume, (0.0, 0.0, 200.0), label="District_NavMesh", folder="Navigation")
+    nav.set_actor_scale3d(unreal.Vector(50.0, 45.0, 6.0))
     brush_comp = nav.get_component_by_class(unreal.BrushComponent)
     origin, extent = nav.get_actor_bounds(False)
     unreal.log(
@@ -557,7 +594,17 @@ def build_lighting(existing):
         day_night.set_editor_property("moon_intensity", 0.45)
     sun = existing.get("Sun")
     if sun:
-        sun.get_component_by_class(unreal.DirectionalLightComponent).set_intensity(3.5)
+        sun_comp = sun.get_component_by_class(unreal.DirectionalLightComponent)
+        sun_comp.set_intensity(3.5)
+        sun_comp.set_editor_property("forward_shading_priority", 1)
+        sun_comp.set_editor_property("atmosphere_sun_light", True)
+        sun_comp.set_editor_property("atmosphere_sun_light_index", 0)
+    moon = existing.get("Moon")
+    if moon:
+        moon_comp = moon.get_component_by_class(unreal.DirectionalLightComponent)
+        moon_comp.set_editor_property("forward_shading_priority", 0)
+        moon_comp.set_editor_property("atmosphere_sun_light", False)
+        moon_comp.set_editor_property("atmosphere_sun_light_index", 1)
     sky = existing.get("SkyLight")
     if sky:
         sky.get_component_by_class(unreal.SkyLightComponent).set_intensity(0.45)
@@ -585,7 +632,7 @@ def build_lighting(existing):
 
     # Residential (Shack porch + lane lamp).
     lights.append(point_light("District_Light_ShackPorch", (640.0, 0.0, 230.0), 1.4, 450.0, (1.0, 0.78, 0.45)))
-    streetlamp("Residential_Lane", 2050.0, 850.0, arm_dir_y=-1.0)
+    streetlamp("Residential_Lane", 1920.0, 1060.0, arm_dir_y=-1.0)
 
     # Club porch accents (2 warm festive lights).
     lights.append(point_light("District_Light_ClubLeft", (2980.0, -580.0, 270.0), 1.8, 600.0, (1.0, 0.65, 0.35)))
@@ -597,10 +644,11 @@ def build_lighting(existing):
     # Hospital cross cool accent.
     lights.append(point_light("District_Light_Hospital", (3550.0, -2580.0, 260.0), 1.8, 600.0, (0.75, 0.9, 1.0)))
 
-    # Interior lights + ceiling bulbs for the 3 property buildings.
+    # Interior lights + ceiling bulbs for the 3 property buildings (plus cellar stairwell).
     interior_specs = (
         ("ShackInterior", "ShackCeiling", (1000.0, 0.0, 245.0), (1000.0, 0.0, 278.0), (22.0, 22.0, 10.0), 1.6, 380.0, (1.0, 0.84, 0.58)),
-        ("BasementInterior", "BasementCeiling", (2600.0, 100.0, 235.0), (2600.0, 100.0, 268.0), (22.0, 22.0, 10.0), 1.6, 380.0, (0.95, 0.90, 0.78)),
+        ("BasementInterior", "BasementCeiling", (2600.0, 750.0, -40.0), (2600.0, 750.0, -25.0), (22.0, 22.0, 10.0), 1.6, 380.0, (0.95, 0.90, 0.78)),
+        ("BasementStairs", "BasementStairsBulb", (2120.0, 750.0, -35.0), (2120.0, 750.0, 205.0), (18.0, 18.0, 8.0), 1.1, 340.0, (1.0, 0.85, 0.62)),
         ("BarnInterior", "BarnCeiling", (2600.0, 1600.0, 295.0), (2600.0, 1600.0, 326.0), (24.0, 24.0, 12.0), 1.8, 480.0, (1.0, 0.82, 0.52)),
     )
     for light_name, bulb_name, light_loc, bulb_loc, bulb_size, intensity, radius, color in interior_specs:
@@ -610,11 +658,132 @@ def build_lighting(existing):
     return len(lights)
 
 
+def build_interiors():
+    def barrel(prefix, x, y, floor_z, folder):
+        cylinder(prefix + "_Body", (x, y, floor_z + 36.0), 23.0, 72.0, mat=MI_WOOD, folder=folder)
+        cylinder(prefix + "_HoopLow", (x, y, floor_z + 18.0), 23.8, 5.0, mat=MI_METAL_DARK, folder=folder, collision=False)
+        cylinder(prefix + "_HoopHigh", (x, y, floor_z + 54.0), 23.8, 5.0, mat=MI_METAL_DARK, folder=folder, collision=False)
+
+    def jar_row(prefix, cx, cy, z, axis, mats, folder):
+        for idx, mat_path in enumerate(mats):
+            offset = (idx - (len(mats) - 1) * 0.5) * 20.0
+            jx = cx + (offset if axis == "x" else 0.0)
+            jy = cy + (offset if axis == "y" else 0.0)
+            cylinder("%s_Jar_%d" % (prefix, idx + 1), (jx, jy, z + 10.0), 6.0, 20.0, mat=mat_path, folder=folder, collision=False)
+            cylinder("%s_Lid_%d" % (prefix, idx + 1), (jx, jy, z + 21.0), 4.5, 2.0, mat=MI_METAL_DARK, folder=folder, collision=False)
+
+    # --- 1. Shack interior (keeps Bed (850,180), Fermenter (1150,150), Still (1150,-150) & center grid clear) ---
+    shack_props = "Greybox/Residential/Shack/Props"
+    block("District_Shack_RugOuter", (940.0, 0.0, 1.5), (210.0, 140.0, 1.0), mat=MI_ACCENT_RED, folder=shack_props, collision=False)
+    block("District_Shack_RugInner", (940.0, 0.0, 2.1), (170.0, 100.0, 1.0), mat=MI_ACCENT_AMBER, folder=shack_props, collision=False)
+    block("District_Shack_DoorTrimL", (700.0, -70.0, 120.0), (24.0, 10.0, 240.0), mat=MI_WOOD, folder=shack_props, collision=False)
+    block("District_Shack_DoorTrimR", (700.0, 70.0, 120.0), (24.0, 10.0, 240.0), mat=MI_WOOD, folder=shack_props, collision=False)
+    block("District_Shack_DoorTrimTop", (700.0, 0.0, 242.0), (26.0, 150.0, 16.0), mat=MI_WOOD, folder=shack_props, collision=False)
+
+    # Nightstand beside bed (X=740, Y=210).
+    block("District_Shack_Nightstand", (740.0, 210.0, 29.0), (46.0, 46.0, 58.0), mat=MI_WOOD, folder=shack_props)
+    cylinder("District_Shack_Mug", (740.0, 210.0, 64.0), 5.0, 12.0, mat=MI_FABRIC_CREAM, folder=shack_props, collision=False)
+
+    # Kitchen table & 2 stools tucked into South-West corner.
+    block("District_Shack_TableTop", (810.0, -195.0, 72.0), (110.0, 65.0, 6.0), mat=MI_WOOD, folder=shack_props)
+    block("District_Shack_TableCloth", (810.0, -195.0, 75.5), (56.0, 67.0, 1.0), mat=MI_FABRIC_CREAM, folder=shack_props, collision=False)
+    for idx, (lx, ly) in enumerate(((765.0, -218.0), (855.0, -218.0), (765.0, -172.0), (855.0, -172.0)), start=1):
+        block("District_Shack_TableLeg_%d" % idx, (lx, ly, 35.0), (6.0, 6.0, 70.0), mat=MI_WOOD, folder=shack_props, collision=False)
+    block("District_Shack_Stool1", (810.0, -142.0, 22.0), (32.0, 32.0, 44.0), mat=MI_WOOD, folder=shack_props)
+    block("District_Shack_Stool2", (890.0, -195.0, 22.0), (32.0, 32.0, 44.0), mat=MI_WOOD, folder=shack_props)
+    cylinder("District_Shack_TableBottle", (825.0, -195.0, 91.0), 4.5, 30.0, mat=MI_GLASS_BOTTLE, folder=shack_props, collision=False)
+    cylinder("District_Shack_TableJar", (795.0, -195.0, 86.0), 6.0, 18.0, mat=MI_ACCENT_AMBER, folder=shack_props, collision=False)
+
+    # Wall shelves (high, NoCollision so floor stays 100% open).
+    block("District_Shack_ShelfSouth", (1020.0, -228.0, 165.0), (130.0, 26.0, 6.0), mat=MI_WOOD, folder=shack_props, collision=False)
+    jar_row("District_Shack_ShelfSouth", 1020.0, -228.0, 168.0, "x", (MI_GLASS_BOTTLE, MI_ACCENT_AMBER, MI_ACCENT_RED, MI_GLASS_BOTTLE), shack_props)
+    block("District_Shack_ShelfEast", (1276.0, 0.0, 165.0), (26.0, 120.0, 6.0), mat=MI_WOOD, folder=shack_props, collision=False)
+    jar_row("District_Shack_ShelfEast", 1276.0, 0.0, 168.0, "y", (MI_ACCENT_RED, MI_GLASS_BOTTLE, MI_ACCENT_AMBER), shack_props)
+
+    # --- 2. Underground Basement interior (floor Z = -240, doorway West Y in [670, 830]) ---
+    cellar_props = "Greybox/Residential/Cellar/Props"
+    # East wall shelving unit.
+    for z_shelf in (-210.0, -155.0, -100.0):
+        block("District_Cellar_RackEast_Shelf_%d" % int(abs(z_shelf)), (2862.0, 770.0, z_shelf), (44.0, 220.0, 6.0), mat=MI_WOOD, folder=cellar_props, collision=False)
+    for idx, py in enumerate((665.0, 770.0, 875.0), start=1):
+        block("District_Cellar_RackEast_Post_%d" % idx, (2862.0, py, -155.0), (6.0, 6.0, 170.0), mat=MI_WOOD, folder=cellar_props)
+    jar_row("District_Cellar_EastMid", 2862.0, 770.0, -152.0, "y", (MI_ACCENT_RED, MI_GRASS, MI_ACCENT_AMBER, MI_GLASS_BOTTLE, MI_ACCENT_RED), cellar_props)
+    jar_row("District_Cellar_EastTop", 2862.0, 770.0, -97.0, "y", (MI_GLASS_BOTTLE, MI_ACCENT_AMBER, MI_GLASS_BOTTLE, MI_GRASS, MI_ACCENT_AMBER), cellar_props)
+
+    # North wall hanging shelf.
+    block("District_Cellar_ShelfNorth", (2580.0, 974.0, -110.0), (180.0, 32.0, 6.0), mat=MI_WOOD, folder=cellar_props, collision=False)
+    jar_row("District_Cellar_North", 2580.0, 974.0, -107.0, "x", (MI_GLASS_BOTTLE, MI_ACCENT_RED, MI_ACCENT_AMBER, MI_GLASS_BOTTLE, MI_GRASS), cellar_props)
+
+    # 2 oak barrels in South-East corner & stacked crates in North-West corner.
+    barrel("District_Cellar_Barrel1", 2825.0, 560.0, -240.0, cellar_props)
+    barrel("District_Cellar_Barrel2", 2825.0, 628.0, -240.0, cellar_props)
+    block("District_Cellar_Crate1", (2365.0, 940.0, -218.0), (54.0, 54.0, 44.0), mat=MI_WOOD, folder=cellar_props)
+    block("District_Cellar_Crate2", (2368.0, 938.0, -178.0), (44.0, 44.0, 36.0), mat=MI_WOOD, folder=cellar_props, yaw=12.0)
+
+    # --- 3. Barn interior (center (2600, 1600), floor Z = 0, doorway South) ---
+    barn_props = "Greybox/Residential/Shed/Props"
+    # Heavy workbench along North wall.
+    block("District_Barn_BenchTop", (2600.0, 1852.0, 84.0), (220.0, 66.0, 8.0), mat=MI_WOOD, folder=barn_props)
+    for idx, (lx, ly) in enumerate(((2500.0, 1828.0), (2700.0, 1828.0), (2500.0, 1876.0), (2700.0, 1876.0)), start=1):
+        block("District_Barn_BenchLeg_%d" % idx, (lx, ly, 40.0), (8.0, 8.0, 80.0), mat=MI_WOOD, folder=barn_props)
+    block("District_Barn_Vise", (2520.0, 1830.0, 95.0), (22.0, 26.0, 14.0), mat=MI_METAL_DARK, folder=barn_props, collision=False)
+    block("District_Barn_ToolBox", (2655.0, 1855.0, 98.0), (44.0, 24.0, 20.0), mat=MI_ACCENT_RED, folder=barn_props, collision=False)
+
+    # Firewood rack along West wall.
+    block("District_Barn_LogRack", (2238.0, 1680.0, 6.0), (46.0, 160.0, 12.0), mat=MI_METAL_DARK, folder=barn_props)
+    for row in range(3):
+        for col in range(4 - row):
+            ly = 1626.0 + col * 36.0 + row * 18.0
+            lz = 24.0 + row * 24.0
+            cylinder("District_Barn_Log_%d_%d" % (row, col), (2238.0, ly, lz), 12.0, 44.0, mat=MI_WOOD, folder=barn_props, collision=False, pitch=90.0)
+
+    # East wall storage rack + barrels in South-East corner.
+    for z_shelf in (45.0, 115.0):
+        block("District_Barn_RackEast_Shelf_%d" % int(z_shelf), (2955.0, 1730.0, z_shelf), (52.0, 180.0, 6.0), mat=MI_WOOD, folder=barn_props, collision=False)
+    block("District_Barn_RackEast_Post1", (2955.0, 1645.0, 75.0), (8.0, 8.0, 150.0), mat=MI_WOOD, folder=barn_props)
+    block("District_Barn_RackEast_Post2", (2955.0, 1815.0, 75.0), (8.0, 8.0, 150.0), mat=MI_WOOD, folder=barn_props)
+    block("District_Barn_Crate1", (2945.0, 1530.0, 25.0), (54.0, 54.0, 50.0), mat=MI_WOOD, folder=barn_props)
+    barrel("District_Barn_Barrel1", 2935.0, 1380.0, 0.0, barn_props)
+    barrel("District_Barn_Barrel2", 2935.0, 1448.0, 0.0, barn_props)
+
+    # Exposed wooden ceiling rafters.
+    for idx, rx in enumerate((2380.0, 2600.0, 2820.0), start=1):
+        block("District_Barn_Rafter_%d" % idx, (rx, 1600.0, 326.0), (16.0, 580.0, 22.0), mat=MI_WOOD, folder=barn_props, collision=False)
+
+
+def build_paraska():
+    # Stylized low-poly Baba Paraska behind Market_Counter (-1900, 2400), facing South (-Y), NoCollision so she never blocks [E].
+    folder = "Greybox/Market/Paraska"
+    px, py = -1900.0, 2480.0
+
+    # Shoes & long blue skirt.
+    block("District_Paraska_ShoeL", (px - 9.0, py - 4.0, 6.0), (12.0, 18.0, 12.0), mat=MI_METAL_DARK, folder=folder, collision=False)
+    block("District_Paraska_ShoeR", (px + 9.0, py - 4.0, 6.0), (12.0, 18.0, 12.0), mat=MI_METAL_DARK, folder=folder, collision=False)
+    cylinder("District_Paraska_Skirt", (px, py, 48.0), 21.0, 76.0, mat=MI_ACCENT_BLUE, folder=folder, collision=False)
+    block("District_Paraska_Apron", (px, py - 19.0, 52.0), (26.0, 6.0, 64.0), mat=MI_FABRIC_CREAM, folder=folder, collision=False)
+
+    # Cozy torso & arms reaching lightly toward counter.
+    block("District_Paraska_Torso", (px, py, 108.0), (42.0, 26.0, 44.0), mat=MI_PLASTER_WARM, folder=folder, collision=False)
+    block("District_Paraska_Vest", (px, py - 1.0, 109.0), (36.0, 27.5, 38.0), mat=MI_WOOD, folder=folder, collision=False)
+    block("District_Paraska_ArmL", (px - 26.0, py - 6.0, 110.0), (11.0, 18.0, 36.0), mat=MI_PLASTER_WARM, folder=folder, collision=False, pitch=20.0)
+    block("District_Paraska_ArmR", (px + 26.0, py - 6.0, 110.0), (11.0, 18.0, 36.0), mat=MI_PLASTER_WARM, folder=folder, collision=False, pitch=20.0)
+    cylinder("District_Paraska_HandL", (px - 26.0, py - 15.0, 92.0), 5.0, 8.0, mat=MI_SKIN, folder=folder, collision=False)
+    cylinder("District_Paraska_HandR", (px + 26.0, py - 15.0, 92.0), 5.0, 8.0, mat=MI_SKIN, folder=folder, collision=False)
+
+    # Head & iconic red headscarf ("хустка").
+    block("District_Paraska_Head", (px, py, 144.0), (22.0, 22.0, 24.0), mat=MI_SKIN, folder=folder, collision=False)
+    block("District_Paraska_ScarfTop", (px, py + 1.0, 155.0), (26.0, 25.0, 10.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
+    block("District_Paraska_ScarfBack", (px, py + 9.0, 142.0), (26.0, 10.0, 26.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
+    block("District_Paraska_ScarfSideL", (px - 11.5, py + 1.0, 144.0), (5.0, 22.0, 22.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
+    block("District_Paraska_ScarfSideR", (px + 11.5, py + 1.0, 144.0), (5.0, 22.0, 22.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
+    block("District_Paraska_ScarfKnot", (px, py - 11.0, 130.0), (10.0, 8.0, 8.0), mat=MI_ACCENT_RED, folder=folder, collision=False)
+
+
 def build_properties():
     prop_cls = load_cls(PROPERTY_CLASS)
     specs = (
         ("Property_Shack", "Shack", (1000.0, 0.0, 150.0), (290.0, 240.0, 150.0), (-315.0, -110.0, 0.0), 0.0),
-        ("Property_Basement", "Basement", (2600.0, 100.0, 140.0), (290.0, 240.0, 140.0), (-315.0, -115.0, 0.0), 0.0),
+        ("Property_Basement", "Basement", (2600.0, 750.0, -120.0), (285.0, 235.0, 120.0), (-685.0, 125.0, 240.0), 0.0),
         ("Property_Barn", "Barn", (2600.0, 1600.0, 160.0), (390.0, 290.0, 160.0), (-140.0, -315.0, -10.0), 90.0),
     )
     summary = []
@@ -678,6 +847,8 @@ build_market(existing)
 build_central_street_buildings(existing)
 build_south_zone(existing)
 build_landmarks()
+build_interiors()
+build_paraska()
 light_count = build_lighting(existing)
 properties_summary = build_properties()
 placed_clients = build_clients(existing)
