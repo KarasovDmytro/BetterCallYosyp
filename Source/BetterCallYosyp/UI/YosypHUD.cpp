@@ -11,6 +11,8 @@
 #include "Orders/YosypClient.h"
 #include "Orders/YosypOrderSubsystem.h"
 #include "Orders/YosypReputationSubsystem.h"
+#include "Player/YosypHealthComponent.h"
+#include "Police/YosypPoliceSubsystem.h"
 #include "Player/YosypCharacter.h"
 #include "Player/YosypInteractionComponent.h"
 #include "UObject/ConstructorHelpers.h"
@@ -78,6 +80,8 @@ void AYosypHUD::DrawHUD()
 	DrawMoney(*Character);
 	DrawClock();
 	DrawReputation();
+	DrawHealth(*Character);
+	DrawPoliceAttention();
 	DrawHeldItem(*Character);
 	DrawOrderNotification();
 	DrawBargain(*Character);
@@ -111,6 +115,55 @@ void AYosypHUD::DrawReputation()
 		DrawLine(FText::Format(LOCTEXT("Reputation", "Репутація: {0}/{1}"), Reputation->GetReputation(), Reputation->GetMaxReputation()),
 			FVector2D(32.f, 28.f + FontSize * 3.4f), TextColor);
 	}
+}
+
+void AYosypHUD::DrawBar(FVector2D Origin, FVector2D Size, float Fraction, const FLinearColor& Color)
+{
+	FCanvasTileItem Back(Origin, Size, FLinearColor(0.f, 0.f, 0.f, 0.5f));
+	Back.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Back);
+	FCanvasTileItem Fill(Origin + FVector2D(2.f, 2.f), FVector2D((Size.X - 4.f) * FMath::Clamp(Fraction, 0.f, 1.f), Size.Y - 4.f), Color);
+	Fill.BlendMode = SE_BLEND_Translucent;
+	Canvas->DrawItem(Fill);
+}
+
+void AYosypHUD::DrawHealth(const AYosypCharacter& Character)
+{
+	const UYosypHealthComponent* Health = Character.GetHealth();
+	if (!Health)
+	{
+		return;
+	}
+	const FVector2D Origin(32.f, 28.f + FontSize * 5.f);
+	DrawLine(LOCTEXT("HealthLabel", "Здоров'я"), Origin, TextColor);
+	DrawBar(Origin + FVector2D(FontSize * 5.f, 2.f), FVector2D(200.f, FontSize), static_cast<float>(Health->GetHealth()) / Health->GetMaxHealth(),
+		FLinearColor(0.8f, 0.15f, 0.15f, 0.9f));
+}
+
+void AYosypHUD::DrawPoliceAttention()
+{
+	const UYosypPoliceSubsystem* Police = UYosypPoliceSubsystem::Get(this);
+	if (!Police)
+	{
+		return;
+	}
+	const float X = Canvas->ClipX * 0.5f;
+	const float Y = 72.f;
+	if (GetWorld()->GetTimeSeconds() - Police->GetLastEscapeTime() < 3.f)
+	{
+		DrawLine(LOCTEXT("Escaped", "Відірвався!"), FVector2D(X, Y), FLinearColor(0.4f, 0.9f, 0.4f), true, FontSize + 4);
+		return;
+	}
+	// F-05.6: шкала видна лише коли увага ненульова.
+	if (Police->GetAttention() <= 0.f)
+	{
+		return;
+	}
+	const bool bChase = Police->IsChaseActive();
+	DrawLine(bChase ? LOCTEXT("Chase", "ПОГОНЯ! Тікай у двори") : LOCTEXT("Suspicion", "Поліція придивляється"),
+		FVector2D(X, Y), bChase ? FLinearColor(1.f, 0.3f, 0.25f) : HighlightColor, true, bChase ? FontSize + 4 : FontSize);
+	DrawBar(FVector2D(X - 150.f, Y + FontSize * 1.8f), FVector2D(300.f, 12.f), Police->GetAttention() / Police->GetMaxAttention(),
+		bChase ? FLinearColor(0.9f, 0.15f, 0.1f, 0.9f) : FLinearColor(1.f, 0.75f, 0.2f, 0.9f));
 }
 
 void AYosypHUD::DrawPhone()
@@ -324,9 +377,23 @@ void AYosypHUD::DrawDaySummary()
 	const float Step = FontSize * 2.f;
 	DrawLine(FText::Format(LOCTEXT("SummaryTitle", "День {0} завершено"), Summary.Day), FVector2D(X, Y), HighlightColor, true, FontSize + 10);
 	Y += Step * 1.5f;
-	DrawLine(Summary.bPassedOut
-		? LOCTEXT("PassedOut", "О другій ночі Йосип заснув просто там, де стояв.")
-		: LOCTEXT("Slept", "Йосип ліг спати у своєму ліжку."), FVector2D(X, Y), TextColor, true);
+	FText How;
+	switch (Summary.Reason)
+	{
+	case EYosypDayEndReason::PassedOut: How = LOCTEXT("PassedOut", "О другій ночі Йосип заснув просто там, де стояв."); break;
+	case EYosypDayEndReason::Arrested:  How = LOCTEXT("Arrested", "Йосипа затримала поліція. Ніч у відділку, зранку відпустили."); break;
+	case EYosypDayEndReason::Hospital:  How = LOCTEXT("Hospital", "Йосипа побили. Ніч у лікарні, зранку виписали."); break;
+	default:                            How = LOCTEXT("Slept", "Йосип ліг спати у своєму ліжку."); break;
+	}
+	DrawLine(How, FVector2D(X, Y), TextColor, true);
+	if (Summary.MoneyLost > 0 || Summary.GoodsConfiscated > 0)
+	{
+		Y += Step;
+		DrawLine(Summary.GoodsConfiscated > 0
+			? FText::Format(LOCTEXT("LostBoth", "Забрали {0} грн і {1} пляшок товару."), FText::AsNumber(Summary.MoneyLost), Summary.GoodsConfiscated)
+			: FText::Format(LOCTEXT("LostMoney", "Забрали {0} грн."), FText::AsNumber(Summary.MoneyLost)),
+			FVector2D(X, Y), FLinearColor(1.f, 0.45f, 0.35f), true);
+	}
 	Y += Step * 1.5f;
 	DrawLine(FText::Format(LOCTEXT("Earned", "Зароблено: {0} грн"), FText::AsNumber(Summary.Earned)), FVector2D(X, Y), TextColor, true);
 	Y += Step;

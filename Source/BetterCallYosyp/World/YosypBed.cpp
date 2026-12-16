@@ -56,7 +56,7 @@ void AYosypBed::Interact_Implementation(APawn* Interactor)
 	UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
 	if (Time && Time->CanSleepNow())
 	{
-		Time->EndDay(/*bPassedOut*/ false);
+		Time->EndDay(EYosypDayEndReason::Slept);
 	}
 }
 

@@ -16,7 +16,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYosypClientBoughtSignature, AYos
  * Має справу з Йосипом лише з певної репутації (MinReputation, F-04).
  * E з напоєм у руці відкриває торг (UYosypBargainComponent): якщо клієнт замовив напій на телефоні — це доставка,
  * інакше — продаж «з рук», після якого клієнт якийсь час не купує (ClientCooldownSeconds).
- * Колір заглушки: жовтий — чекає замовлення, зелений — готовий купити, сірий — щойно купив, темний — ще не знає Йосипа.
+ * Запальний клієнт (Temper) після покупки чи образи може полізти битися (F-02 «агресія», F-06):
+ * б'є Йосипа, поки той поруч; кілька ударів у відповідь (ЛКМ) його заспокоюють.
+ * Колір заглушки: червоний — лізе битися, жовтий — чекає замовлення, зелений — готовий купити,
+ * сірий — щойно купив, темний — ще не знає Йосипа.
  */
 UCLASS()
 class BETTERCALLYOSYP_API AYosypClient : public AActor, public IYosypInteractable
@@ -62,6 +65,24 @@ public:
 	/** Торг завершився покупкою: оновити вигляд і повідомити Blueprint (OnBought). */
 	void NotifyBought(FName Product, int32 Price);
 
+	/** Лізе битися? Лише запальні; Chance — імовірність, Roll у [0,1) для тестів (від'ємний — випадковий). */
+	bool TryBecomeAggressive(APawn* Target, float Chance, float Roll = -1.f);
+
+	/** Полізти битися з Target. */
+	void BecomeAggressive(APawn* Target);
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	bool IsAggressive() const { return bAggressive; }
+
+	/** Удар зараз, якщо ціль поруч (таймер і тести). Повертає, чи влучив. */
+	bool TryAttack();
+
+	/** Йосип ударив клієнта (ЛКМ). */
+	void ReceivePunch(APawn* Attacker);
+
+	/** Заспокоївся: більше не б'ється. */
+	void CalmDown();
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -87,6 +108,14 @@ private:
 	void SetPresent(bool bInPresent);
 
 	bool bPresent = true;
+	bool bAggressive = false;
+	int32 PunchesTaken = 0;
+
+	UPROPERTY(Transient)
+	TObjectPtr<APawn> AggressionTarget;
+
+	FTimerHandle AttackTimer;
+	FTimerHandle CalmTimer;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> DynamicMaterial;

@@ -7,6 +7,10 @@
 #include "Orders/YosypClient.h"
 #include "Orders/YosypOrderSubsystem.h"
 #include "Orders/YosypReputationSubsystem.h"
+#include "Player/YosypHealthComponent.h"
+#include "Police/YosypPolice.h"
+#include "Police/YosypYard.h"
+#include "Engine/World.h"
 #include "Production/YosypEquipmentBase.h"
 #include "World/YosypTimeSubsystem.h"
 #include "GameFramework/Pawn.h"
@@ -83,7 +87,7 @@ void UYosypCheatManager::YosypEndDay()
 {
 	if (UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this))
 	{
-		Time->EndDay(/*bPassedOut*/ false);
+		Time->EndDay(EYosypDayEndReason::Slept);
 	}
 }
 
@@ -101,4 +105,42 @@ void UYosypCheatManager::YosypOrder(FName ClientId, FName Product)
 	const int32 Id = Orders ? Orders->AddOrder(ClientId, Product) : INDEX_NONE;
 	UE_CLOG(Id == INDEX_NONE, LogYosyp, Warning, TEXT("YosypOrder: cannot order for '%s' (unknown client or already has an order)"),
 		*ClientId.ToString());
+}
+
+void UYosypCheatManager::YosypSpawnPolice(float Distance)
+{
+	const APawn* Pawn = GetOuterAPlayerController()->GetPawn();
+	if (!Pawn)
+	{
+		return;
+	}
+	const FVector Forward = Pawn->GetActorForwardVector().GetSafeNormal2D();
+	const FVector Location = Pawn->GetActorLocation() + Forward * Distance + FVector(0.f, 0.f, 20.f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	GetWorld()->SpawnActor<AYosypPolice>(Location, (-Forward).Rotation(), Params);
+}
+
+void UYosypCheatManager::YosypSpawnYard(float HalfSize)
+{
+	const APawn* Pawn = GetOuterAPlayerController()->GetPawn();
+	if (!Pawn)
+	{
+		return;
+	}
+	if (AYosypYard* Yard = GetWorld()->SpawnActor<AYosypYard>(Pawn->GetActorLocation(), FRotator::ZeroRotator))
+	{
+		Yard->SetExtent(FVector(HalfSize, HalfSize, 300.f));
+	}
+}
+
+void UYosypCheatManager::YosypSetHealth(int32 Value)
+{
+	const APawn* Pawn = GetOuterAPlayerController()->GetPawn();
+	UYosypHealthComponent* Health = Pawn ? Pawn->FindComponentByClass<UYosypHealthComponent>() : nullptr;
+	if (Health && Value > 0)
+	{
+		Health->RestoreFull();
+		Health->ApplyDamage(Health->GetMaxHealth() - Value, EYosypDamageSource::Client);
+	}
 }

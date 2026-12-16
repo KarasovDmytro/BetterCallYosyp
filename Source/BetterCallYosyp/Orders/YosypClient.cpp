@@ -6,6 +6,7 @@
 #include "Orders/YosypBargainComponent.h"
 #include "Orders/YosypOrderSubsystem.h"
 #include "Orders/YosypReputationSubsystem.h"
+#include "Player/YosypHealthComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Pawn.h"
 #include "Inventory/YosypInventoryComponent.h"
@@ -69,6 +70,10 @@ void AYosypClient::HandlePeriodChanged(EYosypDayPeriod NewPeriod)
 {
 	const FYosypClientRow* Row = UYosypDataLibrary::FindClient(ClientId);
 	SetPresent(!Row || Row->Period == NewPeriod);
+	if (!bPresent)
+	{
+		CalmDown(); // пішов додому — бійку закінчено
+	}
 }
 
 void AYosypClient::SetPresent(bool bInPresent)
@@ -87,7 +92,11 @@ void AYosypClient::UpdateColor()
 	}
 	const UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this);
 	FLinearColor Color(0.15f, 0.55f, 0.2f); // зелений — готовий купити
-	if (!IsUnlocked())
+	if (bAggressive)
+	{
+		Color = FLinearColor(0.85f, 0.1f, 0.05f); // червоний — лізе битися
+	}
+	else if (!IsUnlocked())
 	{
 		Color = FLinearColor(0.08f, 0.08f, 0.1f); // темний — ще не знає Йосипа
 	}
@@ -138,6 +147,10 @@ bool AYosypClient::IsReadyToBuy() const
 FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 {
 	const FText Name = GetClientName();
+	if (bAggressive)
+	{
+		return FText::Format(LOCTEXT("Aggressive", "{0} лізе битися! [ЛКМ] — дати здачі"), Name);
+	}
 	if (!IsUnlocked())
 	{
 		return FText::Format(LOCTEXT("Locked", "{0} тебе ще не знає (потрібна репутація {1})"), Name, GetMinReputation());
@@ -185,7 +198,7 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 void AYosypClient::Interact_Implementation(APawn* Interactor)
 {
 	UYosypBargainComponent* Bargain = Interactor ? Interactor->FindComponentByClass<UYosypBargainComponent>() : nullptr;
-	if (!Bargain || !bPresent)
+	if (!Bargain || !bPresent || bAggressive)
 	{
 		return;
 	}
@@ -215,6 +228,94 @@ void AYosypClient::ResetCooldown()
 {
 	GetWorldTimerManager().ClearTimer(CooldownTimer);
 	UpdateColor();
+}
+
+bool AYosypClient::TryBecomeAggressive(APawn* Target, float Chance, float Roll)
+{
+	const FYosypClientRow* Row = UYosypDataLibrary::FindClient(ClientId);
+	if (!Target || !bPresent || !Row || Row->Temper != EYosypTemper::HotTempered)
+	{
+		return false;
+	}
+	if ((Roll < 0.f ? FMath::FRand() : Roll) >= Chance)
+	{
+		return false;
+	}
+	BecomeAggressive(Target);
+	return true;
+}
+
+void AYosypClient::BecomeAggressive(APawn* Target)
+{
+	if (!Target || bAggressive)
+	{
+		return;
+	}
+	bAggressive = true;
+	AggressionTarget = Target;
+	PunchesTaken = 0;
+	UE_LOG(LogYosyp, Log, TEXT("%s gets aggressive"), *ClientId.ToString());
+	const float Interval = FMath::Max(0.1f, UYosypDataLibrary::GetBalanceValue(TEXT("ClientAttackInterval"), 1.5f));
+	GetWorldTimerManager().SetTimer(AttackTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { TryAttack(); }), Interval, true);
+	GetWorldTimerManager().SetTimer(CalmTimer, this, &AYosypClient::CalmDown,
+		FMath::Max(1.f, UYosypDataLibrary::GetBalanceValue(TEXT("ClientAggressionSeconds"), 20.f)));
+	UpdateColor();
+}
+
+bool AYosypClient::TryAttack()
+{
+	if (!bAggressive || !AggressionTarget)
+	{
+		return false;
+	}
+	if (FVector::Dist2D(AggressionTarget->GetActorLocation(), GetActorLocation()) > UYosypDataLibrary::GetBalanceValue(TEXT("ClientAttackRange"), 200.f))
+	{
+		return false; // відійшов — не дістати
+	}
+	UYosypHealthComponent* Health = AggressionTarget->FindComponentByClass<UYosypHealthComponent>();
+	if (!Health || Health->IsDepleted())
+	{
+		return false;
+	}
+	Health->ApplyDamage(FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("ClientHitDamage"), 15.f)), EYosypDamageSource::Client);
+	return true;
+}
+
+void AYosypClient::ReceivePunch(APawn* Attacker)
+{
+	if (!bPresent || !Attacker)
+	{
+		return;
+	}
+	if (!bAggressive)
+	{
+		// Ні з того ні з сього вдарив клієнта: той дає здачі, а смт це запам'ятає.
+		if (UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(this))
+		{
+			Reputation->AddFromBalance(TEXT("RepPunchClient"), TEXT("punched calm client ") + ClientId.ToString());
+		}
+		BecomeAggressive(Attacker);
+		return;
+	}
+	if (++PunchesTaken >= FMath::Max(1, FMath::RoundToInt(UYosypDataLibrary::GetBalanceValue(TEXT("ClientHitsToCalm"), 3.f))))
+	{
+		CalmDown();
+	}
+}
+
+void AYosypClient::CalmDown()
+{
+	if (!bAggressive)
+	{
+		return;
+	}
+	bAggressive = false;
+	AggressionTarget = nullptr;
+	PunchesTaken = 0;
+	GetWorldTimerManager().ClearTimer(AttackTimer);
+	GetWorldTimerManager().ClearTimer(CalmTimer);
+	UE_LOG(LogYosyp, Log, TEXT("%s calmed down"), *ClientId.ToString());
+	StartCooldown(); // ображений — якийсь час нічого не купує
 }
 
 #undef LOCTEXT_NAMESPACE

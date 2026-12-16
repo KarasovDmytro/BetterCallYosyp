@@ -57,7 +57,7 @@ bool FYosypTimeTest::RunTest(const FString& Parameters)
 	Wallet->TrySpend(30);
 
 	const int32 DayBefore = Time->GetDay();
-	Time->EndDay(/*bPassedOut*/ false);
+	Time->EndDay(EYosypDayEndReason::Slept);
 	TestTrue(TEXT("Summary shown"), Time->IsShowingSummary());
 	TestTrue(TEXT("Game paused on summary"), World->IsPaused());
 	TestEqual(TEXT("Summary earned"), Time->GetLastSummary().Earned, 100);
