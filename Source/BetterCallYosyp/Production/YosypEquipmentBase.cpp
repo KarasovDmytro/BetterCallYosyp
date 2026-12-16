@@ -4,6 +4,7 @@
 #include "BetterCallYosyp.h"
 #include "Core/YosypDataLibrary.h"
 #include "EngineUtils.h"
+#include "World/YosypPrologueSubsystem.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
@@ -48,7 +49,11 @@ const FYosypEquipmentRow* AYosypEquipmentBase::GetEquipmentRow() const
 float AYosypEquipmentBase::GetSpeedMultiplier() const
 {
 	const FYosypEquipmentRow* Row = GetEquipmentRow();
-	return Row ? FMath::Max(0.1f, Row->SpeedMultiplier) : 1.f;
+	const float Speed = Row ? FMath::Max(0.1f, Row->SpeedMultiplier) : 1.f;
+	// У навчанні гравцеві нема куди піти, поки бродить брага, — там виробництво швидше (плейтест 16.12.2026).
+	return UYosypPrologueSubsystem::IsRunning(this)
+		? Speed * FMath::Max(1.f, UYosypDataLibrary::GetBalanceValue(TEXT("PrologueProductionSpeed"), 6.f))
+		: Speed;
 }
 
 int32 AYosypEquipmentBase::GetQualityBonus() const

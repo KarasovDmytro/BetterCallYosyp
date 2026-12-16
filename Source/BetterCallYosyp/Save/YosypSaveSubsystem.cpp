@@ -21,6 +21,7 @@
 #include "Save/YosypSaveGame.h"
 #include "World/YosypTimeSubsystem.h"
 #include "World/YosypPrologueSubsystem.h"
+#include "World/YosypGoalsSubsystem.h"
 
 UYosypSaveSubsystem* UYosypSaveSubsystem::Get(const UObject* WorldContext)
 {
@@ -130,6 +131,10 @@ bool UYosypSaveSubsystem::SaveGame()
 	{
 		Save->PrologueStep = static_cast<uint8>(Prologue->GetStep());
 	}
+	if (const UYosypGoalsSubsystem* Goals = UYosypGoalsSubsystem::Get(this))
+	{
+		Save->CompletedGoals = Goals->GetCompleted();
+	}
 	if (const UYosypPropertySubsystem* Properties = UYosypPropertySubsystem::Get(this))
 	{
 		Save->OwnedProperties = Properties->GetOwned();
@@ -204,6 +209,10 @@ bool UYosypSaveSubsystem::LoadGame()
 	if (UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this))
 	{
 		Prologue->RestoreState(static_cast<EYosypPrologueStep>(FMath::Min<uint8>(Save->PrologueStep, static_cast<uint8>(EYosypPrologueStep::Done))));
+	}
+	if (UYosypGoalsSubsystem* Goals = UYosypGoalsSubsystem::Get(this))
+	{
+		Goals->RestoreState(Save->CompletedGoals);
 	}
 	// F-07: власність; обладнання з карти, яке забрали, прибираємо; поставлене гравцем створюємо заново.
 	TArray<FName> Removed;

@@ -130,6 +130,7 @@ private:
 	int32 IntroCard = 0;
 	int32 OrderId = INDEX_NONE;
 	float FinaleEndTime = 0.f;
+	float LastOrderTime = -100.f;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AYosypItemPickup>> SpawnedPickups;

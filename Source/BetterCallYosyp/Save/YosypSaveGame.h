@@ -85,6 +85,10 @@ public:
 	UPROPERTY()
 	uint8 PrologueStep = 12; // EYosypPrologueStep::Done
 
+	// --- Бізнес-план (цілі) ---
+	UPROPERTY()
+	TArray<FName> CompletedGoals;
+
 	// --- Власність (F-07) ---
 	UPROPERTY()
 	TArray<FName> OwnedProperties;

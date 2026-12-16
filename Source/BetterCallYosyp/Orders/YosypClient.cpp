@@ -74,7 +74,10 @@ void AYosypClient::BeginPlay()
 void AYosypClient::HandlePeriodChanged(EYosypDayPeriod NewPeriod)
 {
 	const FYosypClientRow* Row = UYosypDataLibrary::FindClient(ClientId);
-	SetPresent(!Row || Row->Period == NewPeriod);
+	// Клієнт, якого чекає замовлення навчання, не йде додому, хоч би котра була година (F-08).
+	const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
+	const bool bPrologueGuest = UYosypPrologueSubsystem::IsRunning(this) && Prologue && Prologue->IsTradeAllowed(ClientId);
+	SetPresent(!Row || Row->Period == NewPeriod || bPrologueGuest);
 	if (!bPresent)
 	{
 		CalmDown(); // пішов додому — бійку закінчено
@@ -122,6 +125,10 @@ void AYosypClient::UpdateColor()
 
 void AYosypClient::HandleOrdersChanged()
 {
+	if (const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this))
+	{
+		HandlePeriodChanged(Time->GetPeriod());
+	}
 	UpdateColor();
 }
 

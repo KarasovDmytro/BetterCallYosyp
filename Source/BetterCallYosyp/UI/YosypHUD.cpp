@@ -24,6 +24,7 @@
 #include "Orders/YosypDrinkEffectComponent.h"
 #include "Production/YosypRecipeBookSubsystem.h"
 #include "World/YosypPrologueSubsystem.h"
+#include "World/YosypGoalsSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "YosypHUD"
 
@@ -103,6 +104,8 @@ void AYosypHUD::DrawHUD()
 	DrawInteractionPrompt(*Character, Center);
 	DrawMoney(*Character);
 	DrawClock();
+	DrawCurrentGoal();
+	DrawGoalCompleted();
 	DrawReputation();
 	DrawHealth(*Character);
 	DrawPoliceAttention();
@@ -139,7 +142,7 @@ void AYosypHUD::DrawReputation()
 	if (const UYosypReputationSubsystem* Reputation = UYosypReputationSubsystem::Get(this))
 	{
 		DrawLine(FText::Format(LOCTEXT("Reputation", "Репутація: {0}/{1}"), Reputation->GetReputation(), Reputation->GetMaxReputation()),
-			FVector2D(32.f, 28.f + FontSize * 3.4f), TextColor);
+			FVector2D(32.f, StatsRowY(2)), TextColor);
 	}
 }
 
@@ -160,7 +163,7 @@ void AYosypHUD::DrawHealth(const AYosypCharacter& Character)
 	{
 		return;
 	}
-	const FVector2D Origin(32.f, 28.f + FontSize * 5.f);
+	const FVector2D Origin(32.f, StatsRowY(3));
 	DrawLine(LOCTEXT("HealthLabel", "Здоров'я"), Origin, TextColor);
 	DrawBar(Origin + FVector2D(FontSize * 5.f, 2.f), FVector2D(200.f, FontSize), static_cast<float>(Health->GetHealth()) / Health->GetMaxHealth(),
 		FLinearColor(0.8f, 0.15f, 0.15f, 0.9f));
@@ -202,12 +205,13 @@ void AYosypHUD::DrawPhone()
 	}
 	const TArray<FYosypOrder> Visible = Orders->GetVisibleOrders();
 	const float LineHeight = FontSize * 1.6f;
-	const float Width = 520.f;
+	const float Width = 600.f;
 	const FVector2D Origin(Canvas->ClipX - Width - 32.f, Canvas->ClipY * 0.2f);
 	const float PanelHeight = LineHeight * (FMath::Max(1, Visible.Num()) + 1) + 24.f;
 	DrawPanel(Origin - FVector2D(12.f, 12.f), FVector2D(Width + 24.f, PanelHeight));
 	DrawLine(LOCTEXT("PhoneTitle", "Телефон: замовлення (Q — закрити)"), Origin, HighlightColor);
 	DrawRecipeBook(Origin.Y + PanelHeight + 12.f);
+	DrawBusinessPlan();
 
 	if (Visible.Num() == 0)
 	{
@@ -261,7 +265,7 @@ void AYosypHUD::DrawRecipeBook(float Top)
 	}
 	const TArray<FName> All = UYosypDataLibrary::GetAllRecipeIds();
 	const float LineHeight = FontSize * 1.6f;
-	const float Width = 520.f;
+	const float Width = 600.f;
 	const FVector2D Origin(Canvas->ClipX - Width - 32.f, Top + 12.f);
 	DrawPanel(Origin - FVector2D(12.f, 12.f), FVector2D(Width + 24.f, LineHeight * (All.Num() + 1) + 24.f));
 	DrawLine(LOCTEXT("RecipeBookTitle", "Записник рецептів"), Origin, HighlightColor);
@@ -432,7 +436,7 @@ void AYosypHUD::DrawInventoryList(const AYosypCharacter& Character)
 	}
 
 	const float LineHeight = FontSize * 1.6f;
-	const FVector2D Origin(32.f, Canvas->ClipY * 0.25f);
+	const FVector2D Origin(32.f, LeftPanelTop());
 	const FVector2D PanelSize(380.f, LineHeight * (Inventory->GetNumSlots() + 1) + 24.f);
 
 	FCanvasTileItem Panel(Origin - FVector2D(12.f, 12.f), PanelSize, FLinearColor(0.f, 0.f, 0.f, 0.55f));
@@ -456,7 +460,77 @@ void AYosypHUD::DrawClock()
 	if (const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this))
 	{
 		DrawLine(FText::Format(LOCTEXT("Clock", "День {0} · {1} · {2}"), Time->GetDay(), Time->GetClockText(),
-			UYosypTimeSubsystem::GetPeriodName(Time->GetPeriod())), FVector2D(32.f, 28.f + FontSize * 1.8f), TextColor);
+			UYosypTimeSubsystem::GetPeriodName(Time->GetPeriod())), FVector2D(32.f, StatsRowY(0)), TextColor);
+	}
+}
+
+float AYosypHUD::LeftPanelTop() const
+{
+	return FMath::Max(Canvas->ClipY * 0.25f, StatsRowY(4) + 24.f);
+}
+
+void AYosypHUD::DrawCurrentGoal()
+{
+	const UYosypGoalsSubsystem* Goals = UYosypGoalsSubsystem::Get(this);
+	if (!Goals || UYosypPrologueSubsystem::IsRunning(this))
+	{
+		return;
+	}
+	const FName Current = Goals->GetCurrentGoal();
+	const FYosypGoalRow* Row = UYosypGoalsSubsystem::FindGoal(Current);
+	const FVector2D Position(32.f, StatsRowY(1));
+	if (!Row)
+	{
+		if (Goals->GetCompletedCount() > 0)
+		{
+			DrawLine(LOCTEXT("PlanDone", "Бізнес-план виконано. Йосип живе як люди."), Position, HighlightColor);
+		}
+		return;
+	}
+	FText Text = Row->Text;
+	if (Row->Type == EYosypGoalType::Money || Row->Type == EYosypGoalType::Reputation || Row->Type == EYosypGoalType::KnownRecipes)
+	{
+		Text = FText::Format(LOCTEXT("GoalProgress", "{0} ({1}/{2})"), Text, FMath::Min(Goals->GetProgress(Current), Row->Target), Row->Target);
+	}
+	DrawLine(FText::Format(LOCTEXT("GoalLine", "Ціль: {0}"), Text), Position, HighlightColor);
+}
+
+void AYosypHUD::DrawGoalCompleted()
+{
+	const UYosypGoalsSubsystem* Goals = UYosypGoalsSubsystem::Get(this);
+	const FYosypGoalRow* Row = Goals ? UYosypGoalsSubsystem::FindGoal(Goals->GetLastCompleted()) : nullptr;
+	if (!Row || GetWorld()->GetTimeSeconds() - Goals->GetLastCompletedTime() > UYosypDataLibrary::GetBalanceValue(TEXT("GoalJokeSeconds"), 6.f))
+	{
+		return;
+	}
+	const float X = Canvas->ClipX * 0.5f;
+	const float Y = Canvas->ClipY * 0.22f;
+	DrawPanel(FVector2D(X - 420.f, Y - 12.f), FVector2D(840.f, FontSize * 5.f));
+	DrawLine(FText::Format(LOCTEXT("GoalDone", "Ціль виконано: {0}"), Row->Text), FVector2D(X, Y), HighlightColor, true);
+	DrawWrapped(Row->Joke, FVector2D(X, Y + FontSize * 1.8f), TextColor, 80, true);
+}
+
+void AYosypHUD::DrawBusinessPlan()
+{
+	const UYosypGoalsSubsystem* Goals = UYosypGoalsSubsystem::Get(this);
+	if (!Goals)
+	{
+		return;
+	}
+	const TArray<FName> Ids = Goals->GetGoalIds();
+	const float LineHeight = FontSize * 1.6f;
+	const FVector2D Origin(32.f, LeftPanelTop());
+	DrawPanel(Origin - FVector2D(12.f, 12.f), FVector2D(540.f, LineHeight * (Ids.Num() + 1) + 24.f));
+	DrawLine(LOCTEXT("PlanTitle", "Бізнес-план Йосипа"), Origin, HighlightColor);
+	const FName Current = Goals->GetCurrentGoal();
+	for (int32 Index = 0; Index < Ids.Num(); ++Index)
+	{
+		const FYosypGoalRow* Row = UYosypGoalsSubsystem::FindGoal(Ids[Index]);
+		const bool bDone = Goals->IsCompleted(Ids[Index]);
+		const FText Mark = bDone ? LOCTEXT("PlanDoneMark", "[x]") : Ids[Index] == Current ? LOCTEXT("PlanNowMark", "[>]") : LOCTEXT("PlanTodoMark", "[ ]");
+		DrawLine(FText::Format(LOCTEXT("PlanRow", "{0} {1}"), Mark, Row ? Row->Text : FText::FromName(Ids[Index])),
+			Origin + FVector2D(0.f, LineHeight * (Index + 1)),
+			bDone ? FLinearColor(0.5f, 0.7f, 0.5f) : Ids[Index] == Current ? TextColor : FLinearColor(0.55f, 0.55f, 0.55f));
 	}
 }
 
