@@ -65,6 +65,9 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void OnConstruction(const FTransform& Transform) override;
+	/** Модель з Yosyp Art (ключ Police) замість циліндра; true — лишати підфарбовування станом. */
+	bool ApplyArt();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UStaticMeshComponent> Body;

@@ -25,7 +25,10 @@ public:
 	virtual void Interact_Implementation(APawn* Interactor) override;
 
 	/** Налаштувати створений у грі предмет (пролог). */
-	void Setup(FName InItemId, int32 InCount) { ItemId = InItemId; Count = InCount; }
+	void Setup(FName InItemId, int32 InCount) { ItemId = InItemId; Count = InCount; ApplyArt(); }
+	virtual void OnConstruction(const FTransform& Transform) override;
+	/** Модель з Yosyp Art (ключ Item.<ItemId>) замість коробки. */
+	void ApplyArt();
 
 	FName GetItemId() const { return ItemId; }
 

@@ -18,6 +18,8 @@ public:
 
 	virtual FText GetInteractionPrompt_Implementation(APawn* Interactor) const override;
 	virtual void Interact_Implementation(APawn* Interactor) override;
+	/** Модель з Yosyp Art (ключ Bed) замість коробки. */
+	virtual void OnConstruction(const FTransform& Transform) override;
 
 	/** Чи можна тут спати: ліжко поза будь-яким місцем або в тому, яким Йосип володіє (F-07). */
 	bool IsUsable() const;

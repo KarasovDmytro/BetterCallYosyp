@@ -6,6 +6,7 @@
 #include "GameFramework/Pawn.h"
 #include "Inventory/YosypInventoryComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Core/YosypArtSettings.h"
 #include "UObject/ConstructorHelpers.h"
 
 #define LOCTEXT_NAMESPACE "YosypItemPickup"
@@ -29,6 +30,18 @@ AYosypItemPickup::AYosypItemPickup()
 		Mesh->SetMaterial(0, ShapeMaterial.Object);
 	}
 	Mesh->SetRelativeScale3D(FVector(0.3f));
+}
+
+void AYosypItemPickup::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	ApplyArt();
+}
+
+void AYosypItemPickup::ApplyArt()
+{
+	bool bTint = true;
+	UYosypArtSettings::Apply(Mesh, {UYosypArtSettings::Key(TEXT("Item"), ItemId)}, bTint);
 }
 
 bool AYosypItemPickup::CanInteract_Implementation(APawn* Interactor) const

@@ -8,6 +8,7 @@
 #include "GameFramework/Pawn.h"
 #include "Inventory/YosypInventoryComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Core/YosypArtSettings.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypPrologueSubsystem.h"
 
@@ -33,6 +34,13 @@ AYosypShopItem::AYosypShopItem()
 	Mesh->SetRelativeScale3D(FVector(0.2f));
 
 	ShopName = LOCTEXT("DefaultShop", "Магазин");
+}
+
+void AYosypShopItem::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	bool bTint = true;
+	UYosypArtSettings::Apply(Mesh, {UYosypArtSettings::Key(TEXT("Shop"), ItemId), UYosypArtSettings::Key(TEXT("Item"), ItemId)}, bTint);
 }
 
 int32 AYosypShopItem::GetPrice() const

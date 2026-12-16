@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Core/YosypArtSettings.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypTimeSubsystem.h"
 #include "World/YosypPrologueSubsystem.h"
@@ -33,6 +34,13 @@ AYosypBed::AYosypBed()
 	// Заглушка 200 x 90 x 45 см.
 	Mesh->SetRelativeScale3D(FVector(2.f, 0.9f, 0.45f));
 	Mesh->SetRelativeLocation(FVector(0.f, 0.f, 22.5f));
+}
+
+void AYosypBed::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	bool bTint = true;
+	UYosypArtSettings::Apply(Mesh, {TEXT("Bed")}, bTint);
 }
 
 FTransform AYosypBed::GetWakeTransform() const

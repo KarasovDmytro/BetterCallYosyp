@@ -14,6 +14,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "TimerManager.h"
+#include "Core/YosypArtSettings.h"
 #include "UObject/ConstructorHelpers.h"
 #include "World/YosypTimeSubsystem.h"
 #include "World/YosypPrologueSubsystem.h"
@@ -47,12 +48,22 @@ AYosypClient::AYosypClient()
 	DrinkEffect = CreateDefaultSubobject<UYosypDrinkEffectComponent>(TEXT("DrinkEffect"));
 }
 
+void AYosypClient::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	bool bTint = true;
+	UYosypArtSettings::Apply(Mesh, {UYosypArtSettings::Key(TEXT("Client"), ClientId), TEXT("Client")}, bTint);
+}
+
 void AYosypClient::BeginPlay()
 {
 	Super::BeginPlay();
 	UE_CLOG(!UYosypDataLibrary::FindClient(ClientId), LogYosyp, Error, TEXT("%s: unknown ClientId '%s' (not in Data/Clients.csv)"),
 		*GetName(), *ClientId.ToString());
-	DynamicMaterial = Mesh->CreateAndSetMaterialInstanceDynamic(0);
+	bool bTint = true;
+	UYosypArtSettings::Apply(Mesh, {UYosypArtSettings::Key(TEXT("Client"), ClientId), TEXT("Client")}, bTint);
+	// Справжня модель — у своїх кольорах, якщо художник не попросив підфарбовувати станом.
+	DynamicMaterial = bTint ? Mesh->CreateAndSetMaterialInstanceDynamic(0) : nullptr;
 	DrinkEffect->SetBody(Mesh);
 	UpdateColor();
 
