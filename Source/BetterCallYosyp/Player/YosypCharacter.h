@@ -1,0 +1,115 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "YosypCharacter.generated.h"
+
+class UCameraComponent;
+class UInputAction;
+class UInputMappingContext;
+class UYosypInteractionComponent;
+class UYosypInventoryComponent;
+class UYosypWalletComponent;
+struct FInputActionValue;
+
+/**
+ * Йосип: персонаж від першої особи (GDD 4.3 «Керування»).
+ * WASD — рух, миша — огляд, Left Shift — біг, Left Ctrl — присісти, Space — стрибок, E — взаємодія,
+ * Tab — інвентар, колесо миші — предмет у руці.
+ * Стрибка в GDD 4.3 немає; його додано за рішенням команди.
+ *
+ * Input Actions і Mapping Context можна призначити в Blueprint-нащадку.
+ * Якщо поля порожні, персонаж створює їх сам у коді з розкладкою з GDD,
+ * тому для прототипу жодних input-ассетів не потрібно.
+ */
+UCLASS()
+class BETTERCALLYOSYP_API AYosypCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	AYosypCharacter();
+
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void PawnClientRestart() override;
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Interaction")
+	UYosypInteractionComponent* GetInteractionComponent() const { return Interaction; }
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Inventory")
+	UYosypInventoryComponent* GetInventory() const { return Inventory; }
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Money")
+	UYosypWalletComponent* GetWallet() const { return Wallet; }
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Camera")
+	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Camera")
+	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Interaction")
+	TObjectPtr<UYosypInteractionComponent> Interaction;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Inventory")
+	TObjectPtr<UYosypInventoryComponent> Inventory;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Money")
+	TObjectPtr<UYosypWalletComponent> Wallet;
+
+	/** Швидкість ходьби, см/с. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Movement", meta = (ClampMin = "0"))
+	float WalkSpeed = 300.f;
+
+	/** Швидкість бігу (Left Shift), см/с. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Movement", meta = (ClampMin = "0"))
+	float SprintSpeed = 550.f;
+
+	/** Множник чутливості миші. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Input", meta = (ClampMin = "0.05"))
+	float LookSensitivity = 1.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputMappingContext> DefaultMappingContext;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> LookAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> SprintAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> CrouchAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> InventoryAction;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> SelectItemAction;
+
+private:
+	/** Створює відсутні Input Actions і Mapping Context з розкладкою GDD 4.3. */
+	void EnsureDefaultInput();
+
+	void Move(const FInputActionValue& Value);
+	void Look(const FInputActionValue& Value);
+	void StartSprint();
+	void StopSprint();
+	void StartCrouch();
+	void StopCrouch();
+	void DoInteract();
+	void ToggleInventory();
+	void SelectItem(const FInputActionValue& Value);
+};

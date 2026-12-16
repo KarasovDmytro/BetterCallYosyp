@@ -1,0 +1,227 @@
+#include "Player/YosypCharacter.h"
+
+#include "BetterCallYosyp.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "Economy/YosypWalletComponent.h"
+#include "Inventory/YosypInventoryComponent.h"
+#include "Player/YosypInteractionComponent.h"
+#include "UI/YosypHUD.h"
+#include "World/YosypTimeSubsystem.h"
+
+AYosypCharacter::AYosypCharacter()
+{
+	PrimaryActorTick.bCanEverTick = false;
+
+	GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
+	BaseEyeHeight = 64.f;
+	CrouchedEyeHeight = 32.f;
+
+	// Тіло повертається разом із мишею; камера дивиться туди, куди дивиться контролер.
+	bUseControllerRotationYaw = true;
+	bUseControllerRotationPitch = false;
+	bUseControllerRotationRoll = false;
+
+	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
+	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
+	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, BaseEyeHeight));
+	FirstPersonCamera->bUsePawnControlRotation = true;
+	FirstPersonCamera->SetFieldOfView(90.f);
+
+	Interaction = CreateDefaultSubobject<UYosypInteractionComponent>(TEXT("Interaction"));
+	Inventory = CreateDefaultSubobject<UYosypInventoryComponent>(TEXT("Inventory"));
+	Wallet = CreateDefaultSubobject<UYosypWalletComponent>(TEXT("Wallet"));
+
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	Movement->MaxWalkSpeed = WalkSpeed;
+	Movement->MaxWalkSpeedCrouched = 150.f;
+	Movement->GetNavAgentPropertiesRef().bCanCrouch = true;
+	Movement->bOrientRotationToMovement = false;
+}
+
+void AYosypCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// WalkSpeed могли змінити в Blueprint-нащадку чи на рівні після конструктора.
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+}
+
+void AYosypCharacter::EnsureDefaultInput()
+{
+	auto MakeAction = [this](const TCHAR* Name, EInputActionValueType Type)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this, Name);
+		Action->ValueType = Type;
+		return Action;
+	};
+
+	if (!MoveAction)     { MoveAction = MakeAction(TEXT("IA_Move"), EInputActionValueType::Axis2D); }
+	if (!LookAction)     { LookAction = MakeAction(TEXT("IA_Look"), EInputActionValueType::Axis2D); }
+	if (!SprintAction)   { SprintAction = MakeAction(TEXT("IA_Sprint"), EInputActionValueType::Boolean); }
+	if (!CrouchAction)   { CrouchAction = MakeAction(TEXT("IA_Crouch"), EInputActionValueType::Boolean); }
+	if (!JumpAction)     { JumpAction = MakeAction(TEXT("IA_Jump"), EInputActionValueType::Boolean); }
+	if (!InteractAction)
+	{
+		InteractAction = MakeAction(TEXT("IA_Interact"), EInputActionValueType::Boolean);
+		// E закриває підсумок дня, коли гра на паузі.
+		InteractAction->bTriggerWhenPaused = true;
+	}
+	if (!InventoryAction) { InventoryAction = MakeAction(TEXT("IA_Inventory"), EInputActionValueType::Boolean); }
+	if (!SelectItemAction) { SelectItemAction = MakeAction(TEXT("IA_SelectItem"), EInputActionValueType::Axis1D); }
+
+	if (DefaultMappingContext)
+	{
+		return;
+	}
+
+	UInputMappingContext* Context = NewObject<UInputMappingContext>(this, TEXT("IMC_Default"));
+
+	// Рух: вісь X — вправо/вліво, вісь Y — вперед/назад.
+	auto MapMove = [this, Context](FKey Key, bool bSwizzle, bool bNegate)
+	{
+		FEnhancedActionKeyMapping& Mapping = Context->MapKey(MoveAction, Key);
+		if (bSwizzle)
+		{
+			Mapping.Modifiers.Add(NewObject<UInputModifierSwizzleAxis>(Context));
+		}
+		if (bNegate)
+		{
+			Mapping.Modifiers.Add(NewObject<UInputModifierNegate>(Context));
+		}
+	};
+	MapMove(EKeys::W, true, false);
+	MapMove(EKeys::S, true, true);
+	MapMove(EKeys::D, false, false);
+	MapMove(EKeys::A, false, true);
+
+	Context->MapKey(LookAction, EKeys::Mouse2D);
+	Context->MapKey(SprintAction, EKeys::LeftShift);
+	Context->MapKey(CrouchAction, EKeys::LeftControl);
+	Context->MapKey(JumpAction, EKeys::SpaceBar);
+	Context->MapKey(InteractAction, EKeys::E);
+	Context->MapKey(InventoryAction, EKeys::Tab);
+	Context->MapKey(SelectItemAction, EKeys::MouseWheelAxis);
+
+	DefaultMappingContext = Context;
+}
+
+void AYosypCharacter::PawnClientRestart()
+{
+	Super::PawnClientRestart();
+
+	EnsureDefaultInput();
+
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (!PC)
+	{
+		return;
+	}
+	if (UEnhancedInputLocalPlayerSubsystem* Subsystem =
+		ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+	{
+		Subsystem->AddMappingContext(DefaultMappingContext, 0);
+	}
+}
+
+void AYosypCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	EnsureDefaultInput();
+
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	if (!Input)
+	{
+		UE_LOG(LogYosyp, Error, TEXT("Enhanced Input is not the default input component class; check DefaultInput.ini"));
+		return;
+	}
+
+	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AYosypCharacter::Move);
+	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &AYosypCharacter::Look);
+	Input->BindAction(SprintAction, ETriggerEvent::Started, this, &AYosypCharacter::StartSprint);
+	Input->BindAction(SprintAction, ETriggerEvent::Completed, this, &AYosypCharacter::StopSprint);
+	Input->BindAction(CrouchAction, ETriggerEvent::Started, this, &AYosypCharacter::StartCrouch);
+	Input->BindAction(CrouchAction, ETriggerEvent::Completed, this, &AYosypCharacter::StopCrouch);
+	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &AYosypCharacter::DoInteract);
+	Input->BindAction(InventoryAction, ETriggerEvent::Started, this, &AYosypCharacter::ToggleInventory);
+	Input->BindAction(SelectItemAction, ETriggerEvent::Triggered, this, &AYosypCharacter::SelectItem);
+}
+
+void AYosypCharacter::Move(const FInputActionValue& Value)
+{
+	const FVector2D Axis = Value.Get<FVector2D>();
+	AddMovementInput(GetActorForwardVector(), Axis.Y);
+	AddMovementInput(GetActorRightVector(), Axis.X);
+}
+
+void AYosypCharacter::Look(const FInputActionValue& Value)
+{
+	const FVector2D Axis = Value.Get<FVector2D>();
+	AddControllerYawInput(Axis.X * LookSensitivity);
+	AddControllerPitchInput(-Axis.Y * LookSensitivity);
+}
+
+void AYosypCharacter::StartSprint()
+{
+	GetCharacterMovement()->MaxWalkSpeed = SprintSpeed;
+}
+
+void AYosypCharacter::StopSprint()
+{
+	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
+}
+
+void AYosypCharacter::StartCrouch()
+{
+	Crouch();
+}
+
+void AYosypCharacter::StopCrouch()
+{
+	UnCrouch();
+}
+
+void AYosypCharacter::DoInteract()
+{
+	UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
+	if (Time && Time->IsShowingSummary())
+	{
+		Time->StartNextDay();
+		return;
+	}
+	if (GetWorld()->IsPaused())
+	{
+		return;
+	}
+	Interaction->TryInteract();
+}
+
+void AYosypCharacter::ToggleInventory()
+{
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	if (AYosypHUD* HUD = PC ? PC->GetHUD<AYosypHUD>() : nullptr)
+	{
+		HUD->ToggleInventoryList();
+	}
+}
+
+void AYosypCharacter::SelectItem(const FInputActionValue& Value)
+{
+	// Колесо вгору (+1) — попередній слот, вниз (-1) — наступний.
+	const float Axis = Value.Get<float>();
+	if (!FMath::IsNearlyZero(Axis))
+	{
+		Inventory->SelectNext(Axis > 0.f ? -1 : 1);
+	}
+}
