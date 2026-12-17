@@ -1,0 +1,26 @@
+# FlowersHollyhock — український квітник із мальв, соняшників, лопухів і ромашок (Стиль В).
+# Z-up, метри, півот (0,0,0) по центру дна.
+stems = (
+  [cyl(0.022, 1.55 + 0.18 * (i % 2), segs=6, at=(-0.65 + 0.30 * i, -0.10, 0.78)) for i in range(3)] +
+  [cyl(0.022, 1.55 + 0.18 * (i % 2), segs=6, at=(0.25 + 0.28 * i, -0.12, 0.78)) for i in range(3)]
+) | mat("stem_green", color=(0.28, 0.50, 0.22), roughness=0.88) | flat()
+
+hollyhocks = [
+  icosphere(0.11, subdiv=1, at=(-0.65 + 0.30 * (k // 3), -0.14, 0.92 + 0.24 * (k % 3))) for k in range(9)
+] | mat("hollyhock_magenta", color=(0.86, 0.24, 0.48), roughness=0.65) | flat()
+
+sunflower_petals = [
+  cyl(0.18, 0.03, segs=10, axis=y) | rot(16, 0, 0) | move(0.25 + 0.28 * i, -0.16, 1.56 + 0.16 * (i % 2)) for i in range(3)
+] | mat("sunflower", color=(0.98, 0.78, 0.10), roughness=0.6) | flat()
+
+sunflower_seeds = [
+  cyl(0.09, 0.045, segs=8, axis=y) | rot(16, 0, 0) | move(0.25 + 0.28 * i, -0.18, 1.56 + 0.16 * (i % 2)) for i in range(3)
+] | mat("bark_dark", color=(0.36, 0.26, 0.17), roughness=0.95) | flat()
+
+burdock = [
+  cone(0.34, 0.04, 0.03, segs=7) | rot(18, -14, 48 * i) | move(0.55 + 0.24 * cos(i * 1.6), 0.25 + 0.18 * sin(i * 1.6), 0.16) for i in range(5)
+] | mat("burdock_green", color=(0.30, 0.48, 0.24), roughness=0.9) | flat()
+
+chamomile = [
+  icosphere(0.09, subdiv=1, at=(-0.75 + 0.28 * i, 0.28 + 0.16 * (i % 2), 0.11)) for i in range(5)
+] | mat("chamomile_white", color=(0.96, 0.95, 0.90), roughness=0.7) | flat()

@@ -1,0 +1,8 @@
+# FlowerbedStone — квітник із річкового каменю з золотистими квітами (Стиль Б).
+# Z-up, метри, півот (0,0,0) по центру дна.
+stones = [
+  icosphere(0.15, subdiv=1, at=(0.78 * cos(i * pi / 6), 0.48 * sin(i * pi / 6), 0.10)) for i in range(12)
+] | mat("stone", color=(0.64, 0.62, 0.58), roughness=0.95) | flat()
+bed_soil = box(1.30, 0.76, 0.12, at=(0, 0, 0.06)) | mat("soil", color=(0.32, 0.24, 0.16), roughness=0.98) | flat()
+stems = [cyl(0.018, 0.42, segs=5, at=(-0.42 + 0.28 * i, -0.10 + 0.20 * (i % 2), 0.26)) for i in range(4)] | mat("orchard_green", color=(0.30, 0.54, 0.22), roughness=0.86) | flat()
+blooms = [icosphere(0.13, subdiv=1, at=(-0.42 + 0.28 * i, -0.10 + 0.20 * (i % 2), 0.48)) for i in range(4)] | mat("daisy_gold", color=(0.98, 0.78, 0.18), roughness=0.65) | flat()

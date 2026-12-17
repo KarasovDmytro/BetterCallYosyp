@@ -1,0 +1,20 @@
+# TreeOrchard — розгалужене садове дерево з рожево-білим весняним цвітом (Стиль Б).
+# Z-up, метри, півот (0,0,0) по центру основи стовбура.
+trunk = [
+  cyl(0.16, 1.30, segs=7, at=(0, 0, 0.65)),
+  cyl(0.10, 0.90, segs=6) | rot(24, -26, 0) | move(-0.25, -0.20, 1.55),
+  cyl(0.10, 0.90, segs=6) | rot(-20, 30, 0) | move(0.30, 0.20, 1.55),
+  cyl(0.08, 0.75, segs=6) | rot(-26, -18, 0) | move(-0.15, 0.35, 1.65)
+] | mat("bark_warm", color=(0.44, 0.30, 0.20), roughness=0.95) | flat()
+
+leaves = [
+  icosphere(0.88, subdiv=1, at=(0, 0, 2.35)),
+  icosphere(0.66, subdiv=1, at=(-0.55, -0.35, 2.05)),
+  icosphere(0.64, subdiv=1, at=(0.55, 0.35, 2.10)),
+  icosphere(0.60, subdiv=1, at=(-0.25, 0.55, 2.20))
+] | mat("orchard_green", color=(0.30, 0.54, 0.22), roughness=0.86) | flat()
+
+blossoms = (
+  [icosphere(0.22, subdiv=1, at=(0.78 * cos(i * 0.9), 0.78 * sin(i * 0.9), 2.15 + 0.22 * (i % 3))) for i in range(9)] +
+  [icosphere(0.18, subdiv=1, at=(-0.55 + 0.45 * cos(i), -0.35 + 0.45 * sin(i), 2.00)) for i in range(5)]
+) | mat("blossom_pink", color=(0.98, 0.80, 0.86), roughness=0.65) | flat()

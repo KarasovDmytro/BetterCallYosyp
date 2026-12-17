@@ -1,0 +1,11 @@
+# BushKalyna — кущ української калини з яскравими червоними кетягами (Стиль А).
+# Z-up, метри, півот (0,0,0) по центру основи.
+bush = [
+  icosphere(0.54, subdiv=1, at=(0, 0, 0.52)),
+  icosphere(0.42, subdiv=1, at=(-0.36, 0.28, 0.44)),
+  icosphere(0.42, subdiv=1, at=(0.36, -0.22, 0.44))
+] | mat("bush_rich", color=(0.28, 0.56, 0.24), roughness=0.86) | flat()
+
+berries = [
+  icosphere(0.11, subdiv=1, at=(0.32 * cos(i * 1.1), 0.30 * sin(i * 1.1), 0.88 + 0.12 * (i % 2))) for i in range(7)
+] | mat("kalyna_red", color=(0.88, 0.14, 0.16), roughness=0.45) | flat()

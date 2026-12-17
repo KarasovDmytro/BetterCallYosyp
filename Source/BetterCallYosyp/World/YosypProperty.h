@@ -68,6 +68,9 @@ public:
 	/** Задати ID і розмір (чити, тести). */
 	void Setup(FName InPropertyId, const FVector& HalfExtent);
 
+	/** Коробка приміщення (для систем спавну всередині, наприклад плісняви в підвалі). */
+	const UBoxComponent* GetAreaBox() const { return Area; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UBoxComponent> Area;

@@ -38,6 +38,13 @@ GROUND_LABELS = ("Ground", "District_Ground_East", "District_Ground_CellarSouth"
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
+def disable_collision(actor, comp):
+    comp.set_collision_profile_name("NoCollision")
+    comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    comp.set_editor_property("can_ever_affect_navigation", False)
+    actor.set_actor_enable_collision(False)
+
+
 def spawn_mesh(mesh, label, loc, scale, mat, collision=False, yaw=0.0, roll=0.0):
     actor = actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc), unreal.Rotator(roll=roll, pitch=0.0, yaw=yaw))
     if not actor:
@@ -48,7 +55,7 @@ def spawn_mesh(mesh, label, loc, scale, mat, collision=False, yaw=0.0, roll=0.0)
     comp.set_static_mesh(unreal.load_asset(mesh))
     comp.set_material(0, unreal.load_asset(mat))
     if not collision:
-        comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        disable_collision(actor, comp)
     actor.set_actor_scale3d(unreal.Vector(*scale))
     return actor
 

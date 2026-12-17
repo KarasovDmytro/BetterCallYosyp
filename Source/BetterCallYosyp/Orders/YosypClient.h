@@ -650,11 +650,11 @@ private:
 	void TickFire(float DeltaSeconds);
 	void AbortFire();
 	/** Крок до точки з обходом стін (сфера по WorldStatic); bBlocked — нікуди не пройти. true — дійшов. */
-	bool RunToward(const FVector& Target, float Speed, float DeltaSeconds, bool& bBlocked);
+	bool RunToward(const FVector& Target, float Speed, float DeltaSeconds, bool& bBlocked, const AActor* IgnoreActor = nullptr);
 	/** Нова випадкова точка для бігу наосліп (у межах PanicLeash від свого місця). */
 	void PickPanicTarget();
 	/** Чи пройде клієнт по прямій (сфера на висоті колін по WorldStatic). */
-	bool IsPathFree(const FVector& From, const FVector& To) const;
+	bool IsPathFree(const FVector& From, const FVector& To, const AActor* IgnoreActor = nullptr) const;
 	/** Найближча вода в межах WaterSearchRadius; заповнює WaterActor і WaterStandPoint. */
 	bool FindWater();
 	/** Наступна точка шляху до колодязя (NavMesh або напряму). */
@@ -739,6 +739,7 @@ private:
 	FVector RunTarget = FVector::ZeroVector;
 	FVector WaterStandPoint = FVector::ZeroVector;
 	FVector WaterCenter = FVector::ZeroVector;
+	float WaterStandRadius = 0.f;
 	TWeakObjectPtr<AActor> WaterActor;
 	/** Шлях до колодязя (точки NavMesh; без нього — одна точка) і поточна точка. */
 	TArray<FVector> WaterPath;

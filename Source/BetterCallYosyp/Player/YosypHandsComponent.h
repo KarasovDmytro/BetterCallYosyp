@@ -92,12 +92,12 @@ private:
 	TObjectPtr<UStaticMeshComponent> HeldItem;
 
 	FName HeldItemId;
-	float PunchStartTime = -1000.f;
+	double PunchStartTime = -1000.0;
 	bool bPunchHit = false;
-	float HurtTime = -1000.f;
+	double HurtTime = -1000.0;
 	float HurtStrength = 0.f;
 	float HurtRollSign = 1.f;
-	float TearsTime = -1000.f;
+	double TearsTime = -1000.0;
 	float TearsSeconds = 0.f;
 	float BobTime = 0.f;
 	/** 0 — руки сховані під екраном, 1 — підняті. Права піднімається з предметом або в ударі, ліва — лише в ударі. */
