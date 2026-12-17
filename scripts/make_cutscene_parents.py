@@ -9,6 +9,9 @@ Two steps:
   uv run -q --with numpy --with pillow python scripts/make_cutscene_parents.py -> Art/Textures/Cutscene/*.png
   ./scripts/run-editor-python.sh scripts/make_cutscene_parents.py            -> /Game/Cutscene/T_Cutscene*
 The cutscene (World/YosypPrologueCutscene.cpp) puts them on the bodies with a dynamic material instance.
+
+The textures follow the UV layout of the source models: when T_Paraska_BaseColor or T_Kolyan_BaseColor changes (a
+regenerated model), rerun both steps, or the parents' clothes come out as scrambled patches.
 """
 import os
 

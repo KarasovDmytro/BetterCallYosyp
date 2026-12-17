@@ -73,4 +73,23 @@ struct BETTERCALLYOSYP_API FYosypClientRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
 	FText RestSpeech;
+
+	/** Власні репліки на торгу, під характер клієнта (дід каже «внучку», студент «бро»). Порожні - загальні з торгу. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client|Speech")
+	FText ThanksSpeech;  // погодився на ціну «по-сусідськи»
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client|Speech")
+	FText DealSpeech;    // «ціна як у всіх»
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client|Speech")
+	FText GreedySpeech;  // погодився на «це ж елітна!»
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client|Speech")
+	FText RefuseSpeech;  // відмовився від завеликої ціни
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client|Speech")
+	FText WrongDrinkSpeech;  // дали не те, що замовляв
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client|Speech")
+	FText BusySpeech;    // у пролозі, поки торгувати ще не можна
 };

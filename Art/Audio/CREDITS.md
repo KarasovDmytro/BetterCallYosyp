@@ -37,20 +37,25 @@ Footsteps, police, market and the fermenter / still / village ambience stayed fr
 | `AMB_StillLoop.wav` | cooking_with_cover_01.ogg | CC0 1.0 (Boiling Water Loops - OpenGameArt) | https://opengameart.org/content/boiling-water-loops |
 | `AMB_VillageLoop.wav` | Breeze_birds_and_geese.ogg 12s excerpt | Public Domain (Wikimedia Commons) | https://commons.wikimedia.org/wiki/File:Breeze_birds_and_geese.ogg |
 
-## Club music
+## Radio music (club and market)
 
-The club radio (`AYosypClubRadio`) plays the `MUS_Club_*` songs in turn (playlist in `Config/DefaultGame.ini`, Yosyp Audio → ClubPlaylist).
+The radio (`AYosypRadio`) plays the `MUS_Club_*` songs at the club and the `MUS_Market_*` songs at the market, in turn
+(stations and playlists in `Config/DefaultGame.ini`, Yosyp Audio → RadioStations).
 The songs were converted from mp3 provided by the team to 16-bit 44.1 kHz mono WAV and loudness-matched to the old club track.
 
-**All club songs are copyrighted commercial recordings, not licensed for redistribution.** They are used only in this private
+**All radio songs are copyrighted commercial recordings, not licensed for redistribution.** They are used only in this private
 university build (course project defence). Do not publish the game, a build or a video with them; replace them before any public release.
 
 | Asset | Song | Length | License |
 | --- | --- | --- | --- |
 | `MUS_Club_Oleni.wav` | «Олені» — гурт ТІК | 170 s | Copyrighted, not licensed for redistribution |
 | `MUS_Club_Alkoholizm.wav` | «Алкоголізм» — гурт ТІК | 167 s | Copyrighted, not licensed for redistribution |
-| `MUS_Club_Lisaped.wav` | «Лісапед» — Лісапетний батальйон | 223 s | Copyrighted, not licensed for redistribution |
+| `MUS_Market_Lisaped.wav` | «Лісапед» — Лісапетний батальйон | 223 s | Copyrighted, not licensed for redistribution |
+| `MUS_Market_SamaFaina.wav` | «Сама файна» — Лісапетний батальйон | 161 s | Copyrighted, not licensed for redistribution |
 | `AMB_ClubLoop.wav` | «Олені» — гурт ТІК (old looping version) | 170 s | Copyrighted, not licensed for redistribution. Still referenced by the `District_Audio_Club` sound on the map; the radio silences it at runtime. |
+
+`AMB_MarketLoop` (the generated market crowd) stays on the map as `District_Audio_Market`; the market radio takes its
+place, volume and attenuation and silences it at runtime.
 
 ## Voice lines
 

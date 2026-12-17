@@ -519,9 +519,9 @@ FText UYosypPrologueSubsystem::GetIntroCard() const
 	case 0:
 		return LOCTEXT("Card0", "Мама: «Йосипе, тобі двадцять п'ять. Ти не працюєш, не допомагаєш, тільки п'єш горілку з батьковим кумом».");
 	case 1:
-		return LOCTEXT("Card1", "Тато: «Досить. Ось тобі цукор, ось подушка — і щоб до вечора тебе тут не було».");
+		return LOCTEXT("Card1", "Тато: «Досить. Ось тобі цукор, ось подушка - і щоб до вечора тебе тут не було».");
 	case 2:
-		return LOCTEXT("Card2", "Йосип: «А куди ж я піду?..» Двері зачиняються. На ґанку — два мішки цукру й подушка.");
+		return LOCTEXT("Card2", "Йосип: «А куди ж я піду?..» Двері зачиняються. На ґанку - два мішки цукру й подушка.");
 	default:
 		return LOCTEXT("Card3", "За городами стоїть стара халупа, де колись дід гнав самогон. Здається, в Йосипа з'явився бізнес-план.");
 	}
@@ -610,16 +610,16 @@ FText UYosypPrologueSubsystem::GetObjective() const
 		return LOCTEXT("GoToShack", "Дійди до старої халупи");
 	case EYosypPrologueStep::FindSupplies:
 		return CountPlayerItem(CoilId) == 0 && FindShackStill() && FindShackStill()->IsBroken()
-			? LOCTEXT("FindCoil", "Апарат без змійовика — пошукай у халупі. А дріжджі… може, щось уже само росте на стіні?")
+			? LOCTEXT("FindCoil", "Апарат без змійовика - пошукай у халупі. А дріжджі… може, щось уже само росте на стіні?")
 			: LOCTEXT("FindYeast", "Дріжджів немає… а на стіні щось росте. Нашкреби [E]");
 	case EYosypPrologueStep::RepairStill:
 		return LOCTEXT("Repair", "Візьми змійовик у руку й полагодь апарат [E]");
 	case EYosypPrologueStep::PlaceFermenter:
 		return LOCTEXT("Place", "Візьми діжку в руку й постав її в халупі: [E] поставити, [R] повернути");
 	case EYosypPrologueStep::LoadFermenter:
-		return LOCTEXT("Load", "Засип у чан 2 мішки цукру й дріжджі (E з інгредієнтом у руці), потім [E] з порожніми руками — бродити");
+		return LOCTEXT("Load", "Засип у чан 2 мішки цукру й дріжджі (E з інгредієнтом у руці), потім [E] з порожніми руками - бродити");
 	case EYosypPrologueStep::SellPillow:
-		return FText::Format(LOCTEXT("Pillow", "Поки бродить брага: продай подушку бабі Парасці на ринку (E на її прилавку з подушкою в руці) — {0} грн"),
+		return FText::Format(LOCTEXT("Pillow", "Поки бродить брага: продай подушку бабі Парасці на ринку (E на її прилавку з подушкою в руці) - {0} грн"),
 			GetPillowPrice());
 	case EYosypPrologueStep::BuyBottles:
 		return FText::Format(LOCTEXT("Bottles", "Купи {0} порожніх пляшок у крамниці"),
@@ -627,9 +627,9 @@ FText UYosypPrologueSubsystem::GetObjective() const
 	case EYosypPrologueStep::Bottle:
 		return LOCTEXT("Bottle", "Повертайся в халупу: коли апарат дожене, розлий самогон [E]");
 	case EYosypPrologueStep::Deliver:
-		return LOCTEXT("Deliver", "Дід Михайло замовив самогон (телефон — Q). Візьми пляшку в руку, віднеси йому й поторгуйся");
+		return LOCTEXT("Deliver", "Дід Михайло замовив самогон (телефон - Q). Візьми пляшку в руку, віднеси йому й поторгуйся");
 	case EYosypPrologueStep::Finale:
-		return LOCTEXT("Finale", "Перші гроші! Навчання завершено. Обережно: смт патрулює поліція — не продавай у неї на очах");
+		return LOCTEXT("Finale", "Перші гроші! Навчання завершено. Обережно: смт патрулює поліція - не продавай у неї на очах");
 	default:
 		return FText::GetEmpty();
 	}

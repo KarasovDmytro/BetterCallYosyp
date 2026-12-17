@@ -121,7 +121,7 @@ void UYosypPlacementComponent::EvaluateAt(const FVector& FloorPoint)
 	}
 	else if (!Property->IsOwned())
 	{
-		Blocker = FText::Format(LOCTEXT("NotOwned", "{0} — не твоє місце"), Property->GetDisplayName());
+		Blocker = FText::Format(LOCTEXT("NotOwned", "{0} - не твоє місце"), Property->GetDisplayName());
 	}
 	else if (!Property->ComputePlacement(HeldEquipment, FloorPoint, RotationSteps, PlacementTransform))
 	{

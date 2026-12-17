@@ -9,7 +9,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/AmbientSound.h"
 #include "Sound/SoundBase.h"
-#include "World/YosypClubRadio.h"
+#include "World/YosypRadio.h"
 #include "World/YosypProperty.h"
 
 UYosypIndoorAudioSubsystem* UYosypIndoorAudioSubsystem::Get(const UObject* WorldContext)
@@ -32,10 +32,10 @@ void UYosypIndoorAudioSubsystem::CollectComponents()
 {
 	bCollected = true;
 	Tracked.Reset();
-	// Радіо клубу глухне завжди: це та сама музика клубу, лише з плейлиста.
-	for (TActorIterator<AYosypClubRadio> It(GetWorld()); It; ++It)
+	// Радіо клубу глухне: це та сама музика клубу за стіною. Ринок — ні (станції без bMuffledIndoors).
+	for (TActorIterator<AYosypRadio> It(GetWorld()); It; ++It)
 	{
-		if (UAudioComponent* Comp = It->GetAudio())
+		if (UAudioComponent* Comp = It->GetStation().bMuffledIndoors ? It->GetAudio() : nullptr)
 		{
 			Tracked.Add({ Comp, Comp->VolumeMultiplier });
 		}

@@ -27,7 +27,7 @@
 #include "UI/YosypGameWidget.h"
 #include "UI/YosypHUD.h"
 #include "Tests/AutomationCommon.h"
-#include "World/YosypClubRadio.h"
+#include "World/YosypRadio.h"
 
 namespace YosypSettingsTest
 {
@@ -160,12 +160,14 @@ bool FYosypVolumeChannelsTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// Радіо клубу — канал «Музика».
-	TActorIterator<AYosypClubRadio> Radio(World);
-	if (TestTrue(TEXT("Club radio on the map"), static_cast<bool>(Radio)))
+	// Радіо (клуб і ринок) — канал «Музика».
+	int32 Radios = 0;
+	for (TActorIterator<AYosypRadio> Radio(World); Radio; ++Radio)
 	{
-		TestTrue(TEXT("Club radio plays in the Music channel"), Radio->GetAudio()->SoundClassOverride == Music);
+		++Radios;
+		TestTrue(FString::Printf(TEXT("%s radio plays in the Music channel"), *Radio->GetStationName().ToString()), Radio->GetAudio()->SoundClassOverride == Music);
 	}
+	TestTrue(TEXT("Radios on the map"), Radios >= 2);
 
 	// Ембієнт карти — канал «Фон» (радіо замінює AMB_ClubLoop, але й той позначено).
 	int32 Ambients = 0;

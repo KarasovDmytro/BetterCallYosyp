@@ -75,6 +75,50 @@ public:
 };
 
 /**
+ * Шукає землю під точкою для трави. Видимі моделі без колізії (двори з доріжками, халупа, ринок, дерева) на час
+ * пошуку стають видимими для променя: інакше трава проростала б крізь їхні доріжки й підлоги. Те, що в них нависає
+ * вище 1 м над землею (крони, маркізи, верх тину), промінь проходить наскрізь. Після знищення пробника колізія моделей
+ * повертається як була.
+ */
+class BETTERCALLYOSYP_API FYosypGrassGroundProbe
+{
+public:
+	FYosypGrassGroundProbe(UWorld* InWorld, FName InGroundMaterial);
+	~FYosypGrassGroundProbe();
+
+	/** Є видима земля з матеріалом трави. */
+	bool HasGround() const { return !Ground.IsEmpty(); }
+	/** Межі всієї землі. */
+	const FBox& GetGroundBounds() const { return GroundBounds; }
+	/** Сховані плити доріг (колізія без видимої моделі). */
+	const TArray<FBox>& GetRoads() const { return Roads; }
+	/** Відкрита земля під точкою: верхня видима поверхня — сама земля. OutPoint — точка на землі. */
+	bool FindOpenGround(const FVector2D& InPoint, FVector& OutPoint) const;
+
+private:
+	struct FSavedCollision
+	{
+		TWeakObjectPtr<UPrimitiveComponent> Component;
+		ECollisionEnabled::Type Enabled = ECollisionEnabled::NoCollision;
+		ECollisionChannel ObjectType = ECC_WorldStatic;
+		FCollisionResponseContainer Responses;
+		bool bCanEverAffectNavigation = false;
+		/** Колізію можна вимкнути й на всьому акторі (SetActorEnableCollision) — так зроблено з дворами. */
+		bool bActorEnableCollision = true;
+	};
+
+	UWorld* World = nullptr;
+	TSet<const UPrimitiveComponent*> Ground;
+	/** Моделі без колізії на карті та їхні межі: їх перевіряємо окремо (LineTraceComponent), бо щойно ввімкнена
+	 *  колізія потрапляє в пошук сцени (LineTraceSingle) лише з наступного кадру. */
+	TArray<TPair<UPrimitiveComponent*, FBox>> Decor;
+	FBox GroundBounds = FBox(ForceInit);
+	TArray<FBox> Roads;
+	TArray<FSavedCollision> Saved;
+};
+
+
+/**
  * Розсипає пучки трави (HISM, без колізії й тіней) по видимій землі з матеріалом GroundMaterialName.
  * Точку перевіряє променем згори: якщо першим трапляється не земля (будинок, сховані кубики колізії, плита дороги,
  * криниця, ринок), трави там немає. Від схованих плит доріг тримає RoadClearance.

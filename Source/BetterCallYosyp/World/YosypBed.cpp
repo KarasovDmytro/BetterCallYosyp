@@ -65,7 +65,7 @@ FText AYosypBed::GetInteractionPrompt_Implementation(APawn* Interactor) const
 {
 	if (UYosypPrologueSubsystem::IsRunning(this))
 	{
-		return LOCTEXT("PrologueBed", "Ліжко: спати ще рано — спершу перший бізнес");
+		return LOCTEXT("PrologueBed", "Ліжко: спати ще рано - спершу перший бізнес");
 	}
 	if (!IsUsable())
 	{

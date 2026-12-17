@@ -40,6 +40,37 @@ struct FYosypSoundEntry
  * Налаштування звуків гри (Project Settings -> Game -> Yosyp Audio).
  * Ключі зберігаються у Config/DefaultGame.ini, тож будь-який .wav можна замінити без правок коду чи карти.
  */
+/** Радіостанція: де грає (замість якого ембієнт-звуку карти) і що. */
+USTRUCT(BlueprintType)
+struct FYosypRadioStation
+{
+	GENERATED_BODY()
+
+	/** Ім'я станції (Club, Market) — для тестів і логів. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Radio")
+	FName Name;
+
+	/** Пісні по черзі, по колу. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Radio")
+	TArray<TSoftObjectPtr<USoundBase>> Playlist;
+
+	/** Ембієнт-звук на карті (ім'я ассета), замість якого грає радіо: воно стає на його місце, а сам звук вимикається. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Radio")
+	FName ReplacesSound;
+
+	/** Гучність, якщо на карті немає звуку, який станція замінює (інакше береться гучність того звуку). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Radio", meta = (ClampMin = "0", ClampMax = "2"))
+	float Volume = 0.4f;
+
+	/** Затухання, якщо на карті немає звуку, який станція замінює. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Radio")
+	TSoftObjectPtr<USoundAttenuation> Attenuation;
+
+	/** Глухне, коли Йосип у своєму приміщенні (як музика клубу за стіною). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Radio")
+	bool bMuffledIndoors = false;
+};
+
 UCLASS(Config = Game, DefaultConfig, meta = (DisplayName = "Yosyp Audio"))
 class BETTERCALLYOSYP_API UYosypAudioSettings : public UDeveloperSettings
 {
@@ -68,23 +99,17 @@ public:
 	float IndoorFadeSeconds = 0.6f;
 
 	/**
-	 * Радіо клубу (AYosypClubRadio): пісні по черзі, по колу. Радіо «грає» й тоді, коли Йосипа поруч немає:
-	 * підходиш — чуєш пісню з того місця, де вона мала б бути. Порядок і список міняються тут, без змін коду.
+	 * Радіостанції (AYosypRadio): у кожної свій плейлист, пісні по черзі, по колу. Радіо «грає» й тоді, коли Йосипа
+	 * поруч немає: підходиш — чуєш пісню з того місця, де вона мала б бути. Станції, порядок і пісні міняються тут.
 	 */
-	UPROPERTY(EditAnywhere, Config, Category = "Audio|Club Radio")
-	TArray<TSoftObjectPtr<USoundBase>> ClubPlaylist;
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Radio")
+	TArray<FYosypRadioStation> RadioStations;
 
-	/** Ембієнт-звук на карті (ім'я ассета), замість якого грає радіо: воно стає на його місце, а сам звук вимикається. */
-	UPROPERTY(EditAnywhere, Config, Category = "Audio|Club Radio")
-	FName ClubRadioReplacesSound;
-
-	/** Гучність радіо, якщо на карті немає звуку, який воно замінює (інакше береться гучність того звуку). */
-	UPROPERTY(EditAnywhere, Config, Category = "Audio|Club Radio", meta = (ClampMin = "0", ClampMax = "2"))
-	float ClubRadioVolume = 0.4f;
-
-	/** Затухання радіо, якщо на карті немає звуку, який воно замінює. */
-	UPROPERTY(EditAnywhere, Config, Category = "Audio|Club Radio")
-	TSoftObjectPtr<USoundAttenuation> ClubRadioAttenuation;
+	/** Станція з ім'ям InName (nullptr — такої немає). */
+	const FYosypRadioStation* FindRadioStation(FName InName) const
+	{
+		return RadioStations.FindByPredicate([InName](const FYosypRadioStation& Station) { return Station.Name == InName; });
+	}
 
 	/** Класи звуку каналів гучності (UYosypVolumeSubsystem, повзунки в меню паузи). Створює scripts/import_audio.py. */
 	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")

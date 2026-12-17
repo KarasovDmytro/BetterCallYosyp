@@ -86,7 +86,7 @@ void UYosypCheatManager::YosypListItems()
 {
 	for (const FName& Id : UYosypDataLibrary::GetAllItemIds())
 	{
-		UE_LOG(LogYosyp, Log, TEXT("  %s — %s"), *Id.ToString(), *UYosypDataLibrary::GetItemDisplayName(Id).ToString());
+		UE_LOG(LogYosyp, Log, TEXT("  %s - %s"), *Id.ToString(), *UYosypDataLibrary::GetItemDisplayName(Id).ToString());
 	}
 }
 

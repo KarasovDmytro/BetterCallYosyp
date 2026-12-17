@@ -617,7 +617,7 @@ void UYosypGameWidget::BuildInventory()
 	InventoryPanel = MakePanel(YosypUI::Cardboard, YosypUI::CardboardEdge, 10.f, FMargin(16.f, 12.f));
 	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
 	InventoryPanel->SetContent(Column);
-	Column->AddChildToVerticalBox(MakeText(LOCTEXT("BagTitle", "Торба  (Tab — закрити, колесо або цифри — вибрати)"), 16, YosypUI::CardboardInk, true))
+	Column->AddChildToVerticalBox(MakeText(LOCTEXT("BagTitle", "Торба  (Tab - закрити, колесо або цифри - вибрати)"), 16, YosypUI::CardboardInk, true))
 		->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
 	InventoryGrid = WidgetTree->ConstructWidget<UUniformGridPanel>();
 	InventoryGrid->SetSlotPadding(FMargin(4.f));
@@ -718,7 +718,7 @@ void UYosypGameWidget::BuildPrologue()
 	UHorizontalBox* Hints = WidgetTree->ConstructWidget<UHorizontalBox>();
 	IntroCounter = MakeText(FText::GetEmpty(), 16, YosypUI::Amber, true);
 	Hints->AddChildToHorizontalBox(IntroCounter)->SetVerticalAlignment(VAlign_Center);
-	Hints->AddChildToHorizontalBox(MakeText(LOCTEXT("IntroSkip", "      [Esc / P] меню — там навчання можна пропустити"), 14, YosypUI::Pencil))
+	Hints->AddChildToHorizontalBox(MakeText(LOCTEXT("IntroSkip", "      [Esc / P] меню - там навчання можна пропустити"), 14, YosypUI::Pencil))
 		->SetVerticalAlignment(VAlign_Center);
 	Subtitles->AddChildToVerticalBox(Hints)->SetHorizontalAlignment(HAlign_Center);
 	BottomBar->SetContent(Subtitles);
@@ -1377,14 +1377,14 @@ void UYosypGameWidget::RefreshBargain(const AYosypCharacter& Character)
 	BargainTitle->SetText(FText::Format(LOCTEXT("BargainTitle", "{0}: «Ну, і скільки за {1}?»"), Client ? Client->GetClientName() : FText::GetEmpty(), Drink));
 	const bool bWrong = Bargain->IsWrongDrink();
 	BargainWarning->SetText(bWrong
-		? FText::Format(LOCTEXT("WrongWarn", "Він замовляв {0} — репутація впаде!"), UYosypDataLibrary::GetItemDisplayName(Bargain->GetOrderedProduct()))
+		? FText::Format(LOCTEXT("WrongWarn", "Він замовляв {0} - репутація впаде!"), UYosypDataLibrary::GetItemDisplayName(Bargain->GetOrderedProduct()))
 		: FText::GetEmpty());
 	YosypUI::Show(BargainWarning, bWrong);
-	BargainLabels[0]->SetText(FText::Format(LOCTEXT("OptNeighborly", "[1]  «Для вас — по-сусідськи»   {0} грн"), Offer.NeighborlyPrice));
+	BargainLabels[0]->SetText(FText::Format(LOCTEXT("OptNeighborly", "[1]  «Для вас - по-сусідськи»   {0} грн"), Offer.NeighborlyPrice));
 	BargainLabels[1]->SetText(FText::Format(LOCTEXT("OptFair", "[2]  «Ціна як у всіх»   {0} грн"), Offer.FairPrice));
 	BargainLabels[2]->SetText(Offer.CanBeGreedy()
 		? FText::Format(LOCTEXT("OptGreedy", "[3]  «Це ж елітна!»   {0} грн  (може відмовитись)"), Offer.GreedyPrice)
-		: LOCTEXT("OptGreedyNo", "[3]  — більше в нього грошей нема"));
+		: LOCTEXT("OptGreedyNo", "[3]  - більше в нього грошей нема"));
 	BargainButtons[2]->SetIsEnabled(Offer.CanBeGreedy());
 }
 
@@ -1503,7 +1503,7 @@ void UYosypGameWidget::RefreshToasts(const AYosypCharacter& Character)
 	if (const FYosypOrder* Order = Orders ? Orders->GetLastReceived(ReceivedAt) : nullptr; Order && Now - ReceivedAt <= 6.f)
 	{
 		const FYosypClientRow* Client = UYosypDataLibrary::FindClient(Order->ClientId);
-		Lines.Add({FText::Format(LOCTEXT("NewOrder", "Дзвінок! {0} замовляє: {1}.  [Q] — телефон"),
+		Lines.Add({FText::Format(LOCTEXT("NewOrder", "Дзвінок! {0} замовляє: {1}.  [Q] - телефон"),
 			Client ? Client->DisplayName : FText::FromName(Order->ClientId), UYosypDataLibrary::GetItemDisplayName(Order->Product)), YosypUI::Amber, true, 18});
 	}
 	const UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this);
