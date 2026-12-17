@@ -13,6 +13,7 @@
 #include "InputModifiers.h"
 #include "Economy/YosypWalletComponent.h"
 #include "Inventory/YosypInventoryComponent.h"
+#include "Core/YosypAudioSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Orders/YosypBargainComponent.h"
 #include "Orders/YosypClient.h"
@@ -29,7 +30,7 @@
 
 AYosypCharacter::AYosypCharacter()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 
 	GetCapsuleComponent()->InitCapsuleSize(34.f, 88.f);
 	BaseEyeHeight = 64.f;
@@ -67,6 +68,32 @@ void AYosypCharacter::BeginPlay()
 	// WalkSpeed могли змінити в Blueprint-нащадку чи на рівні після конструктора.
 	GetCharacterMovement()->MaxWalkSpeed = WalkSpeed;
 	Health->OnHealthDepleted.AddDynamic(this, &AYosypCharacter::HandleHealthDepleted);
+}
+
+void AYosypCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const UCharacterMovementComponent* Movement = GetCharacterMovement();
+	const float Speed = Movement && Movement->IsMovingOnGround() ? GetVelocity().Size2D() : 0.f;
+	if (Speed < 30.f)
+	{
+		FootstepDistance = 65.f;
+		return;
+	}
+	FootstepDistance += Speed * DeltaSeconds;
+	const float Stride = bIsCrouched ? 115.f : (Speed > WalkSpeed + 60.f ? 180.f : 135.f);
+	if (FootstepDistance >= Stride)
+	{
+		static const FName FootstepKeys[4] = {
+			TEXT("Footstep"), TEXT("Footstep2"), TEXT("Footstep3"), TEXT("Footstep4")
+		};
+		FootstepDistance = 0.f;
+		const int32 StepIdx = (LastFootstepIndex < 0)
+			? FMath::RandRange(0, 3)
+			: (LastFootstepIndex + FMath::RandRange(1, 3)) % 4;
+		LastFootstepIndex = StepIdx;
+		UYosypAudioSettings::Play2D(this, FootstepKeys[StepIdx], bIsCrouched ? 0.35f : 1.f);
+	}
 }
 
 void AYosypCharacter::EnsureDefaultInput()
@@ -435,6 +462,7 @@ AActor* AYosypCharacter::Punch()
 	FHitResult Hit;
 	if (!GetWorld()->SweepSingleByObjectType(Hit, ViewLocation, End, FQuat::Identity, Objects, FCollisionShape::MakeSphere(20.f), Params))
 	{
+		UYosypAudioSettings::Play2D(this, TEXT("PunchSwing"));
 		return nullptr;
 	}
 	AActor* Target = Hit.GetActor();
@@ -448,8 +476,10 @@ AActor* AYosypCharacter::Punch()
 	}
 	else
 	{
+		UYosypAudioSettings::Play2D(this, TEXT("PunchSwing"));
 		return nullptr;
 	}
+	UYosypAudioSettings::PlayAtLocation(this, TEXT("PunchHit"), Hit.ImpactPoint);
 	UE_LOG(LogYosyp, Log, TEXT("Punched %s"), *Target->GetName());
 	return Target;
 }

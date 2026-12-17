@@ -5,6 +5,7 @@
 #include "YosypFermenter.generated.h"
 
 class AYosypStill;
+class UAudioComponent;
 
 UENUM(BlueprintType)
 enum class EYosypFermenterState : uint8
@@ -85,4 +86,7 @@ private:
 
 	FTimerHandle FermentTimer;
 	FTimerHandle RetryTransferTimer;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> WorkAudio;
 };

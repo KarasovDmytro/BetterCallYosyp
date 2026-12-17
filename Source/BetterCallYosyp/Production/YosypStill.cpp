@@ -1,7 +1,9 @@
 #include "Production/YosypStill.h"
 
 #include "BetterCallYosyp.h"
+#include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/YosypAudioSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Pawn.h"
@@ -55,6 +57,7 @@ void AYosypStill::SetState(EYosypStillState NewState)
 	default: break;
 	}
 	NotifyStateChanged(Color);
+	WorkAudio = UYosypAudioSettings::SyncLoop(this, WorkAudio, TEXT("StillLoop"), State == EYosypStillState::Distilling);
 }
 
 bool AYosypStill::StartDistillation(FName RecipeId, int32 InQuality)
@@ -140,6 +143,7 @@ void AYosypStill::Interact_Implementation(APawn* Interactor)
 		if (!Held.IsEmpty() && Held.ItemId == RepairPartId && Inventory->RemoveFromSlot(Inventory->GetSelectedIndex(), 1) == 1)
 		{
 			bBroken = false;
+			UYosypAudioSettings::PlayAtLocation(this, TEXT("Repair"), GetActorLocation());
 			UE_LOG(LogYosyp, Log, TEXT("%s repaired"), *GetName());
 		}
 		return;
@@ -161,6 +165,10 @@ void AYosypStill::Interact_Implementation(APawn* Interactor)
 		}
 		--BottlesLeft;
 		++Filled;
+	}
+	if (Filled > 0)
+	{
+		UYosypAudioSettings::PlayAtLocation(this, TEXT("BottleFill"), GetActorLocation());
 	}
 	UE_LOG(LogYosyp, Log, TEXT("%s: bottled %d %s, %d left"), *GetName(), Filled, *Product.ToString(), BottlesLeft);
 

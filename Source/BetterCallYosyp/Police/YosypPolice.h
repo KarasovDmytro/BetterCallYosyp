@@ -6,6 +6,7 @@
 #include "YosypPolice.generated.h"
 
 class UAnimSequence;
+class UAudioComponent;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 
@@ -155,4 +156,7 @@ private:
 	bool bChaseAfterStun = false;
 	bool bUseNavigation = false;
 	bool bMovingWithNav = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> SirenAudio;
 };

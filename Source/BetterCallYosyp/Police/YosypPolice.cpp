@@ -4,9 +4,11 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
 #include "BetterCallYosyp.h"
+#include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/YosypAudioSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -315,6 +317,7 @@ void AYosypPolice::SetState(EYosypPoliceState NewState)
 	}
 	bMovingWithNav = false;
 	UpdateColor();
+	SirenAudio = UYosypAudioSettings::SyncLoop(this, SirenAudio, TEXT("PoliceSirenLoop"), State == EYosypPoliceState::Chase);
 }
 
 void AYosypPolice::UpdateColor()
@@ -368,6 +371,7 @@ void AYosypPolice::StartChase(APawn* Target)
 	{
 		UE_LOG(LogYosyp, Log, TEXT("%s starts a chase"), *GetName());
 		SetState(EYosypPoliceState::Chase);
+		UYosypAudioSettings::PlayAtLocation(this, TEXT("PoliceWhistle"), GetActorLocation());
 	}
 }
 
@@ -416,6 +420,7 @@ void AYosypPolice::ReceivePunch(APawn* Attacker)
 		const bool bWasChasing = State == EYosypPoliceState::Chase;
 		SetState(EYosypPoliceState::Stunned);
 		bChaseAfterStun = bWasChasing || bChaseAfterStun;
+		UYosypAudioSettings::PlayAtLocation(this, TEXT("PoliceStun"), GetActorLocation());
 		UE_LOG(LogYosyp, Log, TEXT("%s stunned"), *GetName());
 	}
 	else if (State != EYosypPoliceState::Stunned && PlayPoliceAnim(EYosypPoliceAnim::Hit, /*bLoop*/ false))
@@ -451,6 +456,7 @@ bool AYosypPolice::TryAttack()
 	}
 	AttackCooldownLeft = PoliceBalance(TEXT("PoliceAttackInterval"), 1.f);
 	Health->ApplyDamage(FMath::RoundToInt(PoliceBalance(TEXT("PoliceHitDamage"), 25.f)), EYosypDamageSource::Police);
+	UYosypAudioSettings::PlayAtLocation(this, TEXT("PunchHit"), ChaseTarget->GetActorLocation());
 	if (PlayPoliceAnim(EYosypPoliceAnim::Attack, /*bLoop*/ false))
 	{
 		GetMesh()->SetPlayRate(1.f);
