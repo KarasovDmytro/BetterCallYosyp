@@ -8,8 +8,11 @@
 (bake_rig_export_fbx.py), геометрією лише силует (K28, K30).
 Запуск: python gen_paraska.py  (numpy, scipy)
 """
-import numpy as np, math, os
+import numpy as np, math, os, sys
 from scipy.interpolate import PchipInterpolator as P
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import make_clay_head  # noqa: E402
 
 H = 1.55                       # зріст, м
 TOP = 1.552                    # верх хустки в одиницях креслення (перевіряється в bake-скрипті)
@@ -85,27 +88,32 @@ w("def hand(s, a) = (sphere(0.044, segs=14, rings=10) | scale(1.0, 0.58, 1.40) |
 w('handR = fin(hand(1, -%.0f)) | mat("skin", color=_skin)' % ARM_A)
 w('handL = fin(hand(-1, %.0f)) | mat("skin", color=_skin)' % ARM_A)
 
-# ------------------------------------------------------------------ шия, голова, обличчя
+# ------------------------------------------------------------------ шия, голова, обличчя (цільна пластилінова форма)
 w('neck = fin(cyl(0.052, 0.11, segs=14, z0=1.22)) | mat("skin", color=_skin)')
 hc = HEAD_C
-w('head = hd(sphere(0.112, segs=24, rings=18) | scale(1.0, 1.0, 1.04) | move(0, 0, %.3f)\n'
-  '  | add(sphere(0.096, segs=22, rings=14) | scale(1.04, 0.98, 0.92) | move(0, -0.010, %.3f))) | mat("face", color=_skin)' % (hc, hc - 0.068))
-# пухкі щоки
+_head_loft, face_y = make_clay_head(
+    hc,
+    skull_rx=0.112, skull_ry=0.112, skull_rz=0.112 * 1.04,
+    jaw_rx=0.096 * 1.04, jaw_ry=0.096 * 0.98,
+    jaw_dz=-0.068, jaw_cy=-0.010, chin_dz=-0.156,
+    rings=20, segs=26, cheek_full=0.045,
+)
+w('head = hd(%s) | mat("face", color=_skin)' % _head_loft)
+w('nose = hd(sphere(0.026, segs=14, rings=10) | scale(0.95, 1.05, 1.0) | move(0, %.4f, %.3f)) | mat("face", color=_skin)' % (face_y(0.0, hc - 0.022) - 0.004, hc - 0.022))
 for nm, sx in (("R", 1), ("L", -1)):
-    w('cheek%s = hd(sphere(0.034, segs=14, rings=10) | scale(1.0, 0.75, 0.85) | move(%.3f, -0.066, %.3f)) | mat("face", color=_skin)' % (nm, sx * 0.050, hc - 0.040))
-w('nose = hd(sphere(0.026, segs=14, rings=10) | scale(0.95, 1.05, 1.0) | move(0, -0.112, %.3f)) | mat("face", color=_skin)' % (hc - 0.022))
-for nm, sx in (("R", 1), ("L", -1)):
-    w('eye%s = hd(sphere(0.0115, segs=10, rings=8) | scale(1.0, 0.55, 1.15) | move(%.3f, -0.104, %.3f)) | mat("face_eye", color=(0.06,0.05,0.05), roughness=0.3)' % (nm, sx * 0.038, hc + 0.010))
-    pts = [(sx * .062, -.094, hc + .036), (sx * .040, -.106, hc + .043), (sx * .018, -.111, hc + .038)]
+    ey = face_y(sx * 0.038, hc + 0.010) + 0.003
+    w('eye%s = hd(sphere(0.0115, segs=10, rings=8) | scale(1.0, 0.55, 1.15) | move(%.3f, %.4f, %.3f)) | mat("face_eye", color=(0.06,0.05,0.05), roughness=0.3)' % (nm, sx * 0.038, ey, hc + 0.010))
+    pts = [
+        (sx * 0.062, face_y(0.062, hc + 0.036) - 0.003, hc + 0.036),
+        (sx * 0.040, face_y(0.040, hc + 0.043) - 0.004, hc + 0.043),
+        (sx * 0.018, face_y(0.018, hc + 0.038) - 0.004, hc + 0.038),
+    ]
     w('brow%s = hd(tube([%s], r=0.0065)) | mat("face_brow", color=(0.62,0.60,0.58))' % (nm, ", ".join(P3(p) for p in pts)))
-# усмішка: дуга по поверхні щелепи
-mc, mr = (0.0, -0.010, hc - 0.068), 0.096 * 0.98
+# усмішка: дуга по поверхні пластилінового обличчя
 pts = []
 for x in (-0.032, -0.020, -0.008, 0.0, 0.008, 0.020, 0.032):
     z = hc - 0.072 + 0.010 * (abs(x) / 0.032) ** 2
-    dz = (z - mc[2]) / 0.92
-    y = mc[1] - math.sqrt(max(mr * mr - (x / 1.04) ** 2 - dz * dz, 1e-4)) - 0.001
-    pts.append((x, y, z))
+    pts.append((x, face_y(x, z) - 0.001, z))
 w('mouth = hd(tube([%s], r=0.0045)) | mat("face_mouth", color=(0.50,0.20,0.18))' % ", ".join(P3(p) for p in pts))
 
 # ------------------------------------------------------------------ хустка: маківка, обгортка під щелепою, хвіст на спині, виріз для обличчя
@@ -150,7 +158,7 @@ w('stitchR = fin(stitch(1, -%.0f)) | mat("cuffstitch", color=(0.70,0.05,0.05))' 
 w('stitchL = fin(stitch(-1, %.0f)) | mat("cuffstitch", color=(0.70,0.05,0.05))' % ARM_A)
 
 D = os.path.dirname(os.path.abspath(__file__))
-names = ("legR legL bootR bootL skirt apron torso armR armL handR handL neck head cheekR cheekL nose eyeR eyeL "
+names = ("legR legL bootR bootL skirt apron torso armR armL handR handL neck head nose eyeR eyeL "
          "browR browL mouth scarf shawl knot tailR tailL").split()
 # прикраси не зливаються з тілом: union різав би кофту по лініях дотику (+2.5 тис. трикутників); вони йдуть
 # окремими шматками того самого меша (Blender з'єднує всі частини GLB в один об'єкт SK_Paraska)

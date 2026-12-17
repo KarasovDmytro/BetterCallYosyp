@@ -10,8 +10,11 @@ pivot (0,0,0) між стопами. Зріст 1.85 м (верх кепки). A
 що копіюють ваги з тіла.
 Запуск: python gen_kolyan.py  (numpy, scipy)
 """
-import numpy as np, math, os
+import numpy as np, math, os, sys
 from scipy.interpolate import PchipInterpolator as P
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import make_clay_head  # noqa: E402
 
 H = 1.85                       # зріст, м
 TOP = 1.850                    # верх кепки в кресленні
@@ -129,28 +132,27 @@ w("def hand(s, a) = (sphere(0.058, segs=14, rings=10) | scale(1.0, 0.60, 1.36) |
 w('handR = fin(hand(1, -%.0f)) | mat("skin", color=_skin)' % ARM_A)
 w('handL = fin(hand(-1, %.0f)) | mat("skin", color=_skin)' % ARM_A)
 
-# ------------------------------------------------------------------ шия, голова, обличчя
+# ------------------------------------------------------------------ шия, голова, обличчя (цільна пластилінова форма)
 hc = HEAD_C
 w('neck = fin(cyl(0.074, 0.15, segs=14, z0=1.46)) | mat("skin", color=_skin)')
-w('head = hd(sphere(0.112, segs=24, rings=18) | scale(1.02, 1.0, 1.02) | move(0, 0, %.3f)\n'
-  '  | add(sphere(0.104, segs=22, rings=14) | scale(1.10, 0.96, 0.90) | move(0, -0.006, %.3f))) | mat("face", color=_skin)' % (hc, hc - 0.064))
+_head_loft, face_y = make_clay_head(
+    hc,
+    skull_rx=0.112 * 1.02, skull_ry=0.112, skull_rz=0.112 * 1.02,
+    jaw_rx=0.104 * 1.10, jaw_ry=0.104 * 0.96,
+    jaw_dz=-0.064, jaw_cy=-0.006, chin_dz=-0.156,
+    rings=20, segs=26, cheek_full=0.015,
+)
+w('head = hd(%s) | mat("face", color=_skin)' % _head_loft)
 for nm, sx in (("R", 1), ("L", -1)):
     w('ear%s = hd(sphere(0.028, segs=10, rings=8) | scale(0.45, 0.80, 1.20) | move(%.3f, 0.004, %.3f)) | mat("face", color=_skin)' % (nm, sx * 0.113, hc - 0.010))
-w('nose = hd(sphere(0.036, segs=14, rings=10) | scale(1.05, 1.05, 1.0) | move(0, -0.116, %.3f)) | mat("face", color=_skin)' % (hc - 0.022))
+w('nose = hd(sphere(0.036, segs=14, rings=10) | scale(1.05, 1.05, 1.0) | move(0, %.4f, %.3f)) | mat("face", color=_skin)' % (face_y(0.0, hc - 0.022) - 0.004, hc - 0.022))
 for nm, sx in (("R", 1), ("L", -1)):
-    pts = [(sx * .068, -.094, hc + .028), (sx * .044, -.109, hc + .031), (sx * .014, -.113, hc + .024)]
+    pts = [
+        (sx * 0.068, face_y(0.068, hc + 0.028) - 0.003, hc + 0.028),
+        (sx * 0.044, face_y(0.044, hc + 0.031) - 0.005, hc + 0.031),
+        (sx * 0.014, face_y(0.014, hc + 0.024) - 0.004, hc + 0.024),
+    ]
     w('brow%s = hd(tube([%s], r=0.0125)) | mat("face_brow", color=_hair)' % (nm, ", ".join(P3(p) for p in pts)))
-
-
-def face_y(x, z):
-    """Передня поверхня голови (об'єднання сфери голови й щелепи) в точці (x, z) креслення."""
-    ys = []
-    for (cx, cy, cz), (rx, ry, rz) in (((0, 0, hc), (.112 * 1.02, .112, .112 * 1.02)),
-                                       ((0, -.006, hc - .064), (.104 * 1.10, .104 * .96, .104 * .90))):
-        q = 1 - (x / rx) ** 2 - ((z - cz) / rz) ** 2
-        if q > 0:
-            ys.append(cy - ry * math.sqrt(q))
-    return min(ys) if ys else -0.06
 
 
 # білки очей — окремі шматки меша (кістки eye_l/eye_r, хрінівка вирячує їх); зіниця й райдужка — у текстурі

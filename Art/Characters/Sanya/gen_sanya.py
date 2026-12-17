@@ -1,5 +1,8 @@
-import numpy as np, math
+import numpy as np, math, os, sys
 from scipy.interpolate import PchipInterpolator as P
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import make_clay_head  # noqa: E402
 K=1.80/1.855
 def loft(ctrl, rings, segs, name=None):
     z=np.array([c[0] for c in ctrl]); rx=P(z,[c[1] for c in ctrl]); ry=P(z,[c[2] for c in ctrl])
@@ -33,9 +36,16 @@ w('armR = fin(arm(1, -38)) | mat("sleeve", color=_navy)\narmL = fin(arm(-1, 38))
 w("def hand(s, a) = (sphere(0.052, segs=14, rings=10) | scale(1.0, 0.55, 1.45) | move(0, 0, -0.085)\n  | add(sphere(0.024, segs=10, rings=8) | scale(1, 1, 1.7) | rot(0, -s*25, 0) | move(-s*0.056, -0.028, -0.07)))\n  | move(0, 0, -0.62) | rot(0, a, 0) | move(s*0.262, 0, 1.355)")
 w('handR = fin(hand(1, -38)) | mat("skin", color=_skin)\nhandL = fin(hand(-1, 38)) | mat("skin", color=_skin)')
 w('neck = fin(cyl(0.068, 0.16, segs=16, z0=1.40)) | mat("skin", color=_skin)')
-w('head = fin(sphere(0.135, segs=24, rings=18) | scale(1.0, 1.02, 1.05) | move(0, 0, 1.645)\n  | add(sphere(0.112, segs=24, rings=16) | scale(1.0, 0.97, 0.95) | move(0, -0.012, 1.565))\n  | add(sphere(0.066, segs=16, rings=12) | move(0, -0.046, 1.510))) | mat("face", color=_skin)')
+_sanya_loft, _sanya_face_y = make_clay_head(
+    1.645,
+    skull_rx=0.135, skull_ry=0.135 * 1.02, skull_rz=0.135 * 1.05,
+    jaw_rx=0.112, jaw_ry=0.112 * 0.97,
+    jaw_dz=-0.080, jaw_cy=-0.012, chin_dz=-0.185, chin_cy=-0.032,
+    rings=20, segs=26, cheek_full=0.025,
+)
+w('head = fin(%s) | mat("face", color=_skin)' % _sanya_loft)
 w('earR = fin(sphere(0.022, segs=10, rings=8) | scale(0.5, 0.85, 1.25) | move(0.134, 0.0, 1.625)) | mat("skin", color=_skin)\nearL = fin(sphere(0.022, segs=10, rings=8) | scale(0.5, 0.85, 1.25) | move(-0.134, 0.0, 1.625)) | mat("skin", color=_skin)')
-w('nose = fin(sphere(0.028, segs=14, rings=10) | scale(0.9, 1.2, 1.1) | move(0, -0.138, 1.598)) | mat("face", color=_skin)')
+w('nose = fin(sphere(0.028, segs=14, rings=10) | scale(0.9, 1.2, 1.1) | move(0, %.4f, 1.598)) | mat("face", color=_skin)' % (_sanya_face_y(0.0, 1.598) - 0.008))
 def avi(sx, n=16):
     # краплеподібний контур лінзи (x, z) відносно центру: пласкіший верх, глибший низ, крапля до носа
     pts=[]

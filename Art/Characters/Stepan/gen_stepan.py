@@ -10,8 +10,11 @@ pivot (0,0,0) між стопами. Зріст 1.75 м (верх кашкета
 Очі — окремі шматки меша з білками (не злиті з головою): на них окремі кістки eye_l/eye_r, хрінівка вирячує їх.
 Запуск: python gen_stepan.py  (numpy, scipy)
 """
-import numpy as np, math, os
+import numpy as np, math, os, sys
 from scipy.interpolate import PchipInterpolator as P
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import make_clay_head  # noqa: E402
 
 H = 1.75                       # зріст, м
 TOP = 1.750                    # верх кашкета в кресленні
@@ -101,26 +104,21 @@ w("def hand(s, a) = (sphere(0.052, segs=14, rings=10) | scale(1.0, 0.60, 1.36) |
 w('handR = fin(hand(1, -%.0f)) | mat("skin", color=_skin)' % ARM_A)
 w('handL = fin(hand(-1, %.0f)) | mat("skin", color=_skin)' % ARM_A)
 
-# ------------------------------------------------------------------ голова, обличчя
+# ------------------------------------------------------------------ голова, обличчя (цільна пластилінова форма)
 hc = HEAD_C
 HR = 0.106                     # радіус черепа
-w('head = hd(sphere(%.3f, segs=24, rings=18) | scale(0.98, 1.0, 1.04) | move(0, 0, %.3f)\n'
-  '  | add(sphere(0.094, segs=22, rings=14) | scale(1.04, 1.0, 0.98) | move(0, -0.008, %.3f))) | mat("face", color=_skin)' % (HR, hc, hc - 0.066))
+_head_loft, face_y = make_clay_head(
+    hc,
+    skull_rx=HR * 0.98, skull_ry=HR, skull_rz=HR * 1.04,
+    jaw_rx=0.094 * 1.04, jaw_ry=0.094,
+    jaw_dz=-0.066, jaw_cy=-0.008, chin_dz=-0.158,
+    rings=20, segs=26, cheek_full=0.015,
+)
+w('head = hd(%s) | mat("face", color=_skin)' % _head_loft)
 for nm, sx in (("R", 1), ("L", -1)):
     w('ear%s = hd(sphere(0.027, segs=10, rings=8) | scale(0.45, 0.80, 1.25) | move(%.3f, 0.004, %.3f)) | mat("face", color=_skin)' % (nm, sx * 0.104, hc - 0.012))
 # довгий ніс з горбинкою
-w('nose = hd(sphere(0.030, segs=14, rings=10) | scale(0.85, 1.25, 1.25) | move(0, -0.112, %.3f)) | mat("face", color=_skin)' % (hc - 0.026))
-
-
-def face_y(x, z):
-    """Передня поверхня голови (об'єднання сфери голови й щелепи) в точці (x, z) креслення."""
-    ys = []
-    for (cx, cy, cz), (rx, ry, rz) in (((0, 0, hc), (HR * .98, HR, HR * 1.04)),
-                                       ((0, -.008, hc - .066), (.094 * 1.04, .094, .094 * .98))):
-        q = 1 - (x / rx) ** 2 - ((z - cz) / rz) ** 2
-        if q > 0:
-            ys.append(cy - ry * math.sqrt(q))
-    return min(ys) if ys else -0.06
+w('nose = hd(sphere(0.030, segs=14, rings=10) | scale(0.85, 1.25, 1.25) | move(0, %.4f, %.3f)) | mat("face", color=_skin)' % (face_y(0.0, hc - 0.026) - 0.007, hc - 0.026))
 
 
 EYE_X, EYE_Z, EYE_R = 0.038, hc + 0.014, 0.0150

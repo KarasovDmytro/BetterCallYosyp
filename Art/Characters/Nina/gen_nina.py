@@ -11,8 +11,11 @@ pivot (0,0,0) між стопами. Зріст 1.60 м (верх зачіски
 Зачіска — матеріал capperm: у перцівці вона, як кашкет, сидить на кістці cap і підскакує кришкою самовара.
 Запуск: python gen_nina.py  (numpy, scipy)
 """
-import numpy as np, math, os
+import numpy as np, math, os, sys
 from scipy.interpolate import PchipInterpolator as P
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import make_clay_head  # noqa: E402
 
 H = 1.60                       # зріст, м
 TOP = 1.600                    # верх зачіски в кресленні
@@ -95,25 +98,18 @@ w("def hand(s, a) = (sphere(0.046, segs=14, rings=10) | scale(1.0, 0.60, 1.36) |
 w('handR = fin(hand(1, -%.0f)) | mat("skin", color=_skin)' % ARM_A)
 w('handL = fin(hand(-1, %.0f)) | mat("skin", color=_skin)' % ARM_A)
 
-# ------------------------------------------------------------------ голова, обличчя
+# ------------------------------------------------------------------ голова, обличчя (цільна пластилінова форма)
 hc = HEAD_C
 HR = 0.108
-w('head = hd(sphere(%.3f, segs=24, rings=18) | scale(1.0, 1.0, 1.02) | move(0, 0, %.3f)\n'
-  '  | add(sphere(0.096, segs=22, rings=14) | scale(1.06, 0.98, 0.92) | move(0, -0.010, %.3f))) | mat("face", color=_skin)' % (HR, hc, hc - 0.066))
-for nm, sx in (("R", 1), ("L", -1)):
-    w('cheek%s = hd(sphere(0.034, segs=14, rings=10) | scale(1.0, 0.75, 0.85) | move(%.3f, -0.068, %.3f)) | mat("face", color=_skin)' % (nm, sx * 0.050, hc - 0.040))
-w('nose = hd(sphere(0.024, segs=14, rings=10) | scale(1.0, 1.05, 0.95) | move(0, -0.112, %.3f)) | mat("face", color=_skin)' % (hc - 0.024))
-
-
-def face_y(x, z):
-    """Передня поверхня голови (сфера черепа, щелепа й щоки) в точці (x, z) креслення."""
-    ys = []
-    for (cx, cy, cz), (rx, ry, rz) in (((0, 0, hc), (HR, HR, HR * 1.02)),
-                                       ((0, -.010, hc - .066), (.096 * 1.06, .096 * .98, .096 * .92))):
-        q = 1 - ((x - cx) / rx) ** 2 - ((z - cz) / rz) ** 2
-        if q > 0:
-            ys.append(cy - ry * math.sqrt(q))
-    return min(ys) if ys else -0.06
+_head_loft, face_y = make_clay_head(
+    hc,
+    skull_rx=HR, skull_ry=HR, skull_rz=HR * 1.02,
+    jaw_rx=0.096 * 1.06, jaw_ry=0.096 * 0.98,
+    jaw_dz=-0.066, jaw_cy=-0.010, chin_dz=-0.154,
+    rings=20, segs=26, cheek_full=0.045,
+)
+w('head = hd(%s) | mat("face", color=_skin)' % _head_loft)
+w('nose = hd(sphere(0.024, segs=14, rings=10) | scale(1.0, 1.05, 0.95) | move(0, %.4f, %.3f)) | mat("face", color=_skin)' % (face_y(0.0, hc - 0.024) - 0.004, hc - 0.024))
 
 
 EYE_X, EYE_Z, EYE_R = 0.036, hc + 0.012, 0.0145
@@ -172,7 +168,7 @@ for nm, sx in (("R", 1), ("L", -1)):
     w('chain%s = hd(tube([%s], r=0.0020)) | mat("glasses", color=(0.62,0.48,0.22), metallic=0.6, roughness=0.35)' % (nm, ", ".join(P3(p) for p in pts)))
 
 D = os.path.dirname(os.path.abspath(__file__))
-names = ("legR legL slipR slipL skirt torso collar neck sleeveR sleeveL armR armL handR handL head cheekR cheekL nose "
+names = ("legR legL slipR slipL skirt torso collar neck sleeveR sleeveL armR armL handR handL head nose "
          "browR browL mouth").split()
 # зачіска теж окремим шматком: під нею лишається ціла голова (у перцівці зачіска злітає, а під нею — фарбоване волосся)
 acc = "perm eyeR eyeL rimR rimL templeR templeL bridge chainR chainL".split()
