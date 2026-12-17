@@ -5,11 +5,11 @@ Output: Art/Textures/Ground/T_YosypGroundNoise.png, 1024x1024 RGBA, linear masks
   G - soft blobby fbm (light/dark patches, puddle shapes)
   B - high-frequency speckle (grass blades, dirt crumbs)
   A - cellular spots (pebbles, dry grass patches)
-Colours live in the material (M_YosypGround parameters), so the look is tuned without regenerating.
+Colours live in the material (M_YosypTerrain parameters), so the look is tuned without regenerating.
 
 Deterministic (fixed seed). Needs numpy + Pillow:
   uv run --with numpy --with pillow python scripts/generate_ground_textures.py
-Then import: ./scripts/run-editor-python.sh scripts/make_ground_materials.py
+Then import and build the material: ./scripts/run-editor-python.sh scripts/make_terrain_material.py
 """
 import os
 
