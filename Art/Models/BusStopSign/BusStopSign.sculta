@@ -1,0 +1,17 @@
+# BusStopSign — стовп зупинки: жовтий трикутник-покажчик «A», табличка з розкладом, привареною іржавою скринькою.
+# Z-up, метри, півот по центру дна стовпа. Таблички дивляться по +X.
+post = cyl(0.04, 2.8, segs=10, at=(0, 0, 1.4)) | mat("post_stripe", color=(0.30, 0.32, 0.34), metallic=0.5, roughness=0.6) | flat()
+stripes = [cyl(0.042, 0.2, segs=10, at=(0, 0, 0.1 + 0.4 * i)) for i in range(3)]
+  | mat("paint_white", color=(0.92, 0.92, 0.90), roughness=0.6) | flat()
+sign = extrude2d([(-0.32, 0), (0.32, 0), (0, 0.55)], 0, 0.03) | rot(90, 0, 90) | move(0.05, 0, 2.2)
+  | mat("sign_yellow", color=(0.98, 0.80, 0.10), roughness=0.5) | flat()
+sign_rim = extrude2d([(-0.36, -0.03), (0.36, -0.03), (0, 0.6)], 0, 0.02) | rot(90, 0, 90) | move(0.03, 0, 2.2)
+  | mat("sign_red", color=(0.80, 0.12, 0.10), roughness=0.5) | flat()
+letter = text3d("A", height=0.26, depth=0.01) | rot(90, 0, 90) | scale(1, -1, 1) | align("x", "min", 0.082) | align("y", "center", 0) | align("z", "center", 2.36)
+  | mat("ink", color=(0.08, 0.08, 0.10), roughness=0.6) | flat()
+table = box(0.02, 0.5, 0.6, at=(0.06, 0, 1.45)) | mat("table_white", color=(0.92, 0.92, 0.88), roughness=0.7) | flat()
+table_rows = [box(0.006, 0.2 + 0.18 * rand(i, 1), 0.025, at=(0.073, -0.1 + 0.09 * rand(i, 2), 1.66 - 0.06 * i)) for i in range(7)]
+  | add(box(0.006, 0.4, 0.05, at=(0.073, 0, 1.69)))
+  | mat("print_ink", color=(0.12, 0.12, 0.18), roughness=0.9) | flat()
+table_frame = box(0.03, 0.54, 0.64, at=(0.045, 0, 1.45)) | cut(box(0.1, 0.5, 0.6, at=(0.08, 0, 1.45)))
+  | mat("frame_rust", color=(0.48, 0.28, 0.16), metallic=0.4, roughness=0.8) | flat()

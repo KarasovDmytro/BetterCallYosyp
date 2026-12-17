@@ -65,6 +65,46 @@ namespace YosypUI
 	const FLinearColor Green = Hex(0x4E, 0x9A, 0x3A);
 	const FLinearColor Shade = FLinearColor(0.f, 0.f, 0.f, 0.72f);
 
+	// Телефон «цеглина»: корпус, клавіші, LCD.
+	const FLinearColor PhoneShell = Hex(0x34, 0x39, 0x3F);
+	const FLinearColor PhoneBezel = Hex(0x15, 0x18, 0x1A);
+	const FLinearColor PhoneKey = Hex(0x4A, 0x50, 0x57);
+	const FLinearColor PhoneKeyLight = Hex(0xB4, 0xBA, 0xC0);
+	const FLinearColor PhoneKeyInk = Hex(0xE8, 0xEA, 0xEC);
+	constexpr int32 PhoneBarCells = 10;
+
+	/** Піксельні іконки 8×8 для екрана телефону ('#' — піксель). */
+	const TCHAR* const* PixelIcon(FName Name)
+	{
+		static const TCHAR* Bottle[8] = {TEXT("...##..."), TEXT("...##..."), TEXT("..####.."), TEXT("..#..#.."), TEXT(".##..##."), TEXT(".######."), TEXT(".##..##."), TEXT(".######.")};
+		static const TCHAR* Clock[8]  = {TEXT("..####.."), TEXT(".#....#."), TEXT("#...#..#"), TEXT("#...#..#"), TEXT("#..##..#"), TEXT("#......#"), TEXT(".#....#."), TEXT("..####..")};
+		static const TCHAR* Check[8]  = {TEXT("........"), TEXT(".......#"), TEXT("......##"), TEXT("#....##."), TEXT("##..##.."), TEXT(".####..."), TEXT("..##...."), TEXT("........")};
+		static const TCHAR* Box[8]    = {TEXT("########"), TEXT("#......#"), TEXT("#......#"), TEXT("#......#"), TEXT("#......#"), TEXT("#......#"), TEXT("#......#"), TEXT("########")};
+		static const TCHAR* Star[8]   = {TEXT("...#...."), TEXT("...#...."), TEXT("..###..."), TEXT("#######."), TEXT(".#####.."), TEXT("..#.#..."), TEXT(".#...#.."), TEXT("........")};
+		static const TCHAR* Jar[8]    = {TEXT("..####.."), TEXT(".######."), TEXT(".#....#."), TEXT(".#.##.#."), TEXT(".#.##.#."), TEXT(".#....#."), TEXT(".######."), TEXT("........")};
+		static const TCHAR* Cross[8]  = {TEXT("........"), TEXT(".#....#."), TEXT("..#..#.."), TEXT("...##..."), TEXT("...##..."), TEXT("..#..#.."), TEXT(".#....#."), TEXT("........")};
+		if (Name == TEXT("clock")) { return Clock; }
+		if (Name == TEXT("check")) { return Check; }
+		if (Name == TEXT("box"))   { return Box; }
+		if (Name == TEXT("star"))  { return Star; }
+		if (Name == TEXT("jar"))   { return Jar; }
+		if (Name == TEXT("cross")) { return Cross; }
+		return Bottle;
+	}
+
+	FString Signature(const FYosypPhoneRow& Row)
+	{
+		return FString::Printf(TEXT("%s|%s|%s|%s|%d|%d|%d"), *Row.Icon.ToString(), *Row.Title.ToString(), *Row.Left.ToString(),
+			*Row.Right.ToString(), Row.bRightInverted ? 1 : 0, Row.BarCells, Row.bDim ? 1 : 0);
+	}
+
+	/** Скільки клітинок смужки лишилось від From до To, якщо зараз Now. */
+	int32 CellsLeft(float From, float To, float Now)
+	{
+		const float Span = FMath::Max(To - From, 0.01f);
+		return FMath::Clamp(FMath::CeilToInt((To - Now) / Span * PhoneBarCells), 0, PhoneBarCells);
+	}
+
 	FText Hour(float Value)
 	{
 		const int32 TotalMinutes = FMath::FloorToInt(Value * 60.f);
@@ -303,32 +343,273 @@ void UYosypGameWidget::BuildHotbar()
 
 void UYosypGameWidget::BuildPhone()
 {
-	// Кнопковий телефон: темний корпус, зелений екран, моноширинний шрифт.
-	PhonePanel = MakePanel(YosypUI::PhoneBody, YosypUI::PhoneEdge, 26.f, FMargin(18.f, 22.f, 18.f, 26.f));
+	// Кнопковий телефон-«цеглина»: корпус із динаміком і написом, LCD з рядком стану, іконками й смужками часу,
+	// під екраном — клавіші (нижній ряд ховається за краєм екрана, ніби телефон тримають у руці).
+	PhonePanel = WidgetTree->ConstructWidget<UBorder>();
+	PhonePanel->SetBrush(FSlateRoundedBoxBrush(YosypUI::PhoneShell, FVector4(46.f, 46.f, 34.f, 34.f), YosypUI::PhoneEdge, 3.f));
+	PhonePanel->SetPadding(FMargin(20.f, 18.f, 20.f, 0.f));
 	UVerticalBox* Body = WidgetTree->ConstructWidget<UVerticalBox>();
 	PhonePanel->SetContent(Body);
 
-	UTextBlock* Brand = MakeText(LOCTEXT("PhoneBrand", "Н О К І Я"), 12, YosypUI::Hex(0x9A, 0x9C, 0x9A), true);
-	Body->AddChildToVerticalBox(Brand)->SetHorizontalAlignment(HAlign_Center);
+	// Решітка динаміка.
+	UBorder* Speaker = MakePanel(YosypUI::PhoneBezel, FLinearColor::Transparent, 6.f, FMargin(6.f, 4.f));
+	UHorizontalBox* Holes = WidgetTree->ConstructWidget<UHorizontalBox>();
+	for (int32 Index = 0; Index < 9; ++Index)
+	{
+		USizeBox* Hole = WidgetTree->ConstructWidget<USizeBox>();
+		Hole->SetWidthOverride(4.f);
+		Hole->SetHeightOverride(4.f);
+		Hole->SetContent(MakePanel(YosypUI::Hex(0x45, 0x4A, 0x50), FLinearColor::Transparent, 2.f, FMargin(0.f)));
+		Holes->AddChildToHorizontalBox(Hole)->SetPadding(FMargin(Index > 0 ? 5.f : 0.f, 0.f, 0.f, 0.f));
+	}
+	Speaker->SetContent(Holes);
+	Body->AddChildToVerticalBox(Speaker)->SetHorizontalAlignment(HAlign_Center);
+	Body->AddChildToVerticalBox(MakeText(LOCTEXT("PhoneBrand", "Н О К І Я"), 12, YosypUI::Hex(0xA8, 0xAC, 0xB0), true))
+		->SetHorizontalAlignment(HAlign_Center);
 
-	UBorder* ScreenPanel = MakePanel(YosypUI::Screen, YosypUI::Hex(0x14, 0x18, 0x10), 6.f, FMargin(12.f, 10.f));
+	// Рамка й екран.
+	UBorder* Bezel = WidgetTree->ConstructWidget<UBorder>();
+	Bezel->SetBrush(FSlateRoundedBoxBrush(YosypUI::PhoneBezel, FVector4(14.f, 14.f, 22.f, 22.f)));
+	Bezel->SetPadding(FMargin(12.f));
+	Body->AddChildToVerticalBox(Bezel)->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
+	UBorder* ScreenPanel = MakePanel(YosypUI::Screen, FLinearColor::Transparent, 6.f, FMargin(12.f, 8.f, 10.f, 6.f));
 	USizeBox* ScreenBox = WidgetTree->ConstructWidget<USizeBox>();
 	ScreenBox->SetWidthOverride(400.f);
-	ScreenBox->SetMinDesiredHeight(260.f);
+	ScreenBox->SetMinDesiredHeight(268.f);
 	ScreenBox->SetContent(ScreenPanel);
-	Body->AddChildToVerticalBox(ScreenBox)->SetPadding(FMargin(0.f, 8.f));
+	Bezel->SetContent(ScreenBox);
+	UVerticalBox* Screen = WidgetTree->ConstructWidget<UVerticalBox>();
+	ScreenPanel->SetContent(Screen);
+	const FLinearColor Ink = YosypUI::ScreenInk;
 
-	UVerticalBox* ScreenColumn = WidgetTree->ConstructWidget<UVerticalBox>();
-	ScreenPanel->SetContent(ScreenColumn);
-	PhoneTitle = MakeText(FText::GetEmpty(), 16, YosypUI::ScreenInk, true);
-	ScreenColumn->AddChildToVerticalBox(PhoneTitle)->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+	// Рядок стану: антена, годинник, батарейка.
+	UHorizontalBox* Status = WidgetTree->ConstructWidget<UHorizontalBox>();
+	UHorizontalBox* Signal = WidgetTree->ConstructWidget<UHorizontalBox>();
+	for (const float Height : {5.f, 8.f, 11.f, 14.f})
+	{
+		USizeBox* Bar = WidgetTree->ConstructWidget<USizeBox>();
+		Bar->SetWidthOverride(4.f);
+		Bar->SetHeightOverride(Height);
+		Bar->SetContent(MakePanel(Ink, FLinearColor::Transparent, 0.f, FMargin(0.f)));
+		UHorizontalBoxSlot* BarSlot = Signal->AddChildToHorizontalBox(Bar);
+		BarSlot->SetVerticalAlignment(VAlign_Bottom);
+		BarSlot->SetPadding(FMargin(0.f, 0.f, 2.f, 0.f));
+	}
+	Status->AddChildToHorizontalBox(Signal)->SetVerticalAlignment(VAlign_Center);
+	Status->AddChildToHorizontalBox(WidgetTree->ConstructWidget<USpacer>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	PhoneClock = MakeText(FText::GetEmpty(), 14, Ink, false, false, true);
+	Status->AddChildToHorizontalBox(PhoneClock)->SetVerticalAlignment(VAlign_Center);
+	Status->AddChildToHorizontalBox(WidgetTree->ConstructWidget<USpacer>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	UBorder* Battery = MakePanel(FLinearColor::Transparent, Ink, 0.f, FMargin(2.f));
+	UHorizontalBox* Charge = WidgetTree->ConstructWidget<UHorizontalBox>();
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		USizeBox* Cell = WidgetTree->ConstructWidget<USizeBox>();
+		Cell->SetWidthOverride(6.f);
+		Cell->SetHeightOverride(7.f);
+		Cell->SetContent(MakePanel(Ink, FLinearColor::Transparent, 0.f, FMargin(0.f)));
+		Charge->AddChildToHorizontalBox(Cell)->SetPadding(FMargin(Index > 0 ? 1.f : 0.f, 0.f, 0.f, 0.f));
+	}
+	Battery->SetContent(Charge);
+	Status->AddChildToHorizontalBox(Battery)->SetVerticalAlignment(VAlign_Center);
+	USizeBox* Nub = WidgetTree->ConstructWidget<USizeBox>();
+	Nub->SetWidthOverride(3.f);
+	Nub->SetHeightOverride(6.f);
+	Nub->SetContent(MakePanel(Ink, FLinearColor::Transparent, 0.f, FMargin(0.f)));
+	Status->AddChildToHorizontalBox(Nub)->SetVerticalAlignment(VAlign_Center);
+	Screen->AddChildToVerticalBox(Status);
+
+	// Заголовок сторінки: іконка, назва, крапки сторінок.
+	UHorizontalBox* TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+	PhoneTitleIcon = WidgetTree->ConstructWidget<USizeBox>();
+	PhoneTitleIcon->SetWidthOverride(16.f);
+	PhoneTitleIcon->SetHeightOverride(16.f);
+	TitleRow->AddChildToHorizontalBox(PhoneTitleIcon)->SetVerticalAlignment(VAlign_Center);
+	PhoneTitle = MakeText(FText::GetEmpty(), 17, Ink, true);
+	UHorizontalBoxSlot* TitleSlot = TitleRow->AddChildToHorizontalBox(PhoneTitle);
+	TitleSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+	TitleSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	TitleSlot->SetVerticalAlignment(VAlign_Center);
+	PhoneDots.Reset();
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		USizeBox* Dot = WidgetTree->ConstructWidget<USizeBox>();
+		Dot->SetWidthOverride(9.f);
+		Dot->SetHeightOverride(9.f);
+		UBorder* DotPanel = MakePanel(FLinearColor::Transparent, Ink, 0.f, FMargin(0.f));
+		Dot->SetContent(DotPanel);
+		PhoneDots.Add(DotPanel);
+		UHorizontalBoxSlot* DotSlot = TitleRow->AddChildToHorizontalBox(Dot);
+		DotSlot->SetVerticalAlignment(VAlign_Center);
+		DotSlot->SetPadding(FMargin(5.f, 0.f, 0.f, 0.f));
+	}
+	Screen->AddChildToVerticalBox(TitleRow)->SetPadding(FMargin(0.f, 4.f, 0.f, 4.f));
+	USizeBox* Rule = WidgetTree->ConstructWidget<USizeBox>();
+	Rule->SetHeightOverride(2.f);
+	Rule->SetContent(MakePanel(Ink, FLinearColor::Transparent, 0.f, FMargin(0.f)));
+	Screen->AddChildToVerticalBox(Rule)->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+
 	PhoneLines = WidgetTree->ConstructWidget<UVerticalBox>();
-	ScreenColumn->AddChildToVerticalBox(PhoneLines);
+	Screen->AddChildToVerticalBox(PhoneLines)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-	UTextBlock* Keys = MakeText(LOCTEXT("PhoneKeys", "[Q] далі        [Tab] торба"), 13, YosypUI::Hex(0xC8, 0xCA, 0xC8), false, false, true);
-	Body->AddChildToVerticalBox(Keys)->SetHorizontalAlignment(HAlign_Center);
+	// Підписи софт-клавіш унизу екрана.
+	UHorizontalBox* Soft = WidgetTree->ConstructWidget<UHorizontalBox>();
+	auto SoftKey = [this, Ink](const FText& Text)
+	{
+		UBorder* Key = MakePanel(Ink, FLinearColor::Transparent, 0.f, FMargin(7.f, 1.f));
+		Key->SetContent(MakeText(Text, 13, YosypUI::Screen, false, false, true));
+		return Key;
+	};
+	Soft->AddChildToHorizontalBox(SoftKey(LOCTEXT("PhoneSoftNext", "[Q] Далі")));
+	Soft->AddChildToHorizontalBox(WidgetTree->ConstructWidget<USpacer>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	Soft->AddChildToHorizontalBox(SoftKey(LOCTEXT("PhoneSoftBag", "[Tab] Торба")));
+	Screen->AddChildToVerticalBox(Soft)->SetPadding(FMargin(0.f, 6.f, 0.f, 0.f));
 
-	YosypUI::Place(RootCanvas, PhonePanel, FAnchors(1.f, 1.f), FVector2D(1.f, 1.f), FVector2D(-28.f, -24.f));
+	// Клавіші: софт-клавіші й навігація, під ними перший ряд цифр.
+	UHorizontalBox* NavRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+	NavRow->AddChildToHorizontalBox(MakePhoneKey(LOCTEXT("PhoneKeyQ", "Q"), LOCTEXT("PhoneKeyQSmall", "далі"), 108.f, 34.f, false))
+		->SetVerticalAlignment(VAlign_Center);
+	NavRow->AddChildToHorizontalBox(MakePhoneKey(LOCTEXT("PhoneKeyNav", "НОКІЯ"), FText::GetEmpty(), 136.f, 46.f, true))
+		->SetPadding(FMargin(14.f, 0.f));
+	NavRow->AddChildToHorizontalBox(MakePhoneKey(LOCTEXT("PhoneKeyTab", "Tab"), LOCTEXT("PhoneKeyTabSmall", "торба"), 108.f, 34.f, false))
+		->SetVerticalAlignment(VAlign_Center);
+	Body->AddChildToVerticalBox(NavRow)->SetPadding(FMargin(6.f, 16.f, 6.f, 0.f));
+	UHorizontalBox* Digits = WidgetTree->ConstructWidget<UHorizontalBox>();
+	const TCHAR* Letters[] = {TEXT(""), TEXT("abc"), TEXT("def")};
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		Digits->AddChildToHorizontalBox(MakePhoneKey(FText::AsNumber(Index + 1), FText::FromString(Letters[Index]), Index == 1 ? 136.f : 108.f, 38.f, false))
+			->SetPadding(FMargin(Index == 1 ? 14.f : 0.f, 0.f));
+	}
+	Body->AddChildToVerticalBox(Digits)->SetPadding(FMargin(6.f, 12.f, 6.f, 40.f));
+
+	// Низ телефону (ряд цифр) ховається за краєм екрана.
+	YosypUI::Place(RootCanvas, PhonePanel, FAnchors(1.f, 1.f), FVector2D(1.f, 1.f), FVector2D(-30.f, 96.f));
+}
+
+UWidget* UYosypGameWidget::MakePixelIcon(FName Icon, const FLinearColor& Color)
+{
+	constexpr float Pixel = 2.f;
+	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>();
+	const TCHAR* const* Rows = YosypUI::PixelIcon(Icon);
+	for (int32 Y = 0; Y < 8; ++Y)
+	{
+		// Суміжні пікселі рядка — одна плашка.
+		for (int32 X = 0; X < 8;)
+		{
+			if (Rows[Y][X] != TEXT('#'))
+			{
+				++X;
+				continue;
+			}
+			int32 End = X;
+			while (End < 8 && Rows[Y][End] == TEXT('#'))
+			{
+				++End;
+			}
+			UBorder* Run = MakePanel(Color, FLinearColor::Transparent, 0.f, FMargin(0.f));
+			UCanvasPanelSlot* RunSlot = Canvas->AddChildToCanvas(Run);
+			RunSlot->SetPosition(FVector2D(X * Pixel, Y * Pixel));
+			RunSlot->SetSize(FVector2D((End - X) * Pixel, Pixel));
+			X = End;
+		}
+	}
+	USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
+	Box->SetWidthOverride(8.f * Pixel);
+	Box->SetHeightOverride(8.f * Pixel);
+	Box->SetContent(Canvas);
+	return Box;
+}
+
+UWidget* UYosypGameWidget::MakeSegmentBar(int32 Filled, int32 Total, const FLinearColor& Ink)
+{
+	UBorder* Frame = MakePanel(FLinearColor::Transparent, Ink, 0.f, FMargin(2.f));
+	UHorizontalBox* Cells = WidgetTree->ConstructWidget<UHorizontalBox>();
+	for (int32 Index = 0; Index < Total; ++Index)
+	{
+		USizeBox* Cell = WidgetTree->ConstructWidget<USizeBox>();
+		Cell->SetHeightOverride(4.f);
+		Cell->SetContent(MakePanel(Index < Filled ? Ink : FLinearColor::Transparent, FLinearColor::Transparent, 0.f, FMargin(0.f)));
+		UHorizontalBoxSlot* CellSlot = Cells->AddChildToHorizontalBox(Cell);
+		CellSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		CellSlot->SetPadding(FMargin(Index > 0 ? 1.f : 0.f, 0.f, 0.f, 0.f));
+	}
+	Frame->SetContent(Cells);
+	return Frame;
+}
+
+UWidget* UYosypGameWidget::MakePhoneKey(const FText& Label, const FText& Small, float Width, float Height, bool bLight)
+{
+	UBorder* Key = WidgetTree->ConstructWidget<UBorder>();
+	Key->SetBrush(FSlateRoundedBoxBrush(bLight ? YosypUI::PhoneKeyLight : YosypUI::PhoneKey, Height * 0.5f, YosypUI::PhoneBezel, 2.f));
+	Key->SetHorizontalAlignment(HAlign_Center);
+	Key->SetVerticalAlignment(VAlign_Center);
+	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+	const FLinearColor Color = bLight ? YosypUI::PhoneBezel : YosypUI::PhoneKeyInk;
+	Row->AddChildToHorizontalBox(MakeText(Label, 14, Color, true))->SetVerticalAlignment(VAlign_Center);
+	if (!Small.IsEmpty())
+	{
+		UHorizontalBoxSlot* SmallSlot = Row->AddChildToHorizontalBox(MakeText(Small, 11, YosypUI::Hex(0xC4, 0xC8, 0xCC)));
+		SmallSlot->SetPadding(FMargin(6.f, 0.f, 0.f, 0.f));
+		SmallSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	Key->SetContent(Row);
+	USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
+	Box->SetWidthOverride(Width);
+	Box->SetHeightOverride(Height);
+	Box->SetContent(Key);
+	return Box;
+}
+
+void UYosypGameWidget::SetPhoneRows(const TArray<FYosypPhoneRow>& Rows)
+{
+	TArray<FString> Signatures;
+	for (const FYosypPhoneRow& Row : Rows)
+	{
+		Signatures.Add(YosypUI::Signature(Row));
+	}
+	if (Signatures == PhoneCache)
+	{
+		return;
+	}
+	PhoneCache = MoveTemp(Signatures);
+	PhoneLines->ClearChildren();
+	for (const FYosypPhoneRow& Row : Rows)
+	{
+		const FLinearColor Ink = Row.bDim ? YosypUI::ScreenDim : YosypUI::ScreenInk;
+		UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
+		Line->AddChildToHorizontalBox(MakePixelIcon(Row.Icon, Ink))->SetPadding(FMargin(0.f, 2.f, 8.f, 0.f));
+		UVerticalBox* Text = WidgetTree->ConstructWidget<UVerticalBox>();
+		if (!Row.Title.IsEmpty())
+		{
+			Text->AddChildToVerticalBox(MakeText(Row.Title, 15, Ink, true, true));
+		}
+		if (!Row.Left.IsEmpty() || !Row.Right.IsEmpty())
+		{
+			UHorizontalBox* Sub = WidgetTree->ConstructWidget<UHorizontalBox>();
+			Sub->AddChildToHorizontalBox(MakeText(Row.Left, 13, Ink, false, true, true))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			if (!Row.Right.IsEmpty())
+			{
+				UWidget* Right = MakeText(Row.Right, 13, Row.bRightInverted ? YosypUI::Screen : Ink, false, false, true);
+				if (Row.bRightInverted)
+				{
+					UBorder* Badge = MakePanel(Ink, FLinearColor::Transparent, 0.f, FMargin(4.f, 0.f));
+					Badge->SetContent(Right);
+					Right = Badge;
+				}
+				UHorizontalBoxSlot* RightSlot = Sub->AddChildToHorizontalBox(Right);
+				RightSlot->SetPadding(FMargin(8.f, 0.f, 0.f, 0.f));
+				RightSlot->SetVerticalAlignment(VAlign_Top);
+			}
+			Text->AddChildToVerticalBox(Sub);
+		}
+		if (Row.BarCells >= 0)
+		{
+			Text->AddChildToVerticalBox(MakeSegmentBar(Row.BarCells, YosypUI::PhoneBarCells, Ink))->SetPadding(FMargin(0.f, 3.f, 0.f, 0.f));
+		}
+		Line->AddChildToHorizontalBox(Text)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		PhoneLines->AddChildToVerticalBox(Line)->SetPadding(FMargin(0.f, 0.f, 0.f, 7.f));
+	}
 }
 
 void UYosypGameWidget::BuildInventory()
@@ -863,81 +1144,142 @@ void UYosypGameWidget::RefreshPhone()
 	{
 		return;
 	}
+	const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
+	const float Now = Time ? Time->GetHour() : 0.f;
+	if (Time)
+	{
+		PhoneClock->SetText(YosypUI::Hour(Now));
+	}
+	if (Page != PhoneDrawnPage)
+	{
+		PhoneDrawnPage = Page;
+		static const FName TitleIcons[] = {TEXT("bottle"), TEXT("jar"), TEXT("star")};
+		PhoneTitleIcon->SetContent(MakePixelIcon(TitleIcons[FMath::Clamp(Page - 1, 0, 2)], YosypUI::ScreenInk));
+		for (int32 Index = 0; Index < PhoneDots.Num(); ++Index)
+		{
+			PhoneDots[Index]->SetBrush(FSlateRoundedBoxBrush(Index == Page - 1 ? YosypUI::ScreenInk : FLinearColor::Transparent, 0.f, YosypUI::ScreenInk, 2.f));
+		}
+	}
 
-	TArray<FYosypUILine> Lines;
+	TArray<FYosypPhoneRow> Rows;
 	if (Page == 1)
 	{
-		PhoneTitle->SetText(LOCTEXT("PhoneOrders", "ЗАМОВЛЕННЯ          1/3"));
+		PhoneTitle->SetText(LOCTEXT("PhoneOrders", "ЗАМОВЛЕННЯ"));
 		const UYosypOrderSubsystem* Orders = UYosypOrderSubsystem::Get(this);
-		const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
 		const TArray<FYosypOrder> Visible = Orders ? Orders->GetVisibleOrders() : TArray<FYosypOrder>();
 		if (Visible.Num() == 0)
 		{
-			Lines.Add({LOCTEXT("NoOrders", "Поки ніхто не дзвонив."), YosypUI::ScreenDim});
+			FYosypPhoneRow& Row = Rows.AddDefaulted_GetRef();
+			Row.Icon = TEXT("clock");
+			Row.Left = LOCTEXT("NoOrders", "Поки ніхто не дзвонив.");
+			Row.bDim = true;
 		}
 		for (const FYosypOrder& Order : Visible)
 		{
 			const FYosypClientRow* Client = UYosypDataLibrary::FindClient(Order.ClientId);
-			Lines.Add({Client ? Client->DisplayName : FText::FromName(Order.ClientId), YosypUI::ScreenInk, true});
-			FText Status;
-			FLinearColor Color = YosypUI::ScreenInk;
+			FYosypPhoneRow& Row = Rows.AddDefaulted_GetRef();
+			Row.Title = Client ? Client->DisplayName : FText::FromName(Order.ClientId);
+			Row.Left = UYosypDataLibrary::GetItemDisplayName(Order.Product);
 			switch (Order.State)
 			{
-			case EYosypOrderState::Completed: Status = LOCTEXT("Done", "виконано"); Color = YosypUI::ScreenDim; break;
-			case EYosypOrderState::Failed:    Status = LOCTEXT("Failed", "зірвано"); Color = YosypUI::ScreenDim; break;
+			case EYosypOrderState::Completed:
+				Row.Icon = TEXT("check");
+				Row.Right = LOCTEXT("Done", "виконано");
+				Row.bDim = true;
+				break;
+			case EYosypOrderState::Failed:
+				Row.Icon = TEXT("cross");
+				Row.Right = LOCTEXT("Failed", "зірвано");
+				Row.bDim = true;
+				break;
 			default:
-				if (Time && Time->GetHour() <= Order.DeadlineHour)
+				if (Now <= Order.DeadlineHour)
 				{
-					Status = FText::Format(LOCTEXT("Until", "до {0}"), YosypUI::Hour(Order.DeadlineHour));
+					Row.Icon = TEXT("bottle");
+					Row.Right = FText::Format(LOCTEXT("Until", "до {0}"), YosypUI::Hour(Order.DeadlineHour));
+					Row.BarCells = YosypUI::CellsLeft(Order.ArriveHour, Order.DeadlineHour, Now);
 				}
 				else
 				{
-					Status = FText::Format(LOCTEXT("Late", "ЗАПІЗНЮЄШСЯ! піде о {0}"), YosypUI::Hour(Order.ExpireHour));
-					Color = YosypUI::Hex(0x5A, 0x14, 0x0E);
+					// Запізнюємось: світлим на темному, смужка — скільки ще чекатиме.
+					Row.Icon = TEXT("clock");
+					Row.Right = FText::Format(LOCTEXT("Late", "ПІДЕ о {0}!"), YosypUI::Hour(Order.ExpireHour));
+					Row.bRightInverted = true;
+					Row.BarCells = YosypUI::CellsLeft(Order.DeadlineHour, Order.ExpireHour, Now);
 				}
 				break;
 			}
-			Lines.Add({FText::Format(LOCTEXT("OrderLine", "  {0} · {1}"), UYosypDataLibrary::GetItemDisplayName(Order.Product), Status), Color});
 		}
 	}
 	else if (Page == 2)
 	{
-		PhoneTitle->SetText(LOCTEXT("PhoneRecipes", "РЕЦЕПТИ             2/3"));
 		const UYosypRecipeBookSubsystem* Book = UYosypRecipeBookSubsystem::Get(this);
-		for (const FName RecipeId : UYosypDataLibrary::GetAllRecipeIds())
+		const TArray<FName> All = UYosypDataLibrary::GetAllRecipeIds();
+		int32 Known = 0;
+		for (const FName RecipeId : All)
 		{
 			const FYosypRecipeRow* Recipe = UYosypDataLibrary::FindRecipe(RecipeId);
+			FYosypPhoneRow& Row = Rows.AddDefaulted_GetRef();
 			if (!Recipe || !Book || !Book->IsKnown(RecipeId))
 			{
-				Lines.Add({LOCTEXT("UnknownRecipe", "??? — експериментуй з чаном"), YosypUI::ScreenDim});
+				Row.Icon = TEXT("box");
+				Row.Title = LOCTEXT("UnknownRecipe", "? ? ?");
+				Row.Left = LOCTEXT("UnknownRecipeHint", "експериментуй з чаном");
+				Row.bDim = true;
 				continue;
 			}
-			Lines.Add({UYosypDataLibrary::GetItemDisplayName(Recipe->Product), YosypUI::ScreenInk, true});
+			++Known;
+			Row.Icon = TEXT("check");
+			Row.Title = UYosypDataLibrary::GetItemDisplayName(Recipe->Product);
 			TArray<FString> Parts;
 			for (const TPair<FName, int32>& Ingredient : Recipe->Ingredients)
 			{
-				Parts.Add(FString::Printf(TEXT("%s %d"), *UYosypDataLibrary::GetItemDisplayName(Ingredient.Key).ToString(), Ingredient.Value));
+				Parts.Add(FString::Printf(TEXT("%s ×%d"), *UYosypDataLibrary::GetItemDisplayName(Ingredient.Key).ToString(), Ingredient.Value));
 			}
-			Lines.Add({FText::FromString(TEXT("  ") + FString::Join(Parts, TEXT(", "))), YosypUI::ScreenInk});
+			Row.Left = FText::FromString(FString::Join(Parts, TEXT(" · ")));
 		}
+		PhoneTitle->SetText(FText::Format(LOCTEXT("PhoneRecipes", "РЕЦЕПТИ  {0}/{1}"), Known, All.Num()));
 	}
 	else
 	{
-		PhoneTitle->SetText(LOCTEXT("PhonePlan", "БІЗНЕС-ПЛАН         3/3"));
+		PhoneTitle->SetText(LOCTEXT("PhonePlan", "БІЗНЕС-ПЛАН"));
 		if (const UYosypGoalsSubsystem* Goals = UYosypGoalsSubsystem::Get(this))
 		{
 			const FName Current = Goals->GetCurrentGoal();
 			for (const FName GoalId : Goals->GetGoalIds())
 			{
-				const FYosypGoalRow* Row = UYosypGoalsSubsystem::FindGoal(GoalId);
+				const FYosypGoalRow* Goal = UYosypGoalsSubsystem::FindGoal(GoalId);
 				const bool bDone = Goals->IsCompleted(GoalId);
-				const FText Mark = bDone ? LOCTEXT("PlanDoneMark", "[x]") : GoalId == Current ? LOCTEXT("PlanNowMark", "[>]") : LOCTEXT("PlanTodoMark", "[ ]");
-				Lines.Add({FText::Format(LOCTEXT("PlanRow", "{0} {1}"), Mark, Row ? Row->Text : FText::FromName(GoalId)),
-					bDone || GoalId == Current ? YosypUI::ScreenInk : YosypUI::ScreenDim, GoalId == Current});
+				FYosypPhoneRow& Row = Rows.AddDefaulted_GetRef();
+				Row.Left = Goal ? Goal->Text : FText::FromName(GoalId);
+				if (bDone)
+				{
+					Row.Icon = TEXT("check");
+				}
+				else if (GoalId == Current)
+				{
+					// Поточна ціль: жирним, з прогресом і смужкою.
+					Row.Icon = TEXT("star");
+					Row.Title = Row.Left;
+					Row.Left = FText::GetEmpty();
+					const int32 Target = Goal ? FMath::Max(1, Goal->Target) : 1;
+					const int32 Progress = FMath::Clamp(Goals->GetProgress(GoalId), 0, Target);
+					if (Target > 1)
+					{
+						Row.Right = FText::Format(LOCTEXT("PlanProgress", "{0}/{1}"), Progress, Target);
+						Row.Left = LOCTEXT("PlanProgressLabel", "прогрес");
+					}
+					Row.BarCells = FMath::Clamp(FMath::FloorToInt(float(Progress) / Target * YosypUI::PhoneBarCells), 0, YosypUI::PhoneBarCells);
+				}
+				else
+				{
+					Row.Icon = TEXT("box");
+					Row.bDim = true;
+				}
 			}
 		}
 	}
-	SetLines(PhoneLines, Lines, PhoneCache, 14, /*bMono*/ true, /*bWrap*/ true);
+	SetPhoneRows(Rows);
 }
 
 void UYosypGameWidget::RefreshInventory(const AYosypCharacter& Character)
