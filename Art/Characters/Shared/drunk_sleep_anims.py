@@ -264,11 +264,13 @@ def pose_lie(p, C, t, seat=SEAT):
 
 
 def counter_prop_arm(p, C, lift=0.0):
-    """Права рука з предметом на прилавку: лікоть уперед за край, предмет звисає перед прилавком."""
+    """Права рука з предметом на прилавку: долоня на правому стегні біля коліна, предмет звисає збоку від коліна.
+    Через p.arm (лікоть, зап'ястя, долоня), а не aim: aim не тримає обертання, і плече перекручувалося, як рушник."""
     k = C.k
-    shr = p.pos("upperarm_r")
-    elbow = shr + Vector((-0.06 * k, -0.30 * k, -0.14 * k + lift))
-    floor_prop_arm(p, elbow, (-0.1, -1.0), C.prop_len)
+    sh, knee = p.pos("upperarm_r"), p.pos("calf_r")
+    wr = knee + Vector((-0.05 * k, 0.07 * k, 0.06 * k + lift))
+    elbow = Vector((knee.x - 0.12 * k, (sh.y + knee.y) * 0.5 + 0.06 * k, (sh.z + knee.z) * 0.5 + 0.02 + lift))
+    p.arm("_r", elbow, wr, wr + Vector((-0.02, -0.02 * k, -0.10 * k)))
 
 
 def counter_legs(p, C, t):

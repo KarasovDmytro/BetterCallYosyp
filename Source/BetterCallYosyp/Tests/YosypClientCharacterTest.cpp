@@ -217,14 +217,15 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 		};
 		const bool bToBench = RunUntil(EYosypDrunkPhase::ToBench, 10.f);
 		const FLinearColor WoozyTint = Client->GetFaceTint();
-		TestTrue(TEXT("A little blue right after drinking"), bToBench && WoozyTint.B > WoozyTint.R + 0.2f && WoozyTint.R > 0.5f);
+		TestTrue(TEXT("Fully blue right after drinking"), bToBench && WoozyTint.B > WoozyTint.R + 0.6f);
 		TestEqual(TEXT("Backs up in small steps"), Client->GetCurrentAnim(), EYosypClientAnim::Shuffle);
 		TestTrue(TEXT("Backs up and sits down"), RunUntil(EYosypDrunkPhase::SitDown, 15.f));
 		TestTrue(TEXT("Actor over the seat when sitting"), FVector::Dist2D(Client->GetActorLocation(), Sit) < 1.f);
 		TestTrue(TEXT("Dozes on the bench"), RunUntil(EYosypDrunkPhase::Sit, 5.f));
 		Client->Tick(2.f);
 		const FLinearColor SeatedTint = Client->GetFaceTint();
-		TestTrue(TEXT("Bluer once seated"), SeatedTint.R < WoozyTint.R - 0.2f && SeatedTint.B > SeatedTint.R + 0.6f);
+		TestTrue(TEXT("Still blue once seated"), SeatedTint.B > SeatedTint.R + 0.6f);
+		TestTrue(TEXT("Prompt says the bench"), Client->GetInteractionPrompt_Implementation(nullptr).ToString().Contains(TEXT("на лавці")));
 		TestTrue(TEXT("Lies down"), RunUntil(EYosypDrunkPhase::LieDown, 20.f));
 		TestTrue(TEXT("Falls asleep"), RunUntil(EYosypDrunkPhase::Sleep, 5.f));
 		TestEqual(TEXT("Sleep animation"), Client->GetCurrentAnim(), EYosypClientAnim::Sleep);
@@ -249,7 +250,7 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Stayed on its spot"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
 		}
 
-		// Без лавки, але стіна праворуч за 2 м: «Фух… піду я перепочину», сідає на землю спиною до стіни, лягає, спить.
+		// Без лавки, але стіна праворуч за 2 м: «Фух… піду я перепочину», сідає на землю спиною до стіни й спить сидячи.
 		Wall = World->SpawnActor<AStaticMeshActor>(Home + FVector(0.f, 200.f, 125.f), FRotator::ZeroRotator);
 		Wall->SetMobility(EComponentMobility::Movable);
 		Wall->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
@@ -266,8 +267,12 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Sits down on the ground"), RunUntil(EYosypDrunkPhase::SitDown, 20.f));
 			TestEqual(TEXT("Wall sit-down animation"), Client->GetCurrentAnim(), EYosypClientAnim::WallSitDown);
 			TestTrue(TEXT("Back to the wall"), FMath::Abs(FRotator::NormalizeAxis(Client->GetActorRotation().Yaw + 90.f)) < 2.f);
-			TestTrue(TEXT("Sleeps by the wall"), RunUntil(EYosypDrunkPhase::Sleep, 30.f) && Client->GetCurrentAnim() == EYosypClientAnim::WallSleep);
-			TestTrue(TEXT("Gets up from the ground"), RunUntil(EYosypDrunkPhase::GetUp, 400.f) && Client->GetCurrentAnim() == EYosypClientAnim::WallGetUp);
+			TestTrue(TEXT("Sleeps sitting"), Client->IsSleepingSitting());
+			TestTrue(TEXT("Dozes by the wall"), RunUntil(EYosypDrunkPhase::Sit, 10.f)
+				&& Client->GetInteractionPrompt_Implementation(nullptr).ToString().Contains(TEXT("під стіною")));
+			TestTrue(TEXT("Falls asleep without lying down"), RunUntil(EYosypDrunkPhase::Sleep, 30.f) && Client->GetCurrentAnim() == EYosypClientAnim::WallSit);
+			TestTrue(TEXT("Prompt says asleep sitting"), Client->GetInteractionPrompt_Implementation(nullptr).ToString().Contains(TEXT("сидячи")));
+			TestTrue(TEXT("Gets up from sitting"), RunUntil(EYosypDrunkPhase::GetUp, 400.f) && Client->GetCurrentAnim() == EYosypClientAnim::WallSitDown);
 			TestTrue(TEXT("Walks home from the wall"), RunUntil(EYosypDrunkPhase::None, 30.f));
 			TestTrue(TEXT("Home again"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
 		}
@@ -474,8 +479,13 @@ bool FYosypClientMapSpotsTest::RunTest(const FString& Parameters)
 		}
 		Time->SetHour(Case.Hour);
 		Client->Tick(0.1f);
-		if (!TestTrue(FString::Printf(TEXT("%s is present"), Case.Id), Client->IsPresent())
-			|| !TestTrue(FString::Printf(TEXT("%s gets drunk"), Case.Id), Client->StartDrunkSequence()))
+		if (!TestTrue(FString::Printf(TEXT("%s is present"), Case.Id), Client->IsPresent()))
+		{
+			continue;
+		}
+		// як у грі: Йосип продає самогон (ефект напою + «синька»)
+		Client->NotifyBought(TEXT("Samohon"), 60, 3);
+		if (!TestTrue(FString::Printf(TEXT("%s gets drunk"), Case.Id), Client->GetDrunkPhase() != EYosypDrunkPhase::None))
 		{
 			continue;
 		}
@@ -487,6 +497,7 @@ bool FYosypClientMapSpotsTest::RunTest(const FString& Parameters)
 		if (FCString::Strcmp(Case.Id, TEXT("Dimon")) == 0)
 		{
 			TestTrue(TEXT("Dimon rests by the club wall"), Client->HasBench() && Client->IsSittingByWall() && Distance < 300.f);
+			TestTrue(TEXT("Dimon sleeps sitting"), Client->IsSleepingSitting());
 		}
 		else
 		{
@@ -513,6 +524,7 @@ bool FYosypClientMapSpotsTest::RunTest(const FString& Parameters)
 				&& Client->GetCurrentAnim() == EYosypClientAnim::TripSleep);
 		}
 		Client->StopDrunkSequence();
+		Client->GetDrinkEffect()->Stop();
 	}
 	for (const FCase& Case : { FCase{ TEXT("Mykhailo"), 8.f }, FCase{ TEXT("Kolyan"), 19.f } })
 	{

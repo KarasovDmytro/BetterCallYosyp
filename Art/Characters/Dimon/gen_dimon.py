@@ -164,8 +164,9 @@ w('fringe = hd(tube([%s], r=0.0140)) | mat("face_brow_fringe", color=_hair)' % "
 
 D = os.path.dirname(os.path.abspath(__file__))
 names = ("legR legL pelvis shoeR shoeL torso collar hood neck sleeveR sleeveL handR handL head earR earL nose "
-         "browR browL mouth cap capbutton visor fringe").split()
-acc = "eyeR eyeL backpack strap".split()
+         "browR browL mouth fringe").split()
+# кепка — окремі шматки поверх цілої голови (не в union): у хрінівці й перцівці вона злітає, а під нею — голова з волоссям
+acc = "eyeR eyeL backpack strap cap capbutton visor".split()
 src = "\n".join(L) + "\n"
 open(os.path.join(D, "Dimon_parts.sculta"), "w", encoding="utf-8").write(src)
 merged = src + "SK_Dimon = union([" + ", ".join(names) + "]) | smooth(angle=50) | unwrap(angle=45, margin=0.01)\n" \

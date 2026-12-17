@@ -211,6 +211,10 @@ bool AYosypClient::PlayClientAnim(EYosypClientAnim Anim, bool bLoop, float PlayR
 	}
 	CharacterMesh->PlayAnimation(Sequence, bLoop);
 	CharacterMesh->SetPlayRate(PlayRate);
+	if (PlayRate < 0.f && !bLoop)
+	{
+		CharacterMesh->SetPosition(Sequence->GetPlayLength(), false); // задом наперед — з кінця
+	}
 	return true;
 }
 
@@ -550,10 +554,17 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 	case EYosypDrunkPhase::None:
 		break;
 	case EYosypDrunkPhase::Sit:
-		return FText::Format(LOCTEXT("DrunkSit", "{0} куняє на лавці"), Name);
+		return FText::Format(bCounterSeat ? LOCTEXT("DrunkSitCounter", "{0} куняє на прилавку")
+			: bTripSeat ? LOCTEXT("DrunkSitTrip", "{0} куняє там, де впав")
+			: bWallSeat ? LOCTEXT("DrunkSitWall", "{0} куняє під стіною")
+			: LOCTEXT("DrunkSit", "{0} куняє на лавці"), Name);
 	case EYosypDrunkPhase::LieDown:
 	case EYosypDrunkPhase::Sleep:
-		return FText::Format(LOCTEXT("DrunkSleep", "{0} спить на лавці. Хай проспиться"), Name);
+		return FText::Format(bCounterSeat ? LOCTEXT("DrunkSleepCounter", "{0} спить на прилавку. Хай проспиться")
+			: bTripSeat ? LOCTEXT("DrunkSleepTrip", "{0} спить там, де впав. Хай проспиться")
+			: bSleepSitting ? LOCTEXT("DrunkSleepSitting", "{0} спить сидячи під стіною. Хай проспиться")
+			: bWallSeat ? LOCTEXT("DrunkSleepWall", "{0} спить просто на землі. Хай проспиться")
+			: LOCTEXT("DrunkSleep", "{0} спить на лавці. Хай проспиться"), Name);
 	case EYosypDrunkPhase::GetUp:
 	case EYosypDrunkPhase::Return:
 		return FText::Format(LOCTEXT("DrunkWake", "{0} ще не оговтався"), Name);
@@ -850,6 +861,7 @@ bool AYosypClient::StartDrunkSequence()
 	bWallSeat = false;
 	bCounterSeat = false;
 	bTripSeat = false;
+	bSleepSitting = false;
 	bWalkToSeat = false;
 	SeatYaw = RestYaw;
 	bBenchFound = bCanSit && !bGroundOnly && FindBench();
@@ -893,10 +905,12 @@ bool AYosypClient::StartDrunkSequence()
 		{
 			bWallSeat = true;
 			bBenchFound = true; // далі — ті самі етапи, лише анімації на землі
+			bSleepSitting = !bGroundOnly; // під стіною (Дімон біля клубу) не лягає — спить сидячи; Колян лягає
 		}
 	}
 	UE_LOG(LogYosyp, Log, TEXT("%s: samohon, %s"), *ClientId.ToString(),
-		bWallSeat ? TEXT("going to rest on the ground")
+		bSleepSitting ? TEXT("going to sleep sitting by a wall")
+		: bWallSeat ? TEXT("going to rest on the ground")
 		: bTripSeat ? TEXT("backing up, will trip over a ledge and sleep on it")
 		: bCounterSeat ? TEXT("climbing onto a counter to sleep")
 		: (bBenchFound ? TEXT("going to sleep on a bench") : TEXT("nowhere to sit, sways in place")));
@@ -957,6 +971,12 @@ bool AYosypClient::FindBench()
 	{
 		return false;
 	}
+	// Уточнюємо передній край до сантиметра: крок 10 см міг лишити його аж на 9 см ближче, ніж насправді.
+	for (float Distance = Front - 1.f; Distance > Front - 10.f && SeatAt(HomeLocation - Forward * Distance, SeatHeight); Distance -= 1.f)
+	{
+		Front = Distance;
+	}
+	SeatAt(HomeLocation - Forward * Front, SeatHeight);
 	const bool bCounter = SeatHeight > BenchMaxHeight;
 	float Back = Front;
 	float Unused = 0.f;
@@ -980,7 +1000,9 @@ bool AYosypClient::FindBench()
 		}
 	}
 	// Таз — на ~22 см за переднім краєм сидіння (як у анімаціях), але не далі за середину глибокої лавки й не в стіну.
-	const FVector Seat = HomeLocation - Forward * FMath::Min3(Front + 22.f, (Front + Back) * 0.5f + 5.f, Front + Room - 12.f);
+	// На прилавку — ближче до краю на CounterEdgeGap: скатертина звисає поза колізією, і ноги в неї не впираються.
+	const float SeatDepth = FMath::Min3(Front + 22.f, (Front + Back) * 0.5f + 5.f, Front + Room - 12.f) - (bCounter ? CounterEdgeGap : 0.f);
+	const FVector Seat = HomeLocation - Forward * SeatDepth;
 	float LeftRoom = 0.f;
 	float RightRoom = 0.f;
 	for (float Offset = 10.f; Offset <= 150.f && SeatAt(Seat + Left * Offset, Unused); Offset += 10.f)
@@ -1293,10 +1315,25 @@ void AYosypClient::SetDrunkPhase(EYosypDrunkPhase Phase)
 		break;
 	case EYosypDrunkPhase::Sleep:
 		DrunkPhaseLength = FMath::Max(1.f, UYosypDataLibrary::GetBalanceValue(TEXT("SamogonSleepSeconds"), 120.f));
+		if (bSleepSitting)
+		{
+			// спить, як сидів: та сама дрімота, лише повільніша
+			CurrentAnim = EYosypClientAnim::WallSit;
+			PlayClientAnim(CurrentAnim, true, SittingSleepRate);
+			break;
+		}
 		CurrentAnim = SeatAnim(EYosypClientAnim::Sleep);
 		PlayClientAnim(CurrentAnim, true);
 		break;
 	case EYosypDrunkPhase::GetUp:
+		if (bSleepSitting)
+		{
+			// встає з сидіння — сідання задом наперед, закінчується стоячи над стопами, як WallGetUp
+			CurrentAnim = EYosypClientAnim::WallSitDown;
+			DrunkPhaseLength = GetAnimLength(CurrentAnim, 1.3f);
+			PlayClientAnim(CurrentAnim, false, -1.f);
+			break;
+		}
 		CurrentAnim = SeatAnim(EYosypClientAnim::GetUp);
 		DrunkPhaseLength = GetAnimLength(CurrentAnim, 1.7f);
 		PlayClientAnim(CurrentAnim, false);
@@ -1333,7 +1370,7 @@ void AYosypClient::TickDrunk(float DeltaSeconds)
 	const float Alpha = DrunkPhaseLength > 0.f ? FMath::Clamp(DrunkPhaseTime / DrunkPhaseLength, 0.f, 1.f) : 1.f;
 	const bool bDone = DrunkPhaseTime >= DrunkPhaseLength;
 
-	// Синіє одразу, а відходить, поки спить.
+	// Синіє повністю одразу, як випив, а відходить, поки спить.
 	if (DrunkPhase == EYosypDrunkPhase::Sleep)
 	{
 		BlueAmount = FMath::Min(BlueAmount, 1.f - Alpha);
@@ -1344,9 +1381,8 @@ void AYosypClient::TickDrunk(float DeltaSeconds)
 	}
 	else
 	{
-		// трохи — одразу як випив, повністю — як сів на лавку; нікуди сісти — синіє повністю, поки хитається
-		const bool bSeated = DrunkPhase == EYosypDrunkPhase::SitDown || DrunkPhase == EYosypDrunkPhase::Sit || DrunkPhase == EYosypDrunkPhase::LieDown;
-		const float Target = !bBenchFound ? (Alpha < 0.8f ? 1.f : 0.f) : (bSeated ? 1.f : WoozyBlueAmount);
+		// нікуди сісти — під кінець хитання відходить
+		const float Target = !bBenchFound && Alpha >= 0.8f ? 0.f : 1.f;
 		BlueAmount = FMath::FInterpConstantTo(BlueAmount, Target, DeltaSeconds, 1.f / BlueRampSeconds);
 	}
 
@@ -1396,7 +1432,7 @@ void AYosypClient::TickDrunk(float DeltaSeconds)
 	case EYosypDrunkPhase::Sit:
 		if (bDone)
 		{
-			SetDrunkPhase(EYosypDrunkPhase::LieDown);
+			SetDrunkPhase(bSleepSitting ? EYosypDrunkPhase::Sleep : EYosypDrunkPhase::LieDown);
 		}
 		break;
 	case EYosypDrunkPhase::LieDown:
