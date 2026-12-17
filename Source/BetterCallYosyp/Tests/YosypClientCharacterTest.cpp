@@ -14,6 +14,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Orders/YosypClient.h"
@@ -186,6 +187,7 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 	Bench->GetStaticMeshComponent()->SetCollisionResponseToAllChannels(ECR_Block);
 
 	AYosypClient* Client = YosypClientCharacterTest::SpawnCharacterClient(World, Home, TEXT("Mykhailo"));
+	AStaticMeshActor* Wall = nullptr;
 	const bool bReady = TestNotNull(TEXT("Client"), Client) && Client->HasCharacter();
 	if (!bReady)
 	{
@@ -243,6 +245,33 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("Sways and recovers in place"), RunUntil(EYosypDrunkPhase::None, 30.f));
 			TestTrue(TEXT("Stayed on its spot"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
 		}
+
+		// Без лавки, але стіна праворуч за 2 м: «Фух… піду я перепочину», сідає на землю спиною до стіни, лягає, спить.
+		Wall = World->SpawnActor<AStaticMeshActor>(Home + FVector(0.f, 200.f, 125.f), FRotator::ZeroRotator);
+		Wall->SetMobility(EComponentMobility::Movable);
+		Wall->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Wall->SetActorScale3D(FVector(3.f, 0.2f, 2.5f)); // 300 см уздовж X, 20 см завтовшки, 250 см заввишки
+		Wall->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Wall->GetStaticMeshComponent()->SetCollisionResponseToAllChannels(ECR_Block);
+		if (TestTrue(TEXT("Sequence again by a wall"), Client->StartDrunkSequence()))
+		{
+			TestTrue(TEXT("Rests by the wall"), Client->IsSittingByWall());
+			const FVector WallSit = Client->GetBenchSitPoint();
+			TestTrue(TEXT("Sits with the back 40 cm from the wall"), FMath::Abs(WallSit.Y - (Home.Y + 190.f - 40.f)) < 5.f);
+			TestTrue(TEXT("Walks to the wall"), RunUntil(EYosypDrunkPhase::ToBench, 10.f));
+			TestTrue(TEXT("Says he'll have a rest"), Client->GetSpeech().ToString().Contains(TEXT("перепочину")));
+			TestTrue(TEXT("Sits down on the ground"), RunUntil(EYosypDrunkPhase::SitDown, 20.f));
+			TestEqual(TEXT("Wall sit-down animation"), Client->GetCurrentAnim(), EYosypClientAnim::WallSitDown);
+			TestTrue(TEXT("Back to the wall"), FMath::Abs(FRotator::NormalizeAxis(Client->GetActorRotation().Yaw + 90.f)) < 2.f);
+			TestTrue(TEXT("Sleeps by the wall"), RunUntil(EYosypDrunkPhase::Sleep, 30.f) && Client->GetCurrentAnim() == EYosypClientAnim::WallSleep);
+			TestTrue(TEXT("Gets up from the ground"), RunUntil(EYosypDrunkPhase::GetUp, 400.f) && Client->GetCurrentAnim() == EYosypClientAnim::WallGetUp);
+			TestTrue(TEXT("Walks home from the wall"), RunUntil(EYosypDrunkPhase::None, 30.f));
+			TestTrue(TEXT("Home again"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
+		}
+	}
+	if (Wall)
+	{
+		Wall->Destroy();
 	}
 	if (Client)
 	{
@@ -256,11 +285,71 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClientMapSpotsTest, "BetterCallYosyp.Orders.ClientMapSpots",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// На справжній карті: Колян після самогону знаходить стіну, біля якої сяде (лавки біля нього немає), а Михайло й Колян
+// після перцівки біжать до свого колодязя (scripts/place_water_wells.py).
+bool FYosypClientMapSpotsTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = YosypClientCharacterTest::GetClientCharacterTestWorld();
+	UYosypTimeSubsystem* Time = World ? UYosypTimeSubsystem::Get(World) : nullptr;
+	if (!TestNotNull(TEXT("Game world"), World) || !TestNotNull(TEXT("Time"), Time))
+	{
+		return false;
+	}
+	const float SavedHour = Time->GetHour();
+	struct FCase { const TCHAR* Id; float Hour; };
+	for (const FCase& Case : { FCase{ TEXT("Mykhailo"), 8.f }, FCase{ TEXT("Kolyan"), 19.f } })
+	{
+		AYosypClient* Client = nullptr;
+		for (TActorIterator<AYosypClient> It(World); It; ++It)
+		{
+			if (It->GetClientId() == Case.Id)
+			{
+				Client = *It;
+			}
+		}
+		if (!Client || !Client->HasCharacter())
+		{
+			AddWarning(FString::Printf(TEXT("Client %s with a character is not on the map: skipped"), Case.Id));
+			continue;
+		}
+		Time->SetHour(Case.Hour);
+		Client->Tick(0.1f);
+		if (!TestTrue(FString::Printf(TEXT("%s is present"), Case.Id), Client->IsPresent()))
+		{
+			continue;
+		}
+		const FVector Home = Client->GetActorLocation();
+		if (FCString::Strcmp(Case.Id, TEXT("Kolyan")) == 0 && TestTrue(TEXT("Kolyan gets drunk"), Client->StartDrunkSequence()))
+		{
+			TestTrue(TEXT("Kolyan rests by a wall"), Client->IsSittingByWall());
+			Client->StopDrunkSequence();
+		}
+		if (TestTrue(FString::Printf(TEXT("%s takes pertsivka"), Case.Id), Client->StartFireSequence()))
+		{
+			for (float Elapsed = 0.f; Elapsed < 20.f && Client->GetFirePhase() != EYosypFirePhase::ToWater; Elapsed += 0.1f)
+			{
+				Client->Tick(0.1f);
+			}
+			const AActor* Water = Client->GetWaterTarget();
+			// свій колодязь стоїть за 4–8 м від місця клієнта
+			TestTrue(FString::Printf(TEXT("%s runs to its well"), Case.Id), Water && Water->ActorHasTag(TEXT("YosypWater"))
+				&& FVector::Dist2D(Water->GetActorLocation(), Home) < 900.f && Client->GetFirePhase() == EYosypFirePhase::ToWater);
+			Client->StopFireSequence();
+		}
+		TestTrue(FString::Printf(TEXT("%s back home"), Case.Id), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
+	}
+	Time->SetHour(SavedHour);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClientPertsivkaTest, "BetterCallYosyp.Orders.ClientPertsivka",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
 // Перцівка: справжній дід Михайло закипає, видихає вогонь (оглушує поліцейського попереду й відкидає Йосипа, обсмалює
-// вуса), бігає з палаючою головою, бачить діжку з водою (куб з тегом YosypWater), пірнає, стоїть мокрий і йде на місце.
+// вуса), бігає з палаючою головою, тоді біжить до колодязя за 30 м (куб з тегом YosypWater), пірнає, стоїть мокрий і йде на місце.
 // Потім без діжки: вогонь гасне сам за PanicMaxSeconds.
 bool FYosypClientPertsivkaTest::RunTest(const FString& Parameters)
 {
@@ -277,7 +366,7 @@ bool FYosypClientPertsivkaTest::RunTest(const FString& Parameters)
 
 	// Далеко внизу, де немає карти: клієнт дивиться по +X; діжка 60×60×80 см — за 5–6 м убік.
 	const FVector Home = SavedPlayer + FVector(0.f, 0.f, -90000.f);
-	AStaticMeshActor* Barrel = World->SpawnActor<AStaticMeshActor>(Home + FVector(500.f, 300.f, 40.f), FRotator::ZeroRotator);
+	AStaticMeshActor* Barrel = World->SpawnActor<AStaticMeshActor>(Home + FVector(2500.f, 1600.f, 40.f), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("Barrel"), Barrel))
 	{
 		Time->SetHour(SavedHour);
@@ -330,8 +419,9 @@ bool FYosypClientPertsivkaTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Head is on fire"), Client->GetDrinkEffect()->GetVisibleParticles() > 0);
 		Client->ReceivePunch(Player);
 		TestFalse(TEXT("Burning client ignores punches"), Client->IsAggressive());
-		TestTrue(TEXT("Sees the barrel"), RunUntil(EYosypFirePhase::ToWater, 10.f) && Client->GetWaterTarget() == Barrel);
-		TestTrue(TEXT("Dunks the head"), RunUntil(EYosypFirePhase::Dunk, 15.f));
+		TestFalse(TEXT("Runs around first"), RunUntil(EYosypFirePhase::ToWater, 3.f));
+		TestTrue(TEXT("Heads for the well 30 m away"), RunUntil(EYosypFirePhase::ToWater, 3.f) && Client->GetWaterTarget() == Barrel);
+		TestTrue(TEXT("Dunks the head"), RunUntil(EYosypFirePhase::Dunk, 40.f));
 		const float FromBarrel = FVector::Dist2D(Client->GetActorLocation(), Barrel->GetActorLocation());
 		TestTrue(TEXT("Stands by the barrel"), FMath::Abs(FromBarrel - 60.f) < 5.f);
 		TestEqual(TEXT("Dunk animation"), Client->GetCurrentAnim(), EYosypClientAnim::Dunk);
@@ -339,7 +429,7 @@ bool FYosypClientPertsivkaTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Face washed"), Client->GetFaceTint().Equals(FLinearColor::White));
 		TestTrue(TEXT("Walks back"), RunUntil(EYosypFirePhase::Return, 25.f) && Client->GetCurrentAnim() == EYosypClientAnim::Walk);
 		TestEqual(TEXT("Moustache stays singed"), Client->GetSootAmount(), 1.f);
-		TestTrue(TEXT("Back home"), RunUntil(EYosypFirePhase::None, 40.f));
+		TestTrue(TEXT("Back home"), RunUntil(EYosypFirePhase::None, 80.f));
 		TestTrue(TEXT("On its spot"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
 		Client->Tick(0.1f);
 		TestEqual(TEXT("Idle again"), Client->GetCurrentAnim(), EYosypClientAnim::Idle);
@@ -351,7 +441,7 @@ bool FYosypClientPertsivkaTest::RunTest(const FString& Parameters)
 		if (TestTrue(TEXT("Sequence again without water"), Client->StartFireSequence()))
 		{
 			TestTrue(TEXT("Panics"), RunUntil(EYosypFirePhase::Panic, 10.f));
-			TestTrue(TEXT("Fire goes out by itself"), RunUntil(EYosypFirePhase::Return, 40.f));
+			TestTrue(TEXT("Fire goes out by itself"), RunUntil(EYosypFirePhase::Return, 70.f));
 			TestTrue(TEXT("Comes home"), RunUntil(EYosypFirePhase::None, 40.f));
 			TestTrue(TEXT("On its spot again"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
 		}

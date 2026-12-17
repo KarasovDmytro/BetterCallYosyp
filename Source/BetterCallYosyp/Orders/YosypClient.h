@@ -53,6 +53,12 @@ enum class EYosypClientAnim : uint8
 	Dunk,
 	/** Іде назад на своє місце (WalkAnim). */
 	Walk,
+	/** «Синька» біля стіни (немає лавки): ті самі етапи, що SitDown…GetUp, але на землі спиною до стіни. */
+	WallSitDown,
+	WallSit,
+	WallLieDown,
+	WallSleep,
+	WallGetUp,
 	Count UMETA(Hidden)
 };
 
@@ -117,12 +123,15 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYosypClientBoughtSignature, AYos
  * «Синька» від самогону (якщо в персонажа є WoozyAnim): клієнт поступово синіє, каже «Фух, щось мені вчунок поганенько
  * стало…», задкує до лавки позаду (шукає її трасуванням: поверхня BenchMinHeight…BenchMaxHeight у межах
  * BenchSearchDistance за спиною), сідає, куняє, лягає й спить SamogonSleepSeconds, тоді встає й вертається на місце.
- * Без лавки просто похитується. Поки це триває, торгу й бійки немає.
+ * Без лавки — каже «Фух… піду я перепочину», іде до найближчої стіни (у межах WallSearchDistance), сідає на землю
+ * спиною до неї, куняє, лягає вздовж стіни й спить, як на лавці. Ні лавки, ні стіни — похитується на місці.
+ * Поки це триває, торгу й бійки немає.
  *
  * Перцівка (якщо в персонажа є Boil/FireBreath/PanicRun/Dunk/WalkAnim, Orders/YosypClientFire.cpp): «самовар»
  * (обличчя червоніє від шиї до маківки, пара, кашкет злітає), вогонь з рота (оглушує поліцію в конусі попереду,
- * відкидає Йосипа, обсмалює вуса — сажа до кінця дня), біг із палаючою головою вулицею, поки не побачить діжку з водою
- * (актор з тегом YosypWater у межах WaterSearchRadius), пірнає, стоїть мокрий, іде на місце. Палаюча голова теж
+ * відкидає Йосипа, обсмалює вуса — сажа до кінця дня), PanicMinSeconds бігає наосліп біля свого місця, тоді біжить
+ * до найближчого колодязя (актор з тегом YosypWater у межах WaterSearchRadius; NavMesh, якщо є), пірнає головою,
+ * стоїть мокрий, іде на місце. Палаюча голова теж
  * обпалює тих, хто поруч. Без води за PanicMaxSeconds вогонь гасне сам.
  */
 UCLASS()
@@ -223,6 +232,10 @@ public:
 
 	/** Знайшов лавку для «синьки» (інакше хитається на місці). */
 	bool HasBench() const { return bBenchFound; }
+
+	/** Немає лавки, але знайшов стіну, біля якої сяде на землю. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	bool IsSittingByWall() const { return bWallSeat; }
 
 	/** Куди сяде (таз над лавкою) — для тестів. */
 	FVector GetBenchSitPoint() const { return SitPoint; }
@@ -346,6 +359,21 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
 	float LieFeetRoom = 65.f;
 
+	/** Без лавки: що каже, коли йде до стіни відпочити. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	FText WallSpeech;
+
+	/** Як далеко від свого місця шукати стіну, біля якої сісти, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
+	float WallSearchDistance = 600.f;
+
+	/** Домовленості з анімаціями біля стіни (drunk_sleep_anims.py: WALL_STEP, WALL_GAP), см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float WallStepForward = 50.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float WallSitGap = 40.f;
+
 	/** Перцівка: що каже, коли закипає; коли голова горить; мокрий. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
 	FText BoilSpeech;
@@ -383,18 +411,18 @@ protected:
 
 	/** Скільки секунд бігає наосліп, перш ніж почати шукати воду, і коли вогонь гасне сам, с. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "0"))
-	float PanicMinSeconds = 2.5f;
+	float PanicMinSeconds = 4.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "1"))
-	float PanicMaxSeconds = 30.f;
+	float PanicMaxSeconds = 60.f;
 
 	/** Як далеко від свого місця бігає, см. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "100"))
 	float PanicLeash = 900.f;
 
-	/** У якому радіусі помічає діжку з водою (актор з тегом YosypWater), см. */
+	/** У якому радіусі шукає колодязь чи діжку (актор з тегом YosypWater), см. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "0"))
-	float WaterSearchRadius = 1500.f;
+	float WaterSearchRadius = 8000.f;
 
 	/** Від краю діжки до точки актора, коли пірнає (fire_anims.py: DUNK_GAP), см. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
@@ -440,6 +468,10 @@ private:
 	float GetAnimLength(EYosypClientAnim Anim, float Fallback) const;
 	/** Знайти лавку за спиною (від RestYaw); заповнює SitPoint, StandPoint, BenchSeatOffset. */
 	bool FindBench();
+	/** Знайти стіну поруч зі своїм місцем (з місцем уздовж неї, щоб лягти); заповнює SitPoint, StandPoint, SeatYaw. */
+	bool FindWall();
+	/** Анімація етапу на лавці або (bWallSeat) її варіант біля стіни. */
+	EYosypClientAnim SeatAnim(EYosypClientAnim BenchAnim) const;
 	void SetDrunkPhase(EYosypDrunkPhase Phase);
 	void TickDrunk(float DeltaSeconds);
 	/** Перервати «синьку» (пішов додому): назад на місце, звичайне обличчя. */
@@ -461,6 +493,8 @@ private:
 	bool IsPathFree(const FVector& From, const FVector& To) const;
 	/** Найближча вода в межах WaterSearchRadius; заповнює WaterActor і WaterStandPoint. */
 	bool FindWater();
+	/** Наступна точка шляху до колодязя (NavMesh або напряму). */
+	FVector GetWaterWaypoint() const;
 	/** Обпалити поліцію (Scorch) і відкинути Йосипа в конусі (HalfAngle 180 — навколо). */
 	void BurnAround(const FVector& Forward, float Range, float HalfAngle);
 	/** Голова персонажа (кістка head) у просторі актора; Scale — зріст / 165 см. */
@@ -486,6 +520,9 @@ private:
 	/** 0…1: наскільки посинів. */
 	float BlueAmount = 0.f;
 	bool bBenchFound = false;
+	bool bWallSeat = false;
+	/** Куди дивиться, сидячи біля стіни (спиною до неї). */
+	float SeatYaw = 0.f;
 	FVector HomeLocation = FVector::ZeroVector;
 	FVector SitPoint = FVector::ZeroVector;
 	FVector StandPoint = FVector::ZeroVector;
@@ -521,6 +558,9 @@ private:
 	FVector WaterStandPoint = FVector::ZeroVector;
 	FVector WaterCenter = FVector::ZeroVector;
 	TWeakObjectPtr<AActor> WaterActor;
+	/** Шлях до колодязя (точки NavMesh; без нього — одна точка) і поточна точка. */
+	TArray<FVector> WaterPath;
+	int32 WaterPathIndex = 0;
 	/** Кого вже обпалило й коли знову можна (с, час світу). */
 	TMap<TWeakObjectPtr<AActor>, float> BurnCooldowns;
 

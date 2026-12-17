@@ -4,7 +4,7 @@ Source files (produced by Art/Characters/Mykhailo/bake_rig_export_fbx.py):
   Art/Characters/Mykhailo/SK_Mykhailo.fbx         mesh + UE5 Mannequin-named skeleton (root + 22 bones + cap), 165 cm
   Art/Characters/Mykhailo/T_Mykhailo_BaseColor.png  1024x1024 baked atlas
   Art/Characters/Mykhailo/SM_Mykhailo_Cane.glb    walking stick, pivot at the grip, Z along the stick (hand prop on hand_r)
-  Art/Characters/Mykhailo/A_Mykhailo_<Name>.fbx   animations (skeleton only, in place): Idle, Talk, Angry, Attack, Hit, Hopak; pertsivka: Boil, FireBreath, PanicRun, Dunk, Walk
+  Art/Characters/Mykhailo/A_Mykhailo_<Name>.fbx   animations (skeleton only, in place): Idle, Talk, Angry, Attack, Hit, Hopak; pertsivka: Boil, FireBreath, PanicRun, Dunk, Walk; by a wall: WallSitDown, WallSit, WallLieDown, WallSleep, WallGetUp
 
 Creates or refreshes:
   /Game/Characters/Mykhailo/SK_Mykhailo             Skeletal Mesh (+ SK_Mykhailo_Skeleton, SK_Mykhailo_PhysicsAsset)
@@ -44,7 +44,7 @@ FBX = os.path.join(src_dir, "SK_%s.fbx" % NAME)
 PNG = os.path.join(src_dir, "T_%s_BaseColor.png" % NAME)
 CANE = os.path.join(src_dir, "SM_%s_Cane.glb" % NAME)
 ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak", "Woozy", "SitDown", "Sit", "LieDown", "Sleep", "GetUp", "Shuffle",
-         "Boil", "FireBreath", "PanicRun", "Dunk", "Walk")
+         "Boil", "FireBreath", "PanicRun", "Dunk", "Walk", "WallSitDown", "WallSit", "WallLieDown", "WallSleep", "WallGetUp")
 ANIM_FILES = [os.path.join(src_dir, "A_%s_%s.fbx" % (NAME, a)) for a in ANIMS]
 
 
@@ -268,9 +268,13 @@ def make_material(asset_name, face, hair=False):
         pre_z = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -450, 900)
         pre_z.set_editor_property("b", True)
         _link(pre_pos, "", pre_z, "")
+        # PreSkinnedPosition є лише у вершинному шейдері: у піксельний — через інтерполятор, інакше матеріал не
+        # компілюється й голова сіра (стандартний матеріал рушія).
+        pre_z_px = mel.create_material_expression(mat, unreal.MaterialExpressionVertexInterpolator, -400, 950)
+        _link(pre_z, "", pre_z_px, "")
         below = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -350, 700)
         _link(heat_level, "", below, "A")
-        _link(pre_z, "", below, "B")
+        _link(pre_z_px, "", below, "B")
         soft = mel.create_material_expression(mat, unreal.MaterialExpressionDivide, -250, 700)
         soft.set_editor_property("const_b", 4.0)
         _link(below, "", soft, "A")
