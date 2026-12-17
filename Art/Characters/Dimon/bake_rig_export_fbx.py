@@ -134,10 +134,31 @@ def add_details(m):
         return out
     white = (0.93, 0.93, 0.92)
     if nm == "jacket":
-        # олімпійка: блискавка застебнута знизу до грудей, вище — клин білої футболки; темна резинка внизу;
-        # лампаси по зовнішньому боці рукавів (уздовж руки в A-позі) і вздовж бокових швів
+        # різнокольоровий ретро-костюм 90-х (лінійні кольори для насиченого sRGB): королівський синій верх,
+        # червона V-смуга з золотим кантом, бірюзовий низ; на рукавах червона вставка й бірюзове передпліччя
         X1 = 1.0 / K
         xs, zs = _math(nt, "MULTIPLY", ax, X1), _math(nt, "MULTIPLY", z, X1)       # координати креслення
+        royal = (0.018, 0.065, 0.38)
+        crimson = (0.58, 0.020, 0.025)
+        teal = (0.012, 0.28, 0.27)
+        gold = (0.82, 0.52, 0.02)
+        cuff_c = (0.010, 0.016, 0.065)
+        col = _mix(nt, col, royal, _math(nt, "GREATER_THAN", zs, -10.0))
+        torso_mask = _math(nt, "LESS_THAN", xs, 0.238)
+        chev_z = _math(nt, "ADD", 1.12, _math(nt, "MULTIPLY", xs, 0.80))
+        dz_chev = _math(nt, "SUBTRACT", zs, chev_z)
+        col = _mix(nt, col, teal, _math(nt, "MULTIPLY", torso_mask, _math(nt, "LESS_THAN", dz_chev, 0.0)))
+        col = _mix(nt, col, crimson, _math(nt, "MULTIPLY", torso_mask, _band(nt, dz_chev, 0.0, 0.095)))
+        piping = _math(nt, "MAXIMUM", _band(nt, dz_chev, -0.004, 0.005), _band(nt, dz_chev, 0.088, 0.097))
+        col = _mix(nt, col, gold, _math(nt, "MULTIPLY", torso_mask, piping))
+        ca, sa = math.cos(math.radians(38.0)), math.sin(math.radians(38.0))
+        along = _math(nt, "ADD", _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", xs, 0.235), sa), _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", zs, 1.40), -ca))
+        sleeve_mask = _math(nt, "GREATER_THAN", xs, 0.235)
+        col = _mix(nt, col, crimson, _math(nt, "MULTIPLY", sleeve_mask, _band(nt, along, 0.200, 0.300)))
+        sleeve_piping = _math(nt, "MAXIMUM", _band(nt, along, 0.195, 0.205), _band(nt, along, 0.295, 0.305))
+        col = _mix(nt, col, gold, _math(nt, "MULTIPLY", sleeve_mask, sleeve_piping))
+        col = _mix(nt, col, teal, _math(nt, "MULTIPLY", sleeve_mask, _band(nt, along, 0.300, 0.560)))
+        # клин білої футболки, блискавка, резинка знизу
         opn = _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", zs, 1.22), 0.30)
         chest = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", _band(nt, zs, 1.22, 1.50), front), _math(nt, "LESS_THAN", xs, 0.12))
         tee = _math(nt, "MULTIPLY", chest, _math(nt, "LESS_THAN", xs, opn))
@@ -146,31 +167,42 @@ def add_details(m):
         col = _mix(nt, col, (0.70, 0.70, 0.72), zip_edge)
         zip_low = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", _band(nt, zs, 0.80, 1.22), front), _math(nt, "LESS_THAN", xs, 0.003))
         col = _mix(nt, col, (0.70, 0.70, 0.72), zip_low)
-        col = _mix(nt, col, (0.06, 0.08, 0.20), _math(nt, "MULTIPLY", _band(nt, zs, 0.795, 0.830), _math(nt, "LESS_THAN", xs, 0.23)))
-        ca, sa = math.cos(math.radians(38.0)), math.sin(math.radians(38.0))
+        col = _mix(nt, col, cuff_c, _math(nt, "MULTIPLY", _band(nt, zs, 0.795, 0.830), _math(nt, "LESS_THAN", xs, 0.23)))
+        # маленький білий 3-смуговий логотип на лівих грудях (x > 0)
+        x_s = _math(nt, "MULTIPLY", x, X1)
+        logo_l = _math(nt, "MULTIPLY", front, _math(nt, "GREATER_THAN", x_s, 0.0))
+        bar1 = _math(nt, "MULTIPLY", _band(nt, x_s, 0.072, 0.079), _band(nt, zs, 1.268, 1.280))
+        bar2 = _math(nt, "MULTIPLY", _band(nt, x_s, 0.083, 0.090), _band(nt, zs, 1.268, 1.290))
+        bar3 = _math(nt, "MULTIPLY", _band(nt, x_s, 0.094, 0.101), _band(nt, zs, 1.268, 1.300))
+        logo_bars = _math(nt, "MAXIMUM", bar1, _math(nt, "MAXIMUM", bar2, bar3))
+        col = _mix(nt, col, white, _math(nt, "MULTIPLY", logo_l, logo_bars))
+        # три білі лампаси по зовнішньому боці рукавів і вздовж бокових швів
         outer = _math(nt, "ADD", _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", xs, 0.235), ca), _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", zs, 1.40), sa))
         arm_side = _math(nt, "MULTIPLY", _math(nt, "GREATER_THAN", xs, 0.245), _math(nt, "GREATER_THAN", outer, 0.020))
         col = _mix(nt, col, white, _math(nt, "MULTIPLY", arm_side, lampas(_math(nt, "MULTIPLY", y, X1))))
-        # резинка на зап'ясті
-        along = _math(nt, "ADD", _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", xs, 0.235), sa), _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", zs, 1.40), -ca))
-        col = _mix(nt, col, (0.06, 0.08, 0.20), _math(nt, "MULTIPLY", _band(nt, along, 0.560, 0.592), _math(nt, "GREATER_THAN", xs, 0.245)))
-        # бокові шви олімпійки: ті самі три смужки від резинки до пахви
+        col = _mix(nt, col, cuff_c, _math(nt, "MULTIPLY", _band(nt, along, 0.560, 0.595), _math(nt, "GREATER_THAN", xs, 0.245)))
         side_seam = _math(nt, "MULTIPLY", _band(nt, zs, 0.83, 1.30), _band(nt, xs, 0.165, 0.245))
         col = _mix(nt, col, white, _math(nt, "MULTIPLY", side_seam, lampas(_math(nt, "MULTIPLY", y, X1))))
     elif nm == "pants":
-        # лампаси вздовж зовнішнього боку штанин (від пояса до низу), резинка на щиколотках
+        # глибокий темно-синій низ із бірюзовими й червоними кільцевими вставками на штанинах, три білі лампаси, резинки
         X1 = 1.0 / K
         xs, zs = _math(nt, "MULTIPLY", ax, X1), _math(nt, "MULTIPLY", z, X1)
+        col = _mix(nt, col, (0.012, 0.022, 0.08), _math(nt, "GREATER_THAN", zs, -10.0))
+        col = _mix(nt, col, (0.012, 0.28, 0.27), _math(nt, "MULTIPLY", _band(nt, zs, 0.55, 0.72), _math(nt, "GREATER_THAN", xs, 0.03)))
+        col = _mix(nt, col, (0.58, 0.020, 0.025), _math(nt, "MULTIPLY", _band(nt, zs, 0.44, 0.54), _math(nt, "GREATER_THAN", xs, 0.03)))
+        col = _mix(nt, col, (0.82, 0.52, 0.02), _math(nt, "MULTIPLY", _band(nt, zs, 0.538, 0.548), _math(nt, "GREATER_THAN", xs, 0.03)))
         col = _mix(nt, col, white, _math(nt, "MULTIPLY", _math(nt, "GREATER_THAN", xs, 0.150), lampas(_math(nt, "MULTIPLY", y, X1))))
-        col = _mix(nt, col, (0.06, 0.08, 0.20), _band(nt, zs, 0.10, 0.135))
+        col = _mix(nt, col, (0.010, 0.016, 0.065), _band(nt, zs, 0.10, 0.135))
     elif nm == "shoes":
-        # сіра підошва, темні шнурки згори, три сірі смужки на боках
+        # сіра підошва, темні шнурки згори, сині й червоні ретро-смужки на боках
         col = _mix(nt, col, (0.62, 0.62, 0.64), _band(nt, z, -1.0, 0.028))
         laces = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", _band(nt, z, 0.050, 0.095), front),
                       _math(nt, "LESS_THAN", _math(nt, "ABSOLUTE", _math(nt, "SUBTRACT", ax, 0.1382 * K)), 0.016))
         col = _mix(nt, col, (0.25, 0.25, 0.28), _math(nt, "MULTIPLY", laces, _stripes(nt, y, 2 * math.pi / 0.016, 0.45)))
-        side3 = _math(nt, "MULTIPLY", _math(nt, "GREATER_THAN", _math(nt, "ABSOLUTE", _math(nt, "SUBTRACT", ax, 0.1382 * K)), 0.040), _band(nt, z, 0.030, 0.075))
-        col = _mix(nt, col, (0.10, 0.16, 0.40), _math(nt, "MULTIPLY", side3, _stripes(nt, _math(nt, "ADD", y, _math(nt, "MULTIPLY", z, 0.8)), 2 * math.pi / 0.024, 0.30)))
+        side_area = _math(nt, "MULTIPLY", _math(nt, "GREATER_THAN", _math(nt, "ABSOLUTE", _math(nt, "SUBTRACT", ax, 0.1382 * K)), 0.040), _band(nt, z, 0.030, 0.075))
+        diag = _math(nt, "ADD", y, _math(nt, "MULTIPLY", z, 0.8))
+        col = _mix(nt, col, (0.018, 0.065, 0.38), _math(nt, "MULTIPLY", side_area, _stripes(nt, diag, 2 * math.pi / 0.024, 0.30)))
+        col = _mix(nt, col, (0.58, 0.020, 0.025), _math(nt, "MULTIPLY", side_area, _stripes(nt, _math(nt, "ADD", diag, 0.008), 2 * math.pi / 0.024, 0.18)))
     elif nm == "cap":
         # кепка задом наперед: білий логотип (кружок з літерою-смужкою) дивиться назад, шви клинців
         cth = _math(nt, "ARCTAN2", x, _math(nt, "MULTIPLY", y, -1.0))
@@ -182,12 +214,12 @@ def add_details(m):
     elif nm == "capvisor":
         col = _mix(nt, col, (0.30, 0.30, 0.32), _math(nt, "GREATER_THAN", _math(nt, "ABSOLUTE", _math(nt, "SINE", _math(nt, "MULTIPLY", y, 260.0))), 0.97))
     elif nm == "backpack":
-        # рюкзак: блискавки (дуга на корпусі, смужка на кишені), світла латка
+        # рюкзак по центру спини: блискавки (дуга на корпусі, смужка на кишені), світла латка
         X1 = 1.0 / K
         zs = _math(nt, "MULTIPLY", z, X1)
         col = _mix(nt, col, (0.25, 0.10, 0.05), _band(nt, zs, 1.285, 1.293))
         col = _mix(nt, col, (0.25, 0.10, 0.05), _band(nt, zs, 1.142, 1.148))
-        col = _mix(nt, col, (0.92, 0.88, 0.70), _blob(nt, x, y, z, 0.05 * K, 1.25 * K, 0.025, 0.018, front=False))
+        col = _mix(nt, col, (0.92, 0.88, 0.70), _blob(nt, x, y, z, 0.0, 1.25 * K, 0.025, 0.018, front=False))
     elif nm == "face":
         # русяве коротке волосся на потилиці й скронях з-під кепки, рум'янець, рідка щетина на підборідді
         hair_c = (0.50, 0.38, 0.23)
@@ -438,7 +470,7 @@ left = [v.index for v in obj.data.vertices if not any(g.weight > 1e-4 for g in v
 print("VERTEX_GROUPS", len(obj.vertex_groups), "вершин без ваг:", len(left))
 assert not left, "Є вершини без ваг"
 
-# ------------------------------------------------------------------ 5e. рюкзак на хребті
+# ------------------------------------------------------------------ 5e. рюкзак на хребті (симетричні лямки)
 for _g in obj.vertex_groups:
     _g.remove(_bag_v)
 obj.vertex_groups["spine_03"].add(_bag_v, 0.65, "REPLACE")
@@ -446,12 +478,19 @@ obj.vertex_groups["spine_02"].add(_bag_v, 0.35, "REPLACE")
 print("BACKPACK on spine_02/03: %d verts" % len(_bag_v))
 for _g in obj.vertex_groups:
     _g.remove(_strap_v)
-_top = [i for i in _strap_v if obj.data.vertices[i].co.z > 1.36 * K]
-_low = [i for i in _strap_v if obj.data.vertices[i].co.z <= 1.36 * K]
-obj.vertex_groups["spine_03"].add(_low, 1.0, "REPLACE")
-obj.vertex_groups["spine_03"].add(_top, 0.7, "REPLACE")
-obj.vertex_groups["clavicle_l"].add(_top, 0.3, "REPLACE")
-print("STRAP on spine_03/clavicle_l: %d verts" % len(_strap_v))
+_strap_low = [i for i in _strap_v if obj.data.vertices[i].co.z < 1.12 * K]
+_strap_mid = [i for i in _strap_v if 1.12 * K <= obj.data.vertices[i].co.z <= 1.35 * K]
+_strap_top_l = [i for i in _strap_v if obj.data.vertices[i].co.z > 1.35 * K and obj.data.vertices[i].co.x >= 0.0]
+_strap_top_r = [i for i in _strap_v if obj.data.vertices[i].co.z > 1.35 * K and obj.data.vertices[i].co.x < 0.0]
+obj.vertex_groups["spine_03"].add(_strap_low, 0.65, "REPLACE")
+obj.vertex_groups["spine_02"].add(_strap_low, 0.35, "REPLACE")
+obj.vertex_groups["spine_03"].add(_strap_mid, 1.0, "REPLACE")
+obj.vertex_groups["spine_03"].add(_strap_top_l, 0.75, "REPLACE")
+obj.vertex_groups["clavicle_l"].add(_strap_top_l, 0.25, "REPLACE")
+obj.vertex_groups["spine_03"].add(_strap_top_r, 0.75, "REPLACE")
+obj.vertex_groups["clavicle_r"].add(_strap_top_r, 0.25, "REPLACE")
+print("STRAP on spine_02/03/clavicles: %d verts (low=%d mid=%d topL=%d topR=%d)"
+      % (len(_strap_v), len(_strap_low), len(_strap_mid), len(_strap_top_l), len(_strap_top_r)))
 
 # ------------------------------------------------------------------ 5a. кістка кепки (кришка самовара, перцівка)
 # Кепка (матеріали cap*) повністю на окремій кістці cap, дочірній head: анімація Boil (Shared/fire_anims.py) підкидає

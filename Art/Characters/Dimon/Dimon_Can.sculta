@@ -1,7 +1,7 @@
-# Банка енергетика Дімона (0.5 л): півот у хваті (середина кулака), вісь +Z — від хвату вздовж передпліччя назовні.
-# Кулак обхоплює банку біля дна (-Z, до зап'ястя); кришка з кільцем — назовні (+Z): нею Дімон підносить банку до рота.
-_body = cyl(0.033, 0.150, segs=20, z0=-0.070) | bevel(all, 0.004)
-_lid = cyl(0.028, 0.006, segs=20, z0=0.080)
-_tab = box(0.018, 0.026, 0.004, z0=0.086) | move(0, 0.008, 0)
-_band = cyl(0.0335, 0.050, segs=20, z0=0.000)
-SM_Dimon_Can = union([_body | mat("can", color=(0.10,0.55,0.20), metallic=0.6, roughness=0.35), _band | mat("label", color=(0.95,0.85,0.10), metallic=0.3, roughness=0.4), _lid | mat("steel", color=(0.75,0.76,0.78), metallic=0.9, roughness=0.3), _tab | mat("steel", color=(0.75,0.76,0.78), metallic=0.9, roughness=0.3)]) | smooth(angle=40)
+# Банка енергетика Дімона (0.5 л): півот у центрі хвату.
+# У AttachHandProp локальна +Z ставиться вздовж передпліччя (-Y коли рука вперед), тож після rot(-90, 0, 0) кришка дивиться в +Y -> угору (+Z).
+_body = cyl(0.033, 0.150, segs=20, z0=-0.075) | bevel(all, 0.004)
+_lid = cyl(0.028, 0.006, segs=20, z0=0.075)
+_tab = box(0.018, 0.026, 0.004, z0=0.081) | move(0, 0.008, 0)
+_band = cyl(0.0335, 0.055, segs=20, z0=-0.025)
+SM_Dimon_Can = union([_body | mat("can", color=(0.10,0.55,0.20), metallic=0.6, roughness=0.35), _band | mat("label", color=(0.95,0.85,0.10), metallic=0.3, roughness=0.4), _lid | mat("steel", color=(0.75,0.76,0.78), metallic=0.9, roughness=0.3), _tab | mat("steel", color=(0.75,0.76,0.78), metallic=0.9, roughness=0.3)]) | rot(-90, 0, 0) | move(0, 0, -0.015) | smooth(angle=40)

@@ -64,7 +64,7 @@ leg = [(-0.70, .048, .052), (-0.62, .050, .054), (-0.56, .056, .060), (-0.42, .0
 w("def leg(s, a) = %s | rot(0, a, 0) | move(s*%.3f, 0, %.3f)" % (loft(leg, 13, 14), HIP[0], HIP[1]))
 w('legR = fin(leg(1, -%.1f)) | mat("pants", color=_suit)' % LEG_TILT)
 w('legL = fin(leg(-1, %.1f)) | mat("pants", color=_suit)' % LEG_TILT)
-pelvis = [(0.76, .186, .140, -.002), (0.84, .192, .146, -.004), (0.92, .186, .146, -.006), (0.97, .180, .146, -.008)]
+pelvis = [(0.76, .180, .138, -.002), (0.84, .174, .136, -.006), (0.92, .168, .134, -.008), (0.97, .162, .132, -.008)]
 w('pelvis = fin(%s) | mat("pants", color=_suit)' % loft(pelvis, 6, 24))
 SHOE_X = HIP[0] + 0.76 * math.sin(math.radians(LEG_TILT))
 # кросівки: масивніші за черевики Степана, товста підошва (у текстурі), заокруглений носок
@@ -100,12 +100,36 @@ w("def hand(s, a) = (sphere(0.050, segs=14, rings=10) | scale(1.0, 0.60, 1.36) |
 w('handR = fin(hand(1, -%.0f)) | mat("skin", color=_skin)' % ARM_A)
 w('handL = fin(hand(-1, %.0f)) | mat("skin", color=_skin)' % ARM_A)
 
-# ------------------------------------------------------------------ рюкзак на лівому плечі: корпус на спині зліва, одна лямка
-w('backpack = fin(box(0.250, 0.120, 0.330, z0=0) | bevel(all, 0.040, segs=2) | rot(0, 0, 0) | move(0.050, 0.205, 1.000)'
-  '\n  | add(box(0.200, 0.050, 0.130, z0=0) | bevel(all, 0.022, segs=2) | move(0.050, 0.275, 1.030))) | mat("backpack", color=_bag, roughness=0.6)')
-strap = [(0.020, 0.150, 1.300), (0.120, 0.135, 1.400), (0.165, 0.040, 1.445), (0.175, -0.080, 1.400),
-         (0.165, -0.135, 1.300), (0.140, -0.150, 1.180), (0.110, -0.150, 1.080)]
-w('strap = fin(tube([%s], r=0.012)) | mat("backpack_strap", color=(0.12,0.12,0.13), roughness=0.6)' % ", ".join(P3(p) for p in strap))
+# ------------------------------------------------------------------ рюкзак на спині по центру: дві симетричні замкнені лямки
+w('backpack = fin(box(0.250, 0.115, 0.330, z0=0) | bevel(all, 0.038, segs=2) | move(0.0, 0.192, 1.000)'
+  '\n  | add(box(0.195, 0.048, 0.130, z0=0) | bevel(all, 0.020, segs=2) | move(0.0, 0.258, 1.030))) | mat("backpack", color=_bag, roughness=0.6)')
+_jz = np.array([c[0] for c in jacket])
+_jrx = P(_jz, [c[1] for c in jacket])
+_jry = P(_jz, [c[2] for c in jacket])
+_jcy = P(_jz, [c[3] for c in jacket])
+
+def _torso_y(x, z, side, pad=0.007):
+    rx_val = float(_jrx(z))
+    ry_val = float(_jry(z))
+    cy_val = float(_jcy(z))
+    q = max(0.0, 1.0 - (x / rx_val) ** 2)
+    return cy_val + side * (ry_val * math.sqrt(q) + pad)
+
+for _sname, _sx in (("strapL", 1.0), ("strapR", -1.0)):
+    _strap_pts = [
+        (_sx * 0.075, 0.165, 1.295),
+        (_sx * 0.132, _torso_y(0.132, 1.402, 1.0, 0.005), 1.402),
+        (_sx * 0.150, float(_jcy(1.448)) + 0.016, 1.454),
+        (_sx * 0.154, _torso_y(0.154, 1.405, -1.0, 0.005), 1.405),
+        (_sx * 0.150, _torso_y(0.150, 1.310, -1.0, 0.005), 1.310),
+        (_sx * 0.148, _torso_y(0.148, 1.200, -1.0, 0.005), 1.200),
+        (_sx * 0.160, _torso_y(0.160, 1.095, -1.0, 0.004), 1.095),
+        (_sx * 0.172, float(_jcy(1.045)) - 0.012, 1.045),
+        (_sx * 0.158, _torso_y(0.158, 1.038, 1.0, 0.004), 1.038),
+        (_sx * 0.098, 0.165, 1.035),
+    ]
+    w('%s = fin(tube([%s], r=0.015)) | mat("backpack_strap", color=(0.12,0.12,0.13), roughness=0.6)'
+      % (_sname, ", ".join(P3(p) for p in _strap_pts)))
 
 # ------------------------------------------------------------------ голова, обличчя: молоде вузьке обличчя (цільна пластилінова форма)
 hc = HEAD_C
@@ -164,7 +188,7 @@ D = os.path.dirname(os.path.abspath(__file__))
 names = ("legR legL pelvis shoeR shoeL torso collar hood neck sleeveR sleeveL handR handL head earR earL nose "
          "browR browL mouth fringe").split()
 # кепка — окремі шматки поверх цілої голови (не в union): у хрінівці й перцівці вона злітає, а під нею — голова з волоссям
-acc = "eyeR eyeL backpack strap cap capbutton visor".split()
+acc = "eyeR eyeL backpack strapL strapR cap capbutton visor".split()
 src = "\n".join(L) + "\n"
 open(os.path.join(D, "Dimon_parts.sculta"), "w", encoding="utf-8").write(src)
 merged = src + "SK_Dimon = union([" + ", ".join(names) + "]) | smooth(angle=50) | unwrap(angle=45, margin=0.01)\n" \
@@ -172,18 +196,18 @@ merged = src + "SK_Dimon = union([" + ", ".join(names) + "]) | smooth(angle=50) 
     + "\n".join("%s = %s | smooth(angle=50)" % (n, n) for n in acc) + "\n"
 open(os.path.join(D, "Dimon.sculta"), "w", encoding="utf-8").write(merged)
 
-# ------------------------------------------------------------------ банка енергетика: півот у хваті, вісь +Z уздовж руки (від кулака вниз)
+# ------------------------------------------------------------------ банка енергетика: півот у хваті, вертикальна в зігнутій руці (кришка уздовж +Y -> +Z після AttachHandProp)
 can = [
-    "# Банка енергетика Дімона (0.5 л): півот у хваті (середина кулака), вісь +Z — від хвату вздовж передпліччя назовні.",
-    "# Кулак обхоплює банку біля дна (-Z, до зап'ястя); кришка з кільцем — назовні (+Z): нею Дімон підносить банку до рота.",
-    "_body = cyl(0.033, 0.150, segs=20, z0=-0.070) | bevel(all, 0.004)",
-    "_lid = cyl(0.028, 0.006, segs=20, z0=0.080)",
-    "_tab = box(0.018, 0.026, 0.004, z0=0.086) | move(0, 0.008, 0)",
-    "_band = cyl(0.0335, 0.050, segs=20, z0=0.000)",
+    "# Банка енергетика Дімона (0.5 л): півот у центрі хвату.",
+    "# У AttachHandProp локальна +Z ставиться вздовж передпліччя (-Y коли рука вперед), тож після rot(-90, 0, 0) кришка дивиться в +Y -> угору (+Z).",
+    "_body = cyl(0.033, 0.150, segs=20, z0=-0.075) | bevel(all, 0.004)",
+    "_lid = cyl(0.028, 0.006, segs=20, z0=0.075)",
+    "_tab = box(0.018, 0.026, 0.004, z0=0.081) | move(0, 0.008, 0)",
+    "_band = cyl(0.0335, 0.055, segs=20, z0=-0.025)",
     'SM_Dimon_Can = union([_body | mat("can", color=(0.10,0.55,0.20), metallic=0.6, roughness=0.35), '
     '_band | mat("label", color=(0.95,0.85,0.10), metallic=0.3, roughness=0.4), '
     '_lid | mat("steel", color=(0.75,0.76,0.78), metallic=0.9, roughness=0.3), '
-    '_tab | mat("steel", color=(0.75,0.76,0.78), metallic=0.9, roughness=0.3)]) | smooth(angle=40)',
+    '_tab | mat("steel", color=(0.75,0.76,0.78), metallic=0.9, roughness=0.3)]) | rot(-90, 0, 0) | move(0, 0, -0.015) | smooth(angle=40)',
 ]
 open(os.path.join(D, "Dimon_Can.sculta"), "w", encoding="utf-8").write("\n".join(can) + "\n")
 print("K", round(K, 5), "HEAD_Z", round(HEAD_Z * K, 4), "SHOE_X", round(SHOE_X, 4), "EYE_Y", round(face_y(EYE_X, EYE_Z), 4), "written")
