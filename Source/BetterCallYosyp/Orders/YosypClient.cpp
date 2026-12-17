@@ -99,7 +99,7 @@ AYosypClient::AYosypClient()
 	HandProp->SetGenerateOverlapEvents(false);
 	HandProp->SetVisibility(false);
 
-	DrunkSpeech = LOCTEXT("DrunkSpeech", "Фух, щось мені вчунок поганенько стало…");
+	DrunkSpeech = LOCTEXT("DrunkSpeech", "Фух, щось мені, внучку, поганенько стало…");
 	BoilSpeech = LOCTEXT("BoilSpeech", "О-ох… пече… ПЕЧЕ-Е-Е!");
 	PanicSpeech = LOCTEXT("PanicSpeech", "Води! Води-и-и!");
 	WetSpeech = LOCTEXT("WetSpeech", "Фу-ух… Оце пробрало!");
@@ -749,12 +749,16 @@ FText AYosypClient::GetSpeech() const
 	default:
 		break;
 	}
+	// Свої репліки клієнта з Data/Clients.csv (Колян — не дід, «внучку» не каже).
+	const FYosypClientRow* Row = DrunkPhase != EYosypDrunkPhase::None ? UYosypDataLibrary::FindClient(ClientId) : nullptr;
+	const FText& Drunk = Row && !Row->DrunkSpeech.IsEmpty() ? Row->DrunkSpeech : DrunkSpeech;
+	const FText& Rest = Row && !Row->RestSpeech.IsEmpty() ? Row->RestSpeech : WallSpeech;
 	switch (DrunkPhase)
 	{
 	case EYosypDrunkPhase::Woozy:
-		return DrunkSpeech;
+		return Drunk;
 	case EYosypDrunkPhase::ToBench:
-		return bWallSeat ? WallSpeech : DrunkSpeech;
+		return bWallSeat ? Rest : Drunk;
 	case EYosypDrunkPhase::Sleep:
 		return LOCTEXT("Snore", "Хр-р-р… пс-с-с…");
 	default:
@@ -772,17 +776,33 @@ bool AYosypClient::StartDrunkSequence()
 	OneShotLeft = 0.f;
 	const bool bCanSit = HasAnim(EYosypClientAnim::SitDown) && HasAnim(EYosypClientAnim::Sit) && HasAnim(EYosypClientAnim::LieDown)
 		&& HasAnim(EYosypClientAnim::Sleep) && HasAnim(EYosypClientAnim::GetUp);
-	const bool bCanSitByWall = HasAnim(EYosypClientAnim::WallSitDown) && HasAnim(EYosypClientAnim::WallSit)
+	bool bCanSitByWall = HasAnim(EYosypClientAnim::WallSitDown) && HasAnim(EYosypClientAnim::WallSit)
 		&& HasAnim(EYosypClientAnim::WallLieDown) && HasAnim(EYosypClientAnim::WallSleep) && HasAnim(EYosypClientAnim::WallGetUp);
+	const FYosypClientRow* Row = UYosypDataLibrary::FindClient(ClientId);
+	const bool bGroundOnly = Row && Row->RestSpot == EYosypRestSpot::Ground;
 	bWallSeat = false;
-	bBenchFound = bCanSit && FindBench();
-	if (!bBenchFound && bCanSitByWall && FindWall())
+	bBenchFound = bCanSit && !bGroundOnly && FindBench();
+	if (!bBenchFound && bCanSitByWall)
 	{
-		bWallSeat = true;
-		bBenchFound = true; // далі — ті самі етапи, лише анімації біля стіни
+		if (!FindWall())
+		{
+			if (!bGroundOnly)
+			{
+				bCanSitByWall = false;
+			}
+			else
+			{
+				SetupGroundRest(); // стіни немає — сідає просто на землю
+			}
+		}
+		if (bCanSitByWall)
+		{
+			bWallSeat = true;
+			bBenchFound = true; // далі — ті самі етапи, лише анімації на землі
+		}
 	}
 	UE_LOG(LogYosyp, Log, TEXT("%s: samohon, %s"), *ClientId.ToString(),
-		bWallSeat ? TEXT("going to rest by a wall") : (bBenchFound ? TEXT("going to sleep on a bench") : TEXT("nowhere to sit, sways in place")));
+		bWallSeat ? TEXT("going to rest on the ground") : (bBenchFound ? TEXT("going to sleep on a bench") : TEXT("nowhere to sit, sways in place")));
 	BlueAmount = 0.f;
 	SetDrunkPhase(EYosypDrunkPhase::Woozy);
 	return true;
@@ -937,6 +957,15 @@ bool AYosypClient::FindWall()
 	}
 	BenchSeatOffset = 0.f; // земля
 	return bFound;
+}
+
+void AYosypClient::SetupGroundRest()
+{
+	const FRotator Rest(0.f, RestYaw, 0.f);
+	StandPoint = HomeLocation;
+	SitPoint = HomeLocation - Rest.Vector() * WallStepForward;
+	SeatYaw = RestYaw;
+	BenchSeatOffset = 0.f;
 }
 
 EYosypClientAnim AYosypClient::SeatAnim(EYosypClientAnim BenchAnim) const

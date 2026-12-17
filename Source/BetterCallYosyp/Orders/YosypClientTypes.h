@@ -22,6 +22,16 @@ enum class EYosypTemper : uint8
 	HotTempered
 };
 
+/** Де анімований клієнт відпочиває від самогону (AYosypClient). */
+UENUM(BlueprintType)
+enum class EYosypRestSpot : uint8
+{
+	/** Лавка за спиною; немає — стіна поруч; немає й стіни — хитається на місці. */
+	Bench,
+	/** Лавок не визнає: на землі біля стіни, а без стіни — просто на землі, де стояв. */
+	Ground
+};
+
 /** Архетип клієнта: рядок Data/Clients.csv → /Game/Data/DT_Clients. Назва рядка — ID клієнта. */
 USTRUCT(BlueprintType)
 struct BETTERCALLYOSYP_API FYosypClientRow : public FTableRowBase
@@ -52,4 +62,15 @@ struct BETTERCALLYOSYP_API FYosypClientRow : public FTableRowBase
 	/** Опис розкладу з GDD 7.3, напр. «ввечері між рейсами». */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
 	FString Schedule;
+
+	/** Де відпочиває від самогону анімований клієнт. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	EYosypRestSpot RestSpot = EYosypRestSpot::Bench;
+
+	/** Власні репліки «синьки»: як посинів і коли йде відпочити. Порожні — загальні з AYosypClient. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	FText DrunkSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Client")
+	FText RestSpeech;
 };

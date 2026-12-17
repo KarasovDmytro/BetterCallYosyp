@@ -1,9 +1,9 @@
-Name,DisplayName,Budget,Favorite,Temper,Period,MinReputation,Schedule
-Mykhailo,Дід Михайло,Low,VodkaWithSalo,Calm,Morning,0,вранці
-Stepan,Степан,Medium,Khrinivka,Calm,Evening,10,ввечері між рейсами
-Valera,Валера,Medium,Pertsivka,HotTempered,Evening,25,після зміни
-Dimon,Дімон,Low,HoneyPepper,Calm,Night,10,вночі
-Nina,Тітка Ніна,Low,Khrinivka,Calm,Day,0,вдень
-Kolyan,Колян,High,VodkaWithSalo,HotTempered,Evening,40,ввечері
-Halyna,Галина Петрівна,Medium,Samohon,Calm,Day,0,вдень
-Arkadiy,Аркадій Семенович,High,HoneyPepper,Calm,Night,60,вночі
+Name,DisplayName,Budget,Favorite,Temper,Period,MinReputation,Schedule,RestSpot,DrunkSpeech,RestSpeech
+Mykhailo,Дід Михайло,Low,VodkaWithSalo,Calm,Morning,0,вранці,Bench,,
+Stepan,Степан,Medium,Khrinivka,Calm,Evening,10,ввечері між рейсами,Bench,,
+Valera,Валера,Medium,Pertsivka,HotTempered,Evening,25,після зміни,Bench,,
+Dimon,Дімон,Low,HoneyPepper,Calm,Night,10,вночі,Bench,,
+Nina,Тітка Ніна,Low,Khrinivka,Calm,Day,0,вдень,Bench,,
+Kolyan,Колян,High,VodkaWithSalo,HotTempered,Evening,40,ввечері,Ground,"Ух… шось мене розвезло, як трактор у багнюці…","Фух… піду я перепочину"
+Halyna,Галина Петрівна,Medium,Samohon,Calm,Day,0,вдень,Bench,,
+Arkadiy,Аркадій Семенович,High,HoneyPepper,Calm,Night,60,вночі,Bench,,
