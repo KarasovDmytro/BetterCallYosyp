@@ -18,6 +18,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "NavigationSystem.h"
 #include "Player/YosypHealthComponent.h"
 #include "Police/YosypPoliceSubsystem.h"
@@ -531,14 +532,16 @@ void AYosypPolice::TickPatrol(float DeltaSeconds)
 		PatrolIndex = (PatrolIndex + 1) % PatrolPoints.Num();
 		return;
 	}
-	if (FVector::Dist2D(Point->GetActorLocation(), GetActorLocation()) < 80.f)
+	// Дійшов: NavMesh зупиняє за радіус прийняття + радіус капсули (≈ 85 см) від точки, тож довіряємо його
+	// «вже на місці», а не лише власній відстані (раніше патрульний ставав за 87 см і чекав < 80 см вічно).
+	const bool bReached = FVector::Dist2D(Point->GetActorLocation(), GetActorLocation()) < PatrolArriveRadius
+		|| MoveTowards(Point->GetActorLocation(), DeltaSeconds);
+	if (bReached)
 	{
 		PatrolIndex = (PatrolIndex + 1) % PatrolPoints.Num();
 		PatrolWaitLeft = PoliceBalance(TEXT("PolicePatrolWaitSeconds"), 2.f);
 		bMovingWithNav = false;
-		return;
 	}
-	MoveTowards(Point->GetActorLocation(), DeltaSeconds);
 }
 
 void AYosypPolice::TickChase(float DeltaSeconds)
@@ -561,20 +564,33 @@ void AYosypPolice::TickChase(float DeltaSeconds)
 	}
 }
 
-void AYosypPolice::MoveTowards(const FVector& Destination, float DeltaSeconds)
+bool AYosypPolice::MoveTowards(const FVector& Destination, float DeltaSeconds)
 {
 	if (bUseNavigation)
 	{
 		if (AAIController* AI = Cast<AAIController>(GetController()))
 		{
 			// Ціль рухається, тож шлях оновлюємо щокадру; для кількох патрульних це дешево.
-			AI->MoveToLocation(Destination, 50.f, /*bStopOnOverlap*/ true, /*bUsePathfinding*/ true);
-			bMovingWithNav = true;
-			return;
+			const EPathFollowingRequestResult::Type Result =
+				AI->MoveToLocation(Destination, 50.f, /*bStopOnOverlap*/ true, /*bUsePathfinding*/ true);
+			if (Result == EPathFollowingRequestResult::AlreadyAtGoal)
+			{
+				bMovingWithNav = false;
+				return true;
+			}
+			if (Result == EPathFollowingRequestResult::RequestSuccessful)
+			{
+				bMovingWithNav = true;
+				return false;
+			}
+			// Шляху немає (точка поза NavMesh, сітку ще не збудовано) — іти напряму, а не стояти.
+			UE_CLOG(bMovingWithNav, LogYosyp, Verbose, TEXT("%s: no path to %s, moving directly"), *GetName(), *Destination.ToCompactString());
+			bMovingWithNav = false;
 		}
 	}
 	const FVector Direction = (Destination - GetActorLocation()).GetSafeNormal2D();
 	AddMovementInput(Direction, 1.f);
+	return false;
 }
 
 void AYosypPolice::FaceTowards(const FVector& Location, float DeltaSeconds)

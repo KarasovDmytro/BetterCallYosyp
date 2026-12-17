@@ -85,6 +85,15 @@ public:
 	/** Скільки ударів поспіль уже отримав (до оглушення — PoliceHitsToStun). */
 	int32 GetPunchesTaken() const { return PunchesTaken; }
 
+	/** Маршрут патрулювання (тести й діагностика). */
+	const TArray<TObjectPtr<AActor>>& GetPatrolPoints() const { return PatrolPoints; }
+
+	/** До якої точки маршруту йде зараз (індекс у PatrolPoints). */
+	int32 GetPatrolIndex() const { return PatrolPoints.Num() > 0 ? PatrolIndex % PatrolPoints.Num() : INDEX_NONE; }
+
+	/** Чи ходить через NavMesh (false — напряму). */
+	bool IsUsingNavigation() const { return bUseNavigation; }
+
 	/** Ударити дубинкою зараз, якщо Йосип поруч (для тіку й тестів). Повертає, чи влучив. */
 	bool TryAttack();
 
@@ -107,6 +116,10 @@ protected:
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Yosyp|Police")
 	TArray<TObjectPtr<AActor>> PatrolPoints;
 
+	/** Точка маршруту вважається досягнутою ближче за це (2D, см); з NavMesh — ще й коли навігація каже «вже на місці». */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Police", meta = (ClampMin = "10"))
+	float PatrolArriveRadius = 80.f;
+
 private:
 	void SetState(EYosypPoliceState NewState);
 	void UpdateColor();
@@ -117,7 +130,8 @@ private:
 	bool PlayPoliceAnim(EYosypPoliceAnim Anim, bool bLoop);
 	void TickPatrol(float DeltaSeconds);
 	void TickChase(float DeltaSeconds);
-	void MoveTowards(const FVector& Destination, float DeltaSeconds);
+	/** Іти до точки (NavMesh або напряму). true — уже на місці. */
+	bool MoveTowards(const FVector& Destination, float DeltaSeconds);
 	void FaceTowards(const FVector& Location, float DeltaSeconds);
 
 	EYosypPoliceState State = EYosypPoliceState::Patrol;
