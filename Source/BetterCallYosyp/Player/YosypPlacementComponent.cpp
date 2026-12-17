@@ -3,6 +3,7 @@
 #include "BetterCallYosyp.h"
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/YosypAudioSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -214,6 +215,10 @@ AYosypEquipmentBase* UYosypPlacementComponent::TryPlace()
 		return nullptr;
 	}
 	AYosypEquipmentBase* Equipment = SpawnEquipment(GetWorld(), EquipmentId, PlacementTransform);
+	if (Equipment)
+	{
+		UYosypAudioSettings::PlayAtLocation(this, TEXT("EquipmentPlace"), PlacementTransform.GetLocation());
+	}
 	UE_LOG(LogYosyp, Log, TEXT("Placed %s at %s"), *EquipmentId.ToString(), *PlacementTransform.GetLocation().ToString());
 	HeldEquipment = FindHeldEquipment();
 	bValid = false;
@@ -265,6 +270,7 @@ bool UYosypPlacementComponent::TryPickUp(AActor* Target)
 			Properties->NoteRemovedLevelEquipment(Equipment->GetFName());
 		}
 	}
+	UYosypAudioSettings::PlayAtLocation(this, TEXT("EquipmentPlace"), Equipment->GetActorLocation());
 	UE_LOG(LogYosyp, Log, TEXT("Picked up %s"), *Equipment->GetEquipmentId().ToString());
 	Equipment->Destroy();
 	return true;

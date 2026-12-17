@@ -1,6 +1,7 @@
 #include "Orders/YosypBargainComponent.h"
 
 #include "BetterCallYosyp.h"
+#include "Core/YosypAudioSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Economy/YosypWalletComponent.h"
 #include "Engine/World.h"
@@ -128,6 +129,7 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 			return EYosypBargainResult::None;
 		}
 		Wallet->AddMoney(Price);
+		UYosypAudioSettings::Play2D(this, TEXT("Cash"));
 
 		if (Order && Order->IsActive() && Reputation)
 		{
@@ -188,6 +190,7 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 	}
 	else
 	{
+		UYosypAudioSettings::Play2D(this, TEXT("Error"));
 		if (Order && Order->IsActive())
 		{
 			// Образився — замовлення зірвано.

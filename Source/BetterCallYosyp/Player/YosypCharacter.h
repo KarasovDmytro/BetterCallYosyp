@@ -39,6 +39,7 @@ public:
 
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void PawnClientRestart() override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Interaction")
 	UYosypInteractionComponent* GetInteractionComponent() const { return Interaction; }
@@ -204,6 +205,8 @@ private:
 	void HandleHealthDepleted(EYosypDamageSource Source);
 
 	float LastPunchTime = -1000.f;
+	float FootstepDistance = 65.f;
+	int32 LastFootstepIndex = -1;
 	bool bPauseMenuOpen = false;
 	bool bConfirmNewGame = false;
 	FText PauseMenuMessage;
