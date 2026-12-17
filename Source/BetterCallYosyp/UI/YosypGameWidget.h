@@ -25,6 +25,22 @@ struct FYosypUILine
 	int32 Size = 0; // 0 — розмір списку
 };
 
+/** Рядок списку на екрані телефону: піксельна іконка, заголовок, підрядок зліва й справа, смужка «скільки лишилось». */
+struct FYosypPhoneRow
+{
+	/** bottle, clock, check, box, star, jar (YosypUI::PixelIcon). */
+	FName Icon;
+	FText Title;
+	FText Left;
+	FText Right;
+	/** Правий підпис світлим на темному (терміново). */
+	bool bRightInverted = false;
+	/** Заповнені клітинки смужки з PhoneBarCells; < 0 — без смужки. */
+	int32 BarCells = -1;
+	/** Неактивний рядок — блідим чорнилом. */
+	bool bDim = false;
+};
+
 /**
  * Інтерфейс гри на UMG у стилі «смт-ретро» (плейтест 16.12.2026: текстовий HUD налазив сам на себе).
  * Увесь віджет збирається в C++ — без .uasset, тож зливається в git і перевіряється тестами.
@@ -102,6 +118,14 @@ private:
 
 	/** Перебудувати список рядків, якщо вміст змінився. */
 	void SetLines(UVerticalBox* Box, const TArray<FYosypUILine>& Lines, TArray<FString>& Cache, int32 Size, bool bMono, bool bWrap);
+	/** Піксельна іконка 8×8 (кожен піксель — 2×2) з плашок, без текстур. */
+	UWidget* MakePixelIcon(FName Icon, const FLinearColor& Color);
+	/** Сегментна смужка LCD: Filled з Total клітинок. */
+	UWidget* MakeSegmentBar(int32 Filled, int32 Total, const FLinearColor& Ink);
+	/** Клавіша телефону (декор). */
+	UWidget* MakePhoneKey(const FText& Label, const FText& Small, float Width, float Height, bool bLight);
+	/** Перебудувати рядки телефону, лише коли змінився вміст. */
+	void SetPhoneRows(const TArray<FYosypPhoneRow>& Rows);
 
 	AYosypCharacter* GetYosyp() const;
 
@@ -153,6 +177,11 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> PhoneTitle;
 	UPROPERTY() TObjectPtr<UVerticalBox> PhoneLines;
 	TArray<FString> PhoneCache;
+	UPROPERTY() TObjectPtr<UTextBlock> PhoneClock;
+	UPROPERTY() TObjectPtr<USizeBox> PhoneTitleIcon;
+	UPROPERTY() TArray<TObjectPtr<UBorder>> PhoneDots;
+	/** Сторінка, для якої намальовано іконку заголовка й крапки. */
+	int32 PhoneDrawnPage = 0;
 
 	// Торба (Tab)
 	UPROPERTY() TObjectPtr<UBorder> InventoryPanel;

@@ -91,6 +91,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Menu")
 	void ChoosePauseOption(int32 Option);
 
+	/** Цифрова клавіша 1–9: пункт меню паузи, ціна на торгу або слот торби. */
+	UFUNCTION(BlueprintCallable, Category = "Yosyp|Input")
+	void PressNumberKey(int32 Number);
+
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Camera")
 	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
 
@@ -167,15 +171,12 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> PunchAction;
 
-	/** Клавіші 1, 2, 3 — варіанти ціни на торгу. */
+	/**
+	 * Клавіші 1–9. У меню паузи — пункти меню, на торгу 1–3 — варіанти ціни,
+	 * у звичайній грі — слот торби з тим самим номером.
+	 */
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
-	TObjectPtr<UInputAction> BargainNeighborlyAction;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
-	TObjectPtr<UInputAction> BargainFairAction;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
-	TObjectPtr<UInputAction> BargainGreedyAction;
+	TArray<TObjectPtr<UInputAction>> NumberKeyActions;
 
 	/** R: повернути обладнання під час розстановки або забрати порожнє (F-07). */
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
@@ -184,18 +185,6 @@ protected:
 	/** Esc / P: меню паузи. */
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> PauseAction;
-
-	/** Клавіша 4: четвертий пункт меню паузи (1–3 — ті самі клавіші, що й торг). */
-	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
-	TObjectPtr<UInputAction> MenuOption4Action;
-
-	/** 5 у меню паузи: пропустити навчання (F-08). */
-	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
-	TObjectPtr<UInputAction> MenuOption5Action;
-
-	/** 6 у меню паузи: розділ «Налаштування». */
-	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
-	TObjectPtr<UInputAction> MenuOption6Action;
 
 private:
 	/** Створює відсутні Input Actions і Mapping Context з розкладкою GDD 4.3. */
@@ -211,13 +200,7 @@ private:
 	void ToggleInventory();
 	void SelectItem(const FInputActionValue& Value);
 	void TogglePhone();
-	void ChooseNeighborly();
-	void ChooseFair();
-	void ChooseGreedy();
 	void DoPunch();
-	void ChooseMenuOption4();
-	void ChooseMenuOption5();
-	void ChooseMenuOption6();
 	void DoRotateOrPickUp();
 
 	UFUNCTION()
