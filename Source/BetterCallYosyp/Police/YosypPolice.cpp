@@ -4,9 +4,11 @@
 #include "Animation/AnimSequence.h"
 #include "Animation/Skeleton.h"
 #include "BetterCallYosyp.h"
+#include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/YosypAudioSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -170,7 +172,7 @@ void AYosypPolice::LoadAnimations()
 {
 	const TSoftObjectPtr<UAnimSequence>* Sources[] = {
 		&CharacterArt.IdleAnim, &CharacterArt.WalkAnim, &CharacterArt.RunAnim,
-		&CharacterArt.AttackAnim, &CharacterArt.StunnedAnim, &CharacterArt.SuspiciousAnim };
+		&CharacterArt.AttackAnim, &CharacterArt.StunnedAnim, &CharacterArt.SuspiciousAnim, &CharacterArt.HitAnim };
 	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypPoliceAnim::Count), "one entry per EYosypPoliceAnim");
 
 	const USkeletalMesh* SkeletalMesh = GetMesh()->GetSkeletalMeshAsset();
@@ -213,7 +215,7 @@ void AYosypPolice::UpdateAnimation(float DeltaSeconds)
 		OneShotLeft -= DeltaSeconds;
 		if (OneShotLeft > 0.f && State == EYosypPoliceState::Chase)
 		{
-			return; // удар догравається; оглушення перериває його одразу
+			return; // удар чи «отримав удар» догравається; оглушення перериває його одразу
 		}
 	}
 
@@ -315,6 +317,7 @@ void AYosypPolice::SetState(EYosypPoliceState NewState)
 	}
 	bMovingWithNav = false;
 	UpdateColor();
+	SirenAudio = UYosypAudioSettings::SyncLoop(this, SirenAudio, TEXT("PoliceSirenLoop"), State == EYosypPoliceState::Chase);
 }
 
 void AYosypPolice::UpdateColor()
@@ -322,7 +325,11 @@ void AYosypPolice::UpdateColor()
 	if (FaceMaterial)
 	{
 		FLinearColor Face = FLinearColor::White; // патруль — звичайне обличчя
-		if (State == EYosypPoliceState::Chase)
+		if (HitFlashLeft > 0.f)
+		{
+			Face = FLinearColor(1.f, 0.25f, 0.2f); // щойно отримав удар
+		}
+		else if (State == EYosypPoliceState::Chase)
 		{
 			Face = FLinearColor(1.f, 0.45f, 0.4f); // почервонів від злості
 		}
@@ -364,6 +371,7 @@ void AYosypPolice::StartChase(APawn* Target)
 	{
 		UE_LOG(LogYosyp, Log, TEXT("%s starts a chase"), *GetName());
 		SetState(EYosypPoliceState::Chase);
+		UYosypAudioSettings::PlayAtLocation(this, TEXT("PoliceWhistle"), GetActorLocation());
 	}
 }
 
@@ -390,6 +398,7 @@ void AYosypPolice::ResetForNewDay()
 	PatrolIndex = 0;
 	PatrolWaitLeft = 0.f;
 	OneShotLeft = 0.f;
+	HitFlashLeft = 0.f;
 	TeleportTo(SpawnTransform.GetLocation(), SpawnTransform.Rotator());
 	SetState(EYosypPoliceState::Patrol);
 }
@@ -411,8 +420,17 @@ void AYosypPolice::ReceivePunch(APawn* Attacker)
 		const bool bWasChasing = State == EYosypPoliceState::Chase;
 		SetState(EYosypPoliceState::Stunned);
 		bChaseAfterStun = bWasChasing || bChaseAfterStun;
+		UYosypAudioSettings::PlayAtLocation(this, TEXT("PoliceStun"), GetActorLocation());
 		UE_LOG(LogYosyp, Log, TEXT("%s stunned"), *GetName());
 	}
+	else if (State != EYosypPoliceState::Stunned && PlayPoliceAnim(EYosypPoliceAnim::Hit, /*bLoop*/ false))
+	{
+		// Удар, що ще не оглушив: коротка реакція, потім погоня (ReportAssault нижче).
+		GetMesh()->SetPlayRate(1.f);
+		OneShotLeft = Anims[static_cast<int32>(EYosypPoliceAnim::Hit)]->GetPlayLength();
+	}
+	HitFlashLeft = 0.35f;
+	UpdateColor();
 
 	// Бити поліцію — завжди привід для погоні.
 	if (UYosypPoliceSubsystem* Police = UYosypPoliceSubsystem::Get(this))
@@ -438,6 +456,7 @@ bool AYosypPolice::TryAttack()
 	}
 	AttackCooldownLeft = PoliceBalance(TEXT("PoliceAttackInterval"), 1.f);
 	Health->ApplyDamage(FMath::RoundToInt(PoliceBalance(TEXT("PoliceHitDamage"), 25.f)), EYosypDamageSource::Police);
+	UYosypAudioSettings::PlayAtLocation(this, TEXT("PunchHit"), ChaseTarget->GetActorLocation());
 	if (PlayPoliceAnim(EYosypPoliceAnim::Attack, /*bLoop*/ false))
 	{
 		GetMesh()->SetPlayRate(1.f);
@@ -450,6 +469,14 @@ void AYosypPolice::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	AttackCooldownLeft = FMath::Max(0.f, AttackCooldownLeft - DeltaSeconds);
+	if (HitFlashLeft > 0.f)
+	{
+		HitFlashLeft -= DeltaSeconds;
+		if (HitFlashLeft <= 0.f)
+		{
+			UpdateColor(); // спалах від удару згас — колір за станом
+		}
+	}
 	bWatching = false; // TickPatrol поставить знову, якщо патрульний придивляється
 
 	switch (State)

@@ -83,9 +83,14 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> AttackAnim;
 
-	/** Оглушений (поліція); клієнт — отримав удар від Йосипа (грає один раз). */
+	/** Оглушений кількома ударами Йосипа (поліція, цикл, поки оглушений). */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> StunnedAnim;
+
+	/** Отримав удар від Йосипа (грає один раз): поліція — удар, що ще не оглушив; клієнт — будь-який удар.
+	 *  Порожньо — клієнт бере StunnedAnim, поліція нічого окремого не грає. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> HitAnim;
 
 	/** Придивляється (поліція при високій увазі). */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
@@ -102,6 +107,35 @@ struct FYosypCharacterArtEntry
 	/** Гопак — ефект горілки з салом у клієнта (цикл, поки триває ефект). */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> HopakAnim;
+
+	/** «Синька» від самогону (клієнт): хитається з рукою на лобі (цикл; і поки задкує до лавки). Без неї клієнт лише синіє. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> WoozyAnim;
+
+	/** Сідає на лавку (раз): починає стоячи на SitStepForward попереду точки актора, закінчує сидячи над нею. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> SitDownAnim;
+
+	/** Сидить на лавці, куняє (цикл). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> SitAnim;
+
+	/** Лягає на лавку на спину, головою вліво (раз). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> LieDownAnim;
+
+	/** Спить на лавці (цикл). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> SleepAnim;
+
+	/** Встає з лавки (раз): закінчує стоячи, як починається SitDownAnim. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> GetUpAnim;
+
+	/** Дрібні кроки назад, хитаючись (цикл): клієнт задкує до лавки; задом наперед — повертається на місце.
+	 *  Без неї задкує з WoozyAnim. Швидкість циклу — DrunkWalkSpeed у AYosypClient. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> ShuffleAnim;
 
 	/** Швидкість руху (см/с), під яку зроблено цикл ходьби: play rate = швидкість / це значення, щоб ступні не ковзали. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations", meta = (ClampMin = "1"))

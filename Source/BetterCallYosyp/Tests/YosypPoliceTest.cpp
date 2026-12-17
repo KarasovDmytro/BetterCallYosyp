@@ -150,6 +150,7 @@ bool FYosypPoliceTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Hidden sale accepted"), Player->GetBargain()->Choose(EYosypBargainOption::Fair), EYosypBargainResult::Accepted);
 	TestFalse(TEXT("Sale out of sight: no chase"), Police->IsChaseActive());
 
+	Mykhailo->StopDrunkSequence(); // після самогону анімований Михайло пішов би спати на лавку й не торгував би
 	Mykhailo->SetActorLocation(Base + FVector(800.f, 120.f, -100.f));
 	Mykhailo->ResetCooldown();
 	PlacePlayer(800.f, 0.f); // перед поліцейським

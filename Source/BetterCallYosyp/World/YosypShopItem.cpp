@@ -2,6 +2,7 @@
 
 #include "BetterCallYosyp.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/YosypAudioSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Economy/YosypWalletComponent.h"
 #include "Engine/StaticMesh.h"
@@ -99,6 +100,7 @@ void AYosypShopItem::Interact_Implementation(APawn* Interactor)
 	{
 		if (Prologue->SellPillow(Interactor))
 		{
+			UYosypAudioSettings::Play2D(this, TEXT("Cash"));
 			AYosypVendor::NotifyNearby(this, EYosypVendorReaction::Angry); // «Подушку? Мені?!»
 		}
 		return;
@@ -113,10 +115,12 @@ void AYosypShopItem::Interact_Implementation(APawn* Interactor)
 	}
 	if (!Wallet->TrySpend(Price))
 	{
+		UYosypAudioSettings::Play2D(this, TEXT("Error"));
 		AYosypVendor::NotifyNearby(this, EYosypVendorReaction::Angry); // а грошей нема
 		return;
 	}
 	Inventory->AddItem(ItemId, 1);
+	UYosypAudioSettings::Play2D(this, TEXT("Cash"));
 	AYosypVendor::NotifyNearby(this, EYosypVendorReaction::Talk);
 	UE_LOG(LogYosyp, Log, TEXT("Bought %s for %d"), *ItemId.ToString(), Price);
 }

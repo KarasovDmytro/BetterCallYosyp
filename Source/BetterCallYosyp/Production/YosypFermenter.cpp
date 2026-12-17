@@ -1,7 +1,9 @@
 #include "Production/YosypFermenter.h"
 
 #include "BetterCallYosyp.h"
+#include "Components/AudioComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/YosypAudioSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
@@ -75,6 +77,7 @@ void AYosypFermenter::SetState(EYosypFermenterState NewState)
 	default: break;
 	}
 	NotifyStateChanged(Color);
+	WorkAudio = UYosypAudioSettings::SyncLoop(this, WorkAudio, TEXT("FermenterLoop"), State == EYosypFermenterState::Fermenting);
 }
 
 AYosypFermenter::EAction AYosypFermenter::GetAction(const APawn* Interactor, FName& OutIngredient) const
@@ -169,6 +172,7 @@ void AYosypFermenter::Interact_Implementation(APawn* Interactor)
 		{
 			Contents.FindOrAdd(Ingredient) += 1;
 			SetState(EYosypFermenterState::Loaded);
+			UYosypAudioSettings::PlayAtLocation(this, TEXT("FermentStart"), GetActorLocation(), 0.5f);
 		}
 		break;
 
@@ -187,6 +191,7 @@ void AYosypFermenter::Interact_Implementation(APawn* Interactor)
 		const float Duration = UYosypDataLibrary::GetBalanceValue(TEXT("FermentationSeconds"), 120.f) / GetSpeedMultiplier();
 		GetWorldTimerManager().SetTimer(FermentTimer, this, &AYosypFermenter::FinishFermentation, FMath::Max(0.1f, Duration));
 		SetState(EYosypFermenterState::Fermenting);
+		UYosypAudioSettings::PlayAtLocation(this, TEXT("FermentStart"), GetActorLocation(), 1.f);
 		UE_LOG(LogYosyp, Log, TEXT("%s: fermenting %s for %.0f s"), *GetName(), *BatchRecipe.ToString(), Duration);
 		break;
 	}

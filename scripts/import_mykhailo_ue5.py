@@ -10,7 +10,7 @@ Creates or refreshes:
   /Game/Characters/Mykhailo/SK_Mykhailo             Skeletal Mesh (+ SK_Mykhailo_Skeleton, SK_Mykhailo_PhysicsAsset)
   /Game/Characters/Mykhailo/T_Mykhailo_BaseColor    Texture (sRGB, Character LOD group)
   /Game/Characters/Mykhailo/M_Mykhailo_Body         Material: atlas -> Base Color
-  /Game/Characters/Mykhailo/M_Mykhailo_Face         Material: atlas * FaceTint (vector parameter, white by default;
+  /Game/Characters/Mykhailo/M_Mykhailo_Face         Material: atlas blended toward FaceTint (vector parameter, white = unchanged;
                                                   AYosypClient makes the face red in a fight and blue from samohon)
   /Game/Characters/Mykhailo/SM_Mykhailo_Cane        Static Mesh (+ its glTF materials)
   /Game/Characters/Mykhailo/A_Mykhailo_<Name>       Anim Sequences on SK_Mykhailo_Skeleton
@@ -43,7 +43,7 @@ content_dir = os.path.join(project_dir, "Content", "Characters", NAME)
 FBX = os.path.join(src_dir, "SK_%s.fbx" % NAME)
 PNG = os.path.join(src_dir, "T_%s_BaseColor.png" % NAME)
 CANE = os.path.join(src_dir, "SM_%s_Cane.glb" % NAME)
-ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak")
+ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak", "Woozy", "SitDown", "Sit", "LieDown", "Sleep", "GetUp", "Shuffle")
 ANIM_FILES = [os.path.join(src_dir, "A_%s_%s.fbx" % (NAME, a)) for a in ANIMS]
 
 
@@ -216,10 +216,40 @@ def make_material(asset_name, face):
         tint = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -600, 250)
         tint.set_editor_property("parameter_name", "FaceTint")
         tint.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
-        mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -300, 100)
-        mel.connect_material_expressions(tex_node, "RGB", mul, "A")
-        mel.connect_material_expressions(tint, "", mul, "B")
-        color_out = mul
+        # Не множення (тепла шкіра на синій майже не синіє, синіло лише сиве волосся), а змішування до кольору:
+        # ціль = FaceTint * яскравість текстури * 1.5 (тіні й темні очі лишаються), сила = 1 - min(R, G, B) FaceTint
+        # (білий — без змін, насичений колір — сильно).
+        def _link(src, out_pin, dst, in_pin):
+            if not mel.connect_material_expressions(src, out_pin, dst, in_pin):
+                fail("face material: cannot connect %s.%s -> %s.%s" % (type(src).__name__, out_pin, type(dst).__name__, in_pin))
+        rgb = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -450, 250)
+        for ch in ("r", "g", "b"):
+            rgb.set_editor_property(ch, True)
+        _link(tint, "", rgb, "")
+        weights = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -600, 0)
+        weights.set_editor_property("constant", unreal.LinearColor(0.30, 0.59, 0.11, 1.0))
+        lum = mel.create_material_expression(mat, unreal.MaterialExpressionDotProduct, -450, 50)
+        _link(tex_node, "RGB", lum, "A")
+        _link(weights, "", lum, "B")
+        lum_k = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -350, 50)
+        lum_k.set_editor_property("const_b", 1.5)
+        _link(lum, "", lum_k, "A")
+        target = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -250, 150)
+        _link(rgb, "", target, "A")
+        _link(lum_k, "", target, "B")
+        min_rg = mel.create_material_expression(mat, unreal.MaterialExpressionMin, -450, 400)
+        _link(tint, "R", min_rg, "A")
+        _link(tint, "G", min_rg, "B")
+        min_rgb = mel.create_material_expression(mat, unreal.MaterialExpressionMin, -350, 400)
+        _link(min_rg, "", min_rgb, "A")
+        _link(tint, "B", min_rgb, "B")
+        strength = mel.create_material_expression(mat, unreal.MaterialExpressionOneMinus, -250, 400)
+        _link(min_rgb, "", strength, "")
+        mix = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -120, 200)
+        _link(tex_node, "RGB", mix, "A")
+        _link(target, "", mix, "B")
+        _link(strength, "", mix, "Alpha")
+        color_out = mix
         mel.connect_material_property(color_out, "", unreal.MaterialProperty.MP_BASE_COLOR)
     else:
         mel.connect_material_property(color_out, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)

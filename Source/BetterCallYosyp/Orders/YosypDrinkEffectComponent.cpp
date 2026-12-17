@@ -132,8 +132,11 @@ void UYosypDrinkEffectComponent::Play(EYosypDrinkEffect InEffect, int32 InQualit
 	switch (Effect)
 	{
 	case EYosypDrinkEffect::BlueFace:
-		// Синя «голова» поверх заглушки.
-		MakeShape(YosypDrinkEffect::Blue, 0.55f)->SetRelativeLocation(FVector(0.f, 0.f, Head - 15.f));
+		// Синя «голова» поверх заглушки (анімований клієнт натомість синіє обличчям).
+		if (bShowBlueHead)
+		{
+			MakeShape(YosypDrinkEffect::Blue, 0.55f)->SetRelativeLocation(FVector(0.f, 0.f, Head - 15.f));
+		}
 		break;
 	case EYosypDrinkEffect::RedEyes:
 		// Два великих червоних ока спереду (+X).

@@ -1,0 +1,279 @@
+"""
+Спільні анімації «синьки» від самогону для клієнтів (дід Михайло, Колян): клієнт синіє, каже «Фух, щось мені вчунок
+поганенько стало…», задкує до лавки позаду, сідає, лягає на неї й засинає. Послідовністю керує AYosypClient
+(Orders/YosypClient.cpp): шукає лавку, сам пересуває актора, грає ці анімації й зсуває меш на висоту справжньої лавки.
+
+  Woozy   — стоїть, хитається, переступає, ліва рука на лобі (цикл);
+  Shuffle — те саме, але дрібними кроками назад, SHUFFLE_STEP за крок (цикл); задом наперед — дрібні кроки вперед;
+  SitDown — сідає на лавку (раз): починає стоячи над стопами на STEP попереду точки актора, закінчує сидячи над нею;
+  Sit     — сидить, куняє: голова повільно падає й смикається вгору (цикл);
+  LieDown — лягає на лавку на спину, головою вліво (+X персонажа) (раз);
+  Sleep   — спить на лавці, хропе: дихає животом, ліва рука звисає до підлоги (цикл);
+  GetUp   — встає (раз): лежачи -> сидячи -> стоячи над стопами на STEP попереду, як на початку SitDown.
+
+Домовленості з C++ (AYosypClient): верх лавки в анімаціях — SEAT над підлогою; таз сидячи й лежачи — над точкою актора;
+стоячи на початку SitDown і в кінці GetUp тіло зсунуте на STEP уперед (-Y персонажа). Лежить уздовж лавки вліво (+X).
+
+Пози: кожна — функція, що ставить кістки; переходи — змішування двох поз: тулуб (таз, хребет, голова, ключиці) через
+slerp поворотів, руки й ноги — через точки суглобів у просторі персонажа, на які кістки знову наводяться aim().
+"""
+import math
+from mathutils import Vector
+
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+SEAT = 0.45      # верх лавки над підлогою, м (AYosypClient: BenchSeatHeight = 45 см)
+STEP = 0.36      # наскільки стопи сидячого попереду таза, м (AYosypClient: SitStepForward = 36 см)
+SHUFFLE_STEP = 0.12    # довжина дрібного кроку назад, м
+SHUFFLE_FRAMES = 16    # два кроки за цикл: швидкість 2 * 0.12 м / (16 / 30 с) = 45 см/с (AYosypClient: DrunkWalkSpeed)
+
+ANIMS = {
+    "Woozy":   dict(frames=60, loop=True),
+    "Shuffle": dict(frames=SHUFFLE_FRAMES, loop=True),
+    "SitDown": dict(frames=40, loop=False),
+    "Sit":     dict(frames=90, loop=True),
+    "LieDown": dict(frames=45, loop=False),
+    "Sleep":   dict(frames=90, loop=True),
+    "GetUp":   dict(frames=50, loop=False),
+}
+
+TORSO = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "clavicle_r", "ball_l", "ball_r"]
+LIMBS = [("upperarm_l", "lowerarm_l", "hand_l"), ("upperarm_r", "lowerarm_r", "hand_r"),
+         ("thigh_l", "calf_l", "foot_l"), ("thigh_r", "calf_r", "foot_r")]
+
+
+class Char:
+    """Числа персонажа.
+    k        — масштаб відносно Михайла (165 см);
+    butt     — від кульшового суглоба до сидіння, м;
+    lie_z    — висота таза (кістки pelvis) лежачи на лавці, м;
+    prop_len — довжина предмета в правій руці від хвату (ціпок 0.73, ключ 0.44);
+    right_stand(p, t, fwd) — права рука стоячи (fwd: тіло зсунуте вперед на стільки метрів)."""
+
+    def __init__(self, k, butt, lie_z, prop_len, right_stand, arm_out=0.07):
+        self.k, self.butt, self.lie_z, self.prop_len, self.right_stand = k, butt, lie_z, prop_len, right_stand
+        self.arm_out = arm_out    # наскільки права рука лежачи відведена від боку, м (пузо Коляна ширше)
+        self.ankle = None     # стопа в позі спокою (заповнює measure)
+        self.drop = None      # наскільки опускається таз, щоб сісти
+
+    def measure(self, p):
+        p.clear()
+        a = p.pos("foot_l")
+        self.ankle = (a.x, a.z)
+        self.hip_z = p.pos("thigh_l").z
+        self.pelvis_z = p.pos("pelvis").z
+        self.drop = self.hip_z - (SEAT + self.butt)
+
+
+def _smooth(u):
+    u = max(0.0, min(1.0, u))
+    return u * u * (3 - 2 * u)
+
+
+def floor_prop_arm(p, elbow, out, prop_len, grip=0.10):
+    """Права рука тримає предмет, що продовжує передпліччя, і ставить його кінець на підлогу (як cane_arm Михайла)."""
+    p.aim("upperarm_r", elbow)
+    E = p.pos("lowerarm_r")
+    reach = p.length("lowerarm_r") + grip + prop_len
+    dz = -max(0.2, min(1.0, E.z / reach))
+    hor = Vector((out[0], out[1], 0.0)).normalized() * math.sqrt(1.0 - dz * dz)
+    d = Vector((hor.x, hor.y, dz))
+    p.aim("lowerarm_r", E + d)
+    p.aim("hand_r", p.pos("hand_r") + d)
+
+
+# ------------------------------------------------------------------ ключові пози
+def pose_woozy(p, C, t, fwd=0.0, shuffle=False):
+    k = C.k
+    a = 2 * math.pi * t
+    sway = math.sin(a)
+    if shuffle:
+        # таз перевалюється на опорну ногу й підскакує на кожному кроці
+        p.move("pelvis", (0.030 * math.sin(a), -fwd, -0.020 - 0.012 * math.cos(4 * math.pi * t)))
+    else:
+        p.move("pelvis", (0.025 * sway, -fwd, -0.012 - 0.010 * abs(math.sin(2 * a))))
+    p.rot("pelvis", [(Y, -4.0 * sway)])
+    p.rot("spine_01", [(X, 6.0), (Y, 2.0 * sway)])
+    p.rot("spine_02", [(X, 4.0), (Y, 3.0 * sway)])
+    p.rot("spine_03", [(X, 4.0), (Y, 2.0 * sway)])
+    p.rot("neck_01", [(X, 6.0)])
+    p.rot("head", [(X, 10.0 + 6.0 * math.sin(2 * a + 1.0)), (Y, -9.0 * sway), (Z, 8.0 * math.sin(a + 0.7))])
+    for sd, s, ph in (("l", 1, 0.0), ("r", -1, 0.5)):
+        if shuffle:
+            # дрібні кроки назад: опорна стопа «їде» під тілом уперед (тіло йде назад), винесена — назад, з підйомом
+            u = (t + ph) % 1.0
+            h = SHUFFLE_STEP * 0.5
+            if u < 0.5:
+                y, lift = h - 2 * h * (u / 0.5), 0.0
+            else:
+                w = (u - 0.5) / 0.5
+                y, lift = -h + 2 * h * (w * w * (3 - 2 * w)), 0.070 * math.sin(math.pi * w)
+            ankle = Vector((s * C.ankle[0], -fwd + y, C.ankle[1] + lift))
+            toe = ankle + Vector((0, -0.105 * k, -0.050 + lift * 0.6))
+        else:
+            lift = 0.030 * max(0.0, s * math.sin(a))               # переступає з ноги на ногу
+            ankle = Vector((s * C.ankle[0], -fwd + 0.010 * s * math.sin(a), C.ankle[1] + lift))
+            toe = ankle + Vector((0, -0.105 * k, -0.050 + lift * 0.5))
+        p.leg_ik(sd, ankle, (s * 0.15, -1.0, 0.0), toe)
+    # ліва долоня на лобі
+    hp = p.pos("head")
+    fh = hp + Vector((0.01, -0.105 * k, 0.140 * k))
+    w = 0.010 * math.sin(2 * a)
+    p.arm("_l", hp + Vector((0.230 * k, -0.150 * k, -0.110 * k)), fh + Vector((0.060 * k + w, -0.030 * k, -0.010)),
+          fh + Vector((-0.050 * k + w, -0.040 * k, 0.005)))
+    C.right_stand(p, t, fwd)
+
+
+def pose_mid(p, C):
+    """Посередині сідання: таз назад-униз, корпус уперед для рівноваги, руки вперед."""
+    k = C.k
+    p.move("pelvis", (0, -STEP * 0.45, -C.drop * 0.65))
+    p.rot("pelvis", [(X, 18.0)])
+    p.rot("spine_01", [(X, 14.0)])
+    p.rot("spine_02", [(X, 6.0)])
+    p.rot("neck_01", [(X, -6.0)])
+    p.rot("head", [(X, -10.0)])
+    for sd, s in (("l", 1), ("r", -1)):
+        ankle = Vector((s * (C.ankle[0] + 0.03), -STEP, C.ankle[1]))
+        p.leg_ik(sd, ankle, (s * 0.3, -1.0, 0.3))
+    sh = p.pos("upperarm_l")
+    p.arm("_l", sh + Vector((0.06 * k, -0.20 * k, -0.12 * k)), sh + Vector((0.04 * k, -0.42 * k, -0.14 * k)),
+          sh + Vector((0.03 * k, -0.52 * k, -0.15 * k)))
+    shr = p.pos("upperarm_r")
+    floor_prop_arm(p, shr + Vector((-0.05 * k, -0.18 * k, -0.18 * k)), (-0.2, -1.0), C.prop_len)
+
+
+def pose_sit(p, C, t):
+    k = C.k
+    a = 2 * math.pi * t
+    breath = math.sin(2 * a)
+    # куняє: голова повільно падає на груди, потім смикається вгору
+    nod = 4.0 + 30.0 * _smooth(t / 0.70) if t < 0.70 else 34.0 - 36.0 * _smooth((t - 0.70) / 0.06) if t < 0.76 \
+        else -2.0 + 6.0 * _smooth((t - 0.76) / 0.24)
+    p.move("pelvis", (0, 0, -C.drop))
+    p.rot("pelvis", [(X, -10.0)])
+    p.rot("spine_01", [(X, 12.0 + 1.5 * breath), (Y, 2.0 * math.sin(a))])
+    p.rot("spine_02", [(X, 8.0)])
+    p.rot("spine_03", [(X, 6.0 - 1.0 * breath)])
+    p.rot("neck_01", [(X, 6.0)])
+    p.rot("head", [(X, nod), (Z, 6.0 * math.sin(a)), (Y, -5.0)])
+    for sd, s in (("l", 1), ("r", -1)):
+        ankle = Vector((s * (C.ankle[0] + 0.03), -STEP, C.ankle[1]))
+        p.leg_ik(sd, ankle, (s * 0.3, -1.0, 0.3))
+    # ліва рука на коліні
+    knee, sh = p.pos("calf_l"), p.pos("upperarm_l")
+    wr = knee + Vector((0.01, 0.050 * k, 0.070 * k))
+    p.arm("_l", Vector((knee.x + 0.12 * k, (sh.y + knee.y) * 0.5 + 0.06 * k, (sh.z + knee.z) * 0.5 + 0.02)), wr,
+          wr + Vector((-0.02, -0.10 * k, -0.03 * k)))
+    # права: лікоть на стегні, предмет кінцем у підлогу перед стопами
+    kr = p.pos("calf_r")
+    floor_prop_arm(p, kr + Vector((-0.04 * k, 0.15 * k, 0.12 * k)), (-0.15, -1.0), C.prop_len)
+
+
+def pose_lie(p, C, t):
+    k = C.k
+    a = 2 * math.pi * t
+    breath = math.sin(2 * a)
+    snore = max(0.0, breath)
+    # на спину, головою вліво (+X): верх тіла -> +X, перед -> +Z
+    p.move("pelvis", (0, 0, C.lie_z - C.pelvis_z))
+    p.rot("pelvis", [(Y, 90.0), (X, -90.0)])
+    p.rot("spine_01", [(X, -2.0 - 2.5 * breath)])              # живіт піднімається
+    p.rot("spine_02", [(X, -1.0 * breath)])
+    p.rot("neck_01", [(X, 14.0)])
+    p.rot("head", [(X, 6.0 - 4.0 * snore), (Z, 38.0 + 2.0 * math.sin(a))])  # повернув голову до Йосипа, хропе
+    # ліве коліно підняте, права нога прямо на лавці
+    p.rot("thigh_l", [(X, -48.0), (Y, -6.0)])
+    p.rot("calf_l", [(X, 88.0)])
+    p.rot("foot_l", [(X, -30.0)])
+    p.rot("thigh_r", [(X, -6.0), (Y, 4.0)])
+    p.rot("calf_r", [(X, 8.0)])
+    p.rot("foot_r", [(X, 20.0)])
+    # права рука лежить уздовж тіла збоку (спина лавки, +Y), предмет — уздовж ноги до ступні, назовні від тіла
+    sh = p.pos("upperarm_r")
+    side = sh.y + C.arm_out * k                                 # трохи назовні від боку (у Коляна — від пуза)
+    zl = max(SEAT + 0.05, sh.z - 0.06)
+    el = Vector((sh.x - 0.26 * k, side, zl + 0.02))
+    wr = Vector((sh.x - 0.52 * k, side + 0.02, zl))
+    p.arm("_r", el, wr, wr + Vector((-0.10, 0.0, -0.005)))
+    # ліва звисає з лавки до підлоги, ледь гойдається
+    sl = p.pos("upperarm_l")
+    sw = 0.020 * math.sin(a)
+    p.arm("_l", Vector((sl.x - 0.02 + sw * 0.5, sl.y - 0.10 * k, sl.z - 0.24 * k)),
+          Vector((sl.x - 0.04 + sw, sl.y - 0.15 * k, 0.11)), Vector((sl.x - 0.05 + sw, sl.y - 0.17 * k, 0.02)))
+
+
+# ------------------------------------------------------------------ змішування
+def snap(p):
+    s = {}
+    for n in TORSO:
+        pb = p.rig.pose.bones[n]
+        s[n] = (pb.rotation_quaternion.copy(), pb.location.copy())
+    for chain in LIMBS:
+        s[chain] = [p.pos(chain[1]), p.pos(chain[2]), p.pos(chain[2], tail=True)]
+    return s
+
+
+def apply_blend(p, A, B, u):
+    p.clear()
+    for n in TORSO:
+        (qa, la), (qb, lb) = A[n], B[n]
+        pb = p.rig.pose.bones[n]
+        pb.rotation_quaternion = qa.slerp(qb, u)
+        pb.location = la.lerp(lb, u)
+    for chain in LIMBS:
+        for bone, a_pt, b_pt in zip(chain, A[chain], B[chain]):
+            p.aim(bone, a_pt.lerp(b_pt, u))
+
+
+def _posed(p, fn):
+    p.clear()
+    fn()
+    return snap(p)
+
+
+def pose_keys(p, keys, frame):
+    """keys: [(кадр, функція пози)]; плавно між сусідніми."""
+    for (f0, a), (f1, b) in zip(keys, keys[1:]):
+        if f0 <= frame <= f1:
+            u = _smooth((frame - f0) / float(f1 - f0))
+            if u <= 0.0:
+                p.clear(); a(); return
+            if u >= 1.0:
+                p.clear(); b(); return
+            apply_blend(p, _posed(p, a), _posed(p, b), u)
+            return
+    p.clear()
+    keys[-1][1]()
+
+
+def build_into(p, C, prefix, actions, key_frame):
+    """Додає дії <prefix><Name> у actions; key_frame(f) ставить ключі всіх кісток на кадр f."""
+    import bpy
+    C.measure(p)
+    rig = p.rig
+    for name, cfg in ANIMS.items():
+        act = bpy.data.actions.new(prefix + name)
+        rig.animation_data.action = act
+        n = cfg["frames"]
+        for f in range(0, n + 1):
+            p.clear()
+            if name == "Woozy":
+                pose_woozy(p, C, (f / n) % 1.0)
+            elif name == "Shuffle":
+                pose_woozy(p, C, (f / n) % 1.0, shuffle=True)
+            elif name == "Sit":
+                pose_sit(p, C, (f / n) % 1.0)
+            elif name == "Sleep":
+                pose_lie(p, C, (f / n) % 1.0)
+            elif name == "SitDown":
+                pose_keys(p, [(0, lambda: pose_woozy(p, C, 0.0, STEP)), (18, lambda: pose_mid(p, C)),
+                              (40, lambda: pose_sit(p, C, 0.0))], f)
+            elif name == "LieDown":
+                pose_keys(p, [(0, lambda: pose_sit(p, C, 0.0)), (45, lambda: pose_lie(p, C, 0.0))], f)
+            elif name == "GetUp":
+                pose_keys(p, [(0, lambda: pose_lie(p, C, 0.0)), (22, lambda: pose_sit(p, C, 0.76)),
+                              (36, lambda: pose_mid(p, C)), (50, lambda: pose_woozy(p, C, 0.0, STEP))], f)
+            key_frame(f + 1)
+        act.use_fake_user = True
+        actions[name] = act
+    print("DRUNK drop %.3f m, ankle x %.3f z %.3f, lie pelvis %.3f" % (C.drop, C.ankle[0], C.ankle[1], C.lie_z))

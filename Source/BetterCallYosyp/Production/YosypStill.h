@@ -4,6 +4,8 @@
 #include "Production/YosypEquipmentBase.h"
 #include "YosypStill.generated.h"
 
+class UAudioComponent;
+
 UENUM(BlueprintType)
 enum class EYosypStillState : uint8
 {
@@ -86,4 +88,7 @@ private:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "Yosyp|Production")
 	bool bBroken = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> WorkAudio;
 };
