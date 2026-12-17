@@ -16,8 +16,12 @@ pivot (0,0,0) між стопами. Зріст 1.66 м (верх білого �
 """
 import math
 import os
+import sys
 import numpy as np
 from scipy.interpolate import PchipInterpolator as P
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import make_clay_head  # noqa: E402
 
 H = 1.66                       # зріст до верху білого чепчика, м
 TOP = 1.660
@@ -153,24 +157,18 @@ w("def hand(s, a) = (sphere(0.044, segs=12, rings=8) | scale(1.0, 0.60, 1.36) | 
 w('handR = fin(hand(1, -%.0f)) | mat("skin", color=_skin)' % ARM_A)
 w('handL = fin(hand(-1, %.0f)) | mat("skin", color=_skin)' % ARM_A)
 
-# ------------------------------------------------------------------ голова та риси обличчя
+# ------------------------------------------------------------------ голова та риси обличчя (цільна пластилінова форма)
 hc = HEAD_C
 HR = 0.104
-w('head = hd(sphere(%.3f, segs=24, rings=18) | scale(1.0, 1.0, 1.04) | move(0, 0, %.3f)\n'
-  '  | add(sphere(0.091, segs=20, rings=14) | scale(1.04, 0.98, 0.92) | move(0, -0.010, %.3f))) | mat("face", color=_skin)' % (HR, hc, hc - 0.062))
-for nm, sx in (("R", 1), ("L", -1)):
-    w('cheek%s = hd(sphere(0.030, segs=12, rings=8) | scale(1.0, 0.72, 0.84) | move(%.3f, -0.058, %.3f)) | mat("face", color=_skin)' % (nm, sx * 0.048, hc - 0.036))
-w('nose = hd(sphere(0.022, segs=12, rings=8) | scale(0.95, 1.08, 0.96) | move(0, -0.109, %.3f)) | mat("face", color=_skin)' % (hc - 0.022))
-
-
-def face_y(x, z):
-    ys = []
-    for (cx, cy, cz), (rx, ry, rz) in (((0, 0, hc), (HR, HR, HR * 1.04)),
-                                       ((0, -0.010, hc - 0.062), (0.091 * 1.04, 0.091 * 0.98, 0.091 * 0.92))):
-        q = 1 - ((x - cx) / rx) ** 2 - ((z - cz) / rz) ** 2
-        if q > 0:
-            ys.append(cy - ry * math.sqrt(q))
-    return min(ys) if ys else -0.06
+_head_loft, face_y = make_clay_head(
+    hc,
+    skull_rx=HR, skull_ry=HR, skull_rz=HR * 1.04,
+    jaw_rx=0.091 * 1.04, jaw_ry=0.091 * 0.98,
+    jaw_dz=-0.062, jaw_cy=-0.010, chin_dz=-0.146,
+    rings=20, segs=26, cheek_full=0.040,
+)
+w('head = hd(%s) | mat("face", color=_skin)' % _head_loft)
+w('nose = hd(sphere(0.022, segs=12, rings=8) | scale(0.95, 1.08, 0.96) | move(0, %.4f, %.3f)) | mat("face", color=_skin)' % (face_y(0.0, hc - 0.022) - 0.004, hc - 0.022))
 
 
 EYE_X, EYE_Z, EYE_R = 0.036, hc + 0.012, 0.0145
@@ -214,7 +212,7 @@ for nm, sx in (("R", 1), ("L", -1)):
 
 D = os.path.dirname(os.path.abspath(__file__))
 names = ("skirt torso belt collar neck sleeveR sleeveL cuffR cuffL armR armL handR handL head "
-         "cheekR cheekL nose browR browL mouth").split()
+         "nose browR browL mouth").split()
 # Окремі шматки: ноги з туфлями (не рвуть поділ халата), волосся (hair_piece -> head), білий чепчик (cap), очі, сережки
 acc = "hair cap_crown eyeR eyeL earR earL".split()
 src = "\n".join(L) + "\n"

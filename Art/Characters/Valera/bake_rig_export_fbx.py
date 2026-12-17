@@ -17,6 +17,9 @@ import bpy
 from mathutils import Vector
 from mathutils.kdtree import KDTree
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import apply_clay_sculpt  # noqa: E402
+
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(argv) < 3:
     raise SystemExit("Потрібно 3 аргументи: GLB PNG FBX")
@@ -55,6 +58,7 @@ print("DIMS", tuple(round(v, 3) for v in dims))
 assert abs(dims.z - HEIGHT) < 0.02, "Висота не %.2f м: %.3f" % (HEIGHT, dims.z)
 tris = sum(len(p.vertices) - 2 for p in obj.data.polygons)
 print("TRIS", tris)
+apply_clay_sculpt(obj, 1.5986 * K, amp=0.0012, seed=5)
 
 # UV: Smart UV Project без перекриттів островів
 bpy.ops.object.select_all(action="DESELECT")
@@ -301,7 +305,7 @@ def mk(name):
     t.image = img
     b = m.node_tree.nodes["Principled BSDF"]
     m.node_tree.links.new(t.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = 0.85
+    b.inputs["Roughness"].default_value = 0.62
     return m
 
 
@@ -577,7 +581,9 @@ print("FBX", FBX, os.path.getsize(FBX), "bytes")
 
 # ------------------------------------------------------------------ 7. анімації (коли буде додано anim_valera.py поруч)
 _here = os.path.dirname(os.path.abspath(__file__ if "__file__" in globals() else sys.argv[sys.argv.index("--python") + 1]))
-if os.path.exists(os.path.join(_here, "anim_valera.py")):
+if os.environ.get("SKIP_ANIMS") == "1":
+    print("SKIP_ANIMS=1 - експорт анімацій пропущено")
+elif os.path.exists(os.path.join(_here, "anim_valera.py")):
     sys.path.insert(0, _here)
     import anim_valera
     actions = anim_valera.build(rig)

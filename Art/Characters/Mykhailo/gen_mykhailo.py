@@ -7,8 +7,11 @@
 Сорочка — вишиванка: вишивка на комірі й пазусі в текстурі (bake_rig_export_fbx.py), вишиті манжети — окремими кільцями.
 Запуск: python gen_mykhailo.py  (numpy, scipy)
 """
-import numpy as np, math, os
+import numpy as np, math, os, sys
 from scipy.interpolate import PchipInterpolator as P
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import make_clay_head  # noqa: E402
 
 H = 1.65                       # зріст, м
 TOP = 1.650                    # верх кепки в кресленні
@@ -83,27 +86,27 @@ w("def hand(s, a) = (sphere(0.047, segs=14, rings=10) | scale(1.0, 0.58, 1.40) |
 w('handR = fin(hand(1, -%.0f)) | mat("skin", color=_skin)' % ARM_A)
 w('handL = fin(hand(-1, %.0f)) | mat("skin", color=_skin)' % ARM_A)
 
-# ------------------------------------------------------------------ шия, голова, обличчя
+# ------------------------------------------------------------------ шия, голова, обличчя (цільна пластилінова форма)
 hc = HEAD_C
 w('neck = fin(cyl(0.056, 0.13, segs=14, z0=1.29)) | mat("skin", color=_skin)')
-w('head = hd(sphere(0.112, segs=24, rings=18) | scale(1.0, 1.0, 1.04) | move(0, 0, %.3f)\n'
-  '  | add(sphere(0.096, segs=22, rings=14) | scale(1.08, 0.98, 0.92) | move(0, -0.010, %.3f))) | mat("face", color=_skin)' % (hc, hc - 0.068))
+_head_loft, face_y = make_clay_head(
+    hc,
+    skull_rx=0.112, skull_ry=0.112, skull_rz=0.112 * 1.04,
+    jaw_rx=0.096 * 1.08, jaw_ry=0.096 * 0.98,
+    jaw_dz=-0.068, jaw_cy=-0.010, chin_dz=-0.156,
+    rings=20, segs=26, cheek_full=0.018,
+)
+w('head = hd(%s) | mat("face", color=_skin)' % _head_loft)
 for nm, sx in (("R", 1), ("L", -1)):
     w('ear%s = hd(sphere(0.026, segs=10, rings=8) | scale(0.45, 0.80, 1.20) | move(%.3f, 0.004, %.3f)) | mat("face", color=_skin)' % (nm, sx * 0.111, hc - 0.012))
-w('nose = hd(sphere(0.032, segs=14, rings=10) | scale(1.0, 1.10, 1.05) | move(0, -0.114, %.3f)) | mat("face", color=_skin)' % (hc - 0.020))
+w('nose = hd(sphere(0.032, segs=14, rings=10) | scale(1.0, 1.10, 1.05) | move(0, %.4f, %.3f)) | mat("face", color=_skin)' % (face_y(0.0, hc - 0.020) - 0.004, hc - 0.020))
 for nm, sx in (("R", 1), ("L", -1)):
-    pts = [(sx * .070, -.092, hc + .028), (sx * .046, -.108, hc + .037), (sx * .018, -.113, hc + .032)]
+    pts = [
+        (sx * 0.070, face_y(0.070, hc + 0.028) - 0.003, hc + 0.028),
+        (sx * 0.046, face_y(0.046, hc + 0.037) - 0.005, hc + 0.037),
+        (sx * 0.018, face_y(0.018, hc + 0.032) - 0.005, hc + 0.032),
+    ]
     w('brow%s = hd(tube([%s], r=0.0110)) | mat("face_brow", color=_grey)' % (nm, ", ".join(P3(p) for p in pts)))
-
-
-def face_y(x, z):
-    """Передня поверхня голови (об'єднання сфери голови й щелепи) в точці (x, z) креслення."""
-    ys = []
-    for (cx, cy, cz), (rx, ry, rz) in (((0, 0, hc), (.112, .112, .112 * 1.04)), ((0, -.010, hc - .068), (.096 * 1.08, .096 * .98, .096 * .92))):
-        q = 1 - (x / rx) ** 2 - ((z - cz) / rz) ** 2
-        if q > 0:
-            ys.append(cy - ry * math.sqrt(q))
-    return min(ys) if ys else -0.06
 
 
 # білки очей — окремі шматки меша (кістки eye_l/eye_r, хрінівка вирячує їх); зіниця й райдужка — у текстурі

@@ -12,8 +12,11 @@ Dimon.sculta (меш SK_Dimon) і Dimon_Can.sculta (банка енергети�
 Очі — окремі шматки меша з білками (кістки eye_l/eye_r, хрінівка вирячує їх), як у Степана.
 Запуск: python gen_dimon.py  (numpy, scipy)
 """
-import numpy as np, math, os
+import numpy as np, math, os, sys
 from scipy.interpolate import PchipInterpolator as P
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import make_clay_head  # noqa: E402
 
 H = 1.78                       # зріст, м
 TOP = 1.750                    # верх кепки в кресленні
@@ -104,28 +107,23 @@ strap = [(0.020, 0.150, 1.300), (0.120, 0.135, 1.400), (0.165, 0.040, 1.445), (0
          (0.165, -0.135, 1.300), (0.140, -0.150, 1.180), (0.110, -0.150, 1.080)]
 w('strap = fin(tube([%s], r=0.012)) | mat("backpack_strap", color=(0.12,0.12,0.13), roughness=0.6)' % ", ".join(P3(p) for p in strap))
 
-# ------------------------------------------------------------------ голова, обличчя: молоде вузьке обличчя
+# ------------------------------------------------------------------ голова, обличчя: молоде вузьке обличчя (цільна пластилінова форма)
 hc = HEAD_C
 HR = 0.102                     # радіус черепа
-w('head = hd(sphere(%.3f, segs=24, rings=18) | scale(0.96, 1.0, 1.05) | move(0, 0, %.3f)\n'
-  '  | add(sphere(0.088, segs=22, rings=14) | scale(1.0, 1.0, 1.02) | move(0, -0.010, %.3f))) | mat("face", color=_skin)' % (HR, hc, hc - 0.066))
+_head_loft, face_y = make_clay_head(
+    hc,
+    skull_rx=HR * 0.96, skull_ry=HR, skull_rz=HR * 1.05,
+    jaw_rx=0.088, jaw_ry=0.088,
+    jaw_dz=-0.066, jaw_cy=-0.010, chin_dz=-0.156,
+    rings=20, segs=26, cheek_full=0.015,
+)
+w('head = hd(%s) | mat("face", color=_skin)' % _head_loft)
 for nm, sx in (("R", 1), ("L", -1)):
     # відстовбурчені вуха
     w('ear%s = hd(sphere(0.029, segs=10, rings=8) | scale(0.45, 0.85, 1.25) | rot(0, 0, %.1f) | move(%.3f, 0.006, %.3f)) | mat("face", color=_skin)'
       % (nm, -sx * 28.0, sx * 0.101, hc - 0.012))
 # кирпатий ніс
-w('nose = hd(sphere(0.025, segs=14, rings=10) | scale(0.95, 1.10, 1.00) | move(0, -0.106, %.3f)) | mat("face", color=_skin)' % (hc - 0.028))
-
-
-def face_y(x, z):
-    """Передня поверхня голови (об'єднання сфери голови й щелепи) в точці (x, z) креслення."""
-    ys = []
-    for (cx, cy, cz), (rx, ry, rz) in (((0, 0, hc), (HR * .96, HR, HR * 1.05)),
-                                       ((0, -.010, hc - .066), (.088, .088, .088 * 1.02))):
-        q = 1 - (x / rx) ** 2 - ((z - cz) / rz) ** 2
-        if q > 0:
-            ys.append(cy - ry * math.sqrt(q))
-    return min(ys) if ys else -0.06
+w('nose = hd(sphere(0.025, segs=14, rings=10) | scale(0.95, 1.10, 1.00) | move(0, %.4f, %.3f)) | mat("face", color=_skin)' % (face_y(0.0, hc - 0.028) - 0.005, hc - 0.028))
 
 
 EYE_X, EYE_Z, EYE_R = 0.037, hc + 0.012, 0.0150

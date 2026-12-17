@@ -12,6 +12,9 @@ Blender 5.x, фонова збірка баби Параски: доводка �
 import sys, os, math, bpy
 from mathutils import Vector
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
+from clay_head import apply_clay_sculpt  # noqa: E402
+
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(argv) < 3:
     raise SystemExit("Потрібно 3 аргументи: GLB PNG FBX")
@@ -48,6 +51,7 @@ dims = obj.dimensions
 print("DIMS", tuple(round(v, 3) for v in dims))
 assert abs(dims.z - HEIGHT) < 0.02, "Висота не %.2f м: %.3f" % (HEIGHT, dims.z)
 print("TRIS", sum(len(p.vertices) - 2 for p in obj.data.polygons))
+apply_clay_sculpt(obj, 1.384 * K, amp=0.0011, seed=8)
 
 def mat_name(poly):
     m = obj.material_slots[poly.material_index].material
@@ -277,7 +281,7 @@ def mk(name):
     t.image = img
     b = m.node_tree.nodes["Principled BSDF"]
     m.node_tree.links.new(t.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = 0.85
+    b.inputs["Roughness"].default_value = 0.62
     return m
 names = [s.material.name for s in obj.material_slots]
 old_idx = [p.material_index for p in obj.data.polygons]
@@ -507,7 +511,9 @@ print("FBX", FBX, os.path.getsize(FBX), "bytes")
 
 # ------------------------------------------------------------------ 7. анімації (anim_paraska.py поруч зі скриптом)
 _here = os.path.dirname(os.path.abspath(__file__ if "__file__" in globals() else sys.argv[sys.argv.index("--python") + 1]))
-if os.path.exists(os.path.join(_here, "anim_paraska.py")):
+if os.environ.get("SKIP_ANIMS") == "1":
+    print("SKIP_ANIMS=1 - експорт анімацій пропущено")
+elif os.path.exists(os.path.join(_here, "anim_paraska.py")):
     sys.path.insert(0, _here)
     import anim_paraska
     actions = anim_paraska.build(rig)
