@@ -112,6 +112,11 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> HopakAnim;
 
+	/** «Очі на лоба» — ефект хрінівки у клієнта (цикл, поки триває ефект): вирячує очі (кістки eye_l/eye_r),
+	 *  хапається за лоба. Без неї — червоні кулі-заглушки. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> RedEyesAnim;
+
 	/** «Синька» від самогону (клієнт): хитається з рукою на лобі (цикл; і поки задкує до лавки). Без неї клієнт лише синіє. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> WoozyAnim;

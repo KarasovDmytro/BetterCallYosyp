@@ -1,0 +1,9 @@
+# Барсетка Степана: півот у хваті (середина кулака), вісь +Z — від хвату вниз уздовж руки.
+# Ремінець на зап'ясті, коричнева шкіряна сумочка з блискавкою й ключами від маршрутки на кільці.
+_strapA = tube([(-0.012,0,-0.030), (-0.030,0,0.030), (-0.060,0,0.072)], r=0.0055)
+_strapB = tube([(0.012,0,-0.030), (0.030,0,0.030), (0.060,0,0.072)], r=0.0055)
+_body = box(0.200, 0.055, 0.135, z0=0.070) | bevel(all, 0.018, segs=2)
+_zip = box(0.190, 0.058, 0.010, z0=0.086)
+_ring = sphere(0.012, segs=10, rings=6) | scale(1, 0.4, 1) | move(0.080, 0, 0.214)
+_key = box(0.012, 0.006, 0.050, z0=0.218) | move(0.080, 0, 0) | bevel(all, 0.002)
+SM_Stepan_Bag = union([_strapA | mat("strap", color=(0.16,0.10,0.06), roughness=0.5), _strapB | mat("strap", color=(0.16,0.10,0.06), roughness=0.5), _body | mat("leather", color=(0.30,0.18,0.10), roughness=0.45), _zip | mat("zip", color=(0.72,0.66,0.40), metallic=0.8, roughness=0.35), _ring | mat("steel", color=(0.62,0.63,0.65), metallic=0.8, roughness=0.35), _key | mat("steel", color=(0.62,0.63,0.65), metallic=0.8, roughness=0.35)]) | smooth(angle=40)

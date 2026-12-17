@@ -36,6 +36,7 @@ namespace
 	const FName ClientHeatLevelParam(TEXT("HeatLevel"));
 	const FName ClientHeatTintParam(TEXT("HeatTint"));
 	const FName ClientSootParam(TEXT("Soot"));
+	const FName ClientEyeRedParam(TEXT("EyeRed"));
 
 	/** Завантажити ассет, лише якщо його пакет існує: поки персонажа не імпортовано, без попереджень у лозі. */
 	template <typename T>
@@ -104,6 +105,9 @@ AYosypClient::AYosypClient()
 	PanicSpeech = LOCTEXT("PanicSpeech", "Води! Води-и-и!");
 	WetSpeech = LOCTEXT("WetSpeech", "Фу-ух… Оце пробрало!");
 	WallSpeech = LOCTEXT("WallSpeech", "Фух… піду я перепочину");
+	HopakSpeech = {LOCTEXT("HopakSpeech1", "Гоп! Гоп! Гоп!"), LOCTEXT("HopakSpeech2", "Ех, розгуляйся, душа!"),
+		LOCTEXT("HopakSpeech3", "А ну, розступись!"), LOCTEXT("HopakSpeech4", "Іх-ха-а!")};
+	RedEyesSpeech = LOCTEXT("RedEyesSpeech", "Ох… аж очі на лоба полізли!");
 }
 
 bool AYosypClient::ApplyCharacterArt()
@@ -165,7 +169,7 @@ void AYosypClient::LoadCharacterAnimations()
 		&CharacterArt.LieDownAnim, &CharacterArt.SleepAnim, &CharacterArt.GetUpAnim, &CharacterArt.ShuffleAnim,
 		&CharacterArt.BoilAnim, &CharacterArt.FireBreathAnim, &CharacterArt.PanicRunAnim, &CharacterArt.DunkAnim, &CharacterArt.WalkAnim,
 		&CharacterArt.WallSitDownAnim, &CharacterArt.WallSitAnim, &CharacterArt.WallLieDownAnim, &CharacterArt.WallSleepAnim,
-		&CharacterArt.WallGetUpAnim };
+		&CharacterArt.WallGetUpAnim, &CharacterArt.RedEyesAnim };
 	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypClientAnim::Count), "one entry per EYosypClientAnim");
 
 	const USkeletalMesh* SkeletalMesh = CharacterMesh->GetSkeletalMeshAsset();
@@ -231,6 +235,10 @@ void AYosypClient::UpdateAnimState(float DeltaSeconds)
 	{
 		Wanted = EYosypClientAnim::Hopak;
 	}
+	else if (DrinkEffect->GetEffect() == EYosypDrinkEffect::RedEyes && HasAnim(EYosypClientAnim::RedEyes))
+	{
+		Wanted = EYosypClientAnim::RedEyes;
+	}
 	else if (bAggressive)
 	{
 		Wanted = EYosypClientAnim::Angry;
@@ -266,6 +274,10 @@ FLinearColor AYosypClient::GetFaceTint() const
 	{
 		return BlueFaceTint;
 	}
+	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak)
+	{
+		return HopakFaceTint; // розчервонівся від танцю
+	}
 	return bAggressive ? AngryFaceTint : FLinearColor::White;
 }
 
@@ -277,6 +289,7 @@ void AYosypClient::UpdateFaceTint()
 		FaceMaterial->SetVectorParameterValue(ClientFaceTintParam, GetFaceTint());
 		FaceMaterial->SetScalarParameterValue(ClientHeatLevelParam, HeatLevel);
 		FaceMaterial->SetVectorParameterValue(ClientHeatTintParam, HeatTint);
+		FaceMaterial->SetScalarParameterValue(ClientEyeRedParam, EyeRedAmount);
 	}
 	if (HairMaterial)
 	{
@@ -321,6 +334,7 @@ void AYosypClient::Tick(float DeltaSeconds)
 	TickDrunk(DeltaSeconds);
 	TickFire(DeltaSeconds);
 	UpdateAnimState(DeltaSeconds);
+	TickDrinkFx(DeltaSeconds);
 	HitFlashLeft = FMath::Max(0.f, HitFlashLeft - DeltaSeconds);
 	UpdateFaceTint();
 	if (bHasCharacter)
@@ -374,6 +388,12 @@ void AYosypClient::BeginPlay()
 	}
 	// Гопак заглушки — підскоки й оберти циліндра; анімований персонаж танцює анімацією HopakAnim.
 	DrinkEffect->SetBody(bHasCharacter ? nullptr : Mesh.Get());
+	// Ноти гопака й дим з вух — над головою справжнього зросту; хрінівку з RedEyesAnim показують власні очі.
+	if (const USkeletalMesh* SkeletalMesh = bHasCharacter ? CharacterMesh->GetSkeletalMeshAsset() : nullptr)
+	{
+		DrinkEffect->SetHeadHeight(SkeletalMesh->GetImportedBounds().BoxExtent.Z * 2.f);
+	}
+	DrinkEffect->SetShowStubEyes(!HasAnim(EYosypClientAnim::RedEyes));
 	// Синя куля над головою — лише для заглушки; персонаж синіє обличчям (FaceTint).
 	DrinkEffect->SetShowBlueHead(!bHasCharacter);
 	UpdateColor();
@@ -737,6 +757,15 @@ float AYosypClient::GetAnimLength(EYosypClientAnim Anim, float Fallback) const
 
 FText AYosypClient::GetSpeech() const
 {
+	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak && !HopakSpeech.IsEmpty())
+	{
+		const int32 Line = FMath::FloorToInt(DrinkEffect->GetElapsed() / FMath::Max(0.2f, HopakSpeechSeconds));
+		return HopakSpeech[Line % HopakSpeech.Num()];
+	}
+	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::RedEyes)
+	{
+		return RedEyesSpeech;
+	}
 	switch (FirePhase)
 	{
 	case EYosypFirePhase::Boil:
