@@ -43,6 +43,16 @@ enum class EYosypClientAnim : uint8
 	GetUp,
 	/** Дрібні кроки до лавки й назад (ShuffleAnim). */
 	Shuffle,
+	/** Перцівка: «самовар», кашкет злітає (BoilAnim, раз). */
+	Boil,
+	/** Перцівка: видихає вогонь (FireBreathAnim, раз). */
+	FireBreath,
+	/** Перцівка: біжить із палаючою головою (PanicRunAnim). */
+	PanicRun,
+	/** Перцівка: пірнає головою в діжку (DunkAnim, раз). */
+	Dunk,
+	/** Іде назад на своє місце (WalkAnim). */
+	Walk,
 	Count UMETA(Hidden)
 };
 
@@ -63,6 +73,27 @@ enum class EYosypDrunkPhase : uint8
 	Sleep,
 	GetUp,
 	/** Повертається на своє місце. */
+	Return
+};
+
+/** Етап перцівки в анімованого клієнта (AYosypClient, Orders/YosypClientFire.cpp). */
+UENUM(BlueprintType)
+enum class EYosypFirePhase : uint8
+{
+	None,
+	/** «Самовар»: червоніє від шиї до маківки, пара з-під кашкета, кашкет злітає. */
+	Boil,
+	/** Видихає вогонь уперед — обпалює поліцію й відкидає Йосипа, обсмалює собі вуса. */
+	Breath,
+	/** Голова горить: бігає вулицею, шукає воду. */
+	Panic,
+	/** Побачив діжку з водою (актор з тегом YosypWater) — біжить до неї. */
+	ToWater,
+	/** Пірнає головою в діжку. */
+	Dunk,
+	/** Стоїть мокрий, з нього йде пара. */
+	Wet,
+	/** Іде назад на своє місце. */
 	Return
 };
 
@@ -87,6 +118,12 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FYosypClientBoughtSignature, AYos
  * стало…», задкує до лавки позаду (шукає її трасуванням: поверхня BenchMinHeight…BenchMaxHeight у межах
  * BenchSearchDistance за спиною), сідає, куняє, лягає й спить SamogonSleepSeconds, тоді встає й вертається на місце.
  * Без лавки просто похитується. Поки це триває, торгу й бійки немає.
+ *
+ * Перцівка (якщо в персонажа є Boil/FireBreath/PanicRun/Dunk/WalkAnim, Orders/YosypClientFire.cpp): «самовар»
+ * (обличчя червоніє від шиї до маківки, пара, кашкет злітає), вогонь з рота (оглушує поліцію в конусі попереду,
+ * відкидає Йосипа, обсмалює вуса — сажа до кінця дня), біг із палаючою головою вулицею, поки не побачить діжку з водою
+ * (актор з тегом YosypWater у межах WaterSearchRadius), пірнає, стоїть мокрий, іде на місце. Палаюча голова теж
+ * обпалює тих, хто поруч. Без води за PanicMaxSeconds вогонь гасне сам.
  */
 UCLASS()
 class BETTERCALLYOSYP_API AYosypClient : public AActor, public IYosypInteractable
@@ -190,6 +227,31 @@ public:
 	/** Куди сяде (таз над лавкою) — для тестів. */
 	FVector GetBenchSitPoint() const { return SitPoint; }
 
+	/** Почати сцену перцівки (NotifyBought робить це сам). Повертає, чи почалася (потрібні персонаж і анімації). */
+	bool StartFireSequence(int32 Quality = 0);
+
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	EYosypFirePhase GetFirePhase() const { return FirePhase; }
+
+	/** Перервати перцівку одразу: клієнт на своєму місці (пішов додому, новий напій, тести). Сажа на вусах лишається. */
+	void StopFireSequence() { AbortFire(); }
+
+	/** 0…1: наскільки обсмалені вуса й брови (до кінця дня). */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	float GetSootAmount() const { return SootAmount; }
+
+	/** Межа червоного на обличчі, см від ступнів (параметр HeatLevel; дуже мале — не червоніє). */
+	float GetHeatLevel() const { return HeatLevel; }
+
+	/** Скільки разів вогонь цього клієнта відкинув Йосипа (для тестів). */
+	int32 GetPlayerKnockbacks() const { return PlayerKnockbacks; }
+
+	/** Біжить до цієї діжки (nullptr — ще не знайшов). */
+	AActor* GetWaterTarget() const { return WaterActor.Get(); }
+
+	/** Чи зайнятий клієнт ефектом напою («синька», перцівка): тоді без торгу й бійки. */
+	bool IsBusyWithDrink() const { return DrunkPhase != EYosypDrunkPhase::None || FirePhase != EYosypFirePhase::None; }
+
 	/** Що клієнт зараз каже (HUD пише над ним); порожньо — мовчить. */
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
 	FText GetSpeech() const;
@@ -284,6 +346,68 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
 	float LieFeetRoom = 65.f;
 
+	/** Перцівка: що каже, коли закипає; коли голова горить; мокрий. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
+	FText BoilSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
+	FText PanicSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
+	FText WetSpeech;
+
+	/** Колір «самовара» (параметр HeatTint) і закіптюженого обличчя, поки голова горить. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
+	FLinearColor HeatTint = FLinearColor(1.f, 0.32f, 0.08f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
+	FLinearColor SootFaceTint = FLinearColor(0.34f, 0.3f, 0.28f);
+
+	/** Вогонь з рота: дальність (см) і половина кута конуса (°). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "0"))
+	float FireBreathRange = 350.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "0", ClampMax = "180"))
+	float FireBreathHalfAngle = 30.f;
+
+	/** Палаюча голова обпалює всіх у цьому радіусі, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "0"))
+	float FireTouchRadius = 130.f;
+
+	/** Швидкості, під які зроблено цикли PanicRun і Walk (fire_anims.py), см/с. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "1"))
+	float PanicRunSpeed = 187.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "1"))
+	float FireWalkSpeed = 64.f;
+
+	/** Скільки секунд бігає наосліп, перш ніж почати шукати воду, і коли вогонь гасне сам, с. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "0"))
+	float PanicMinSeconds = 2.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "1"))
+	float PanicMaxSeconds = 30.f;
+
+	/** Як далеко від свого місця бігає, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "100"))
+	float PanicLeash = 900.f;
+
+	/** У якому радіусі помічає діжку з водою (актор з тегом YosypWater), см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "0"))
+	float WaterSearchRadius = 1500.f;
+
+	/** Від краю діжки до точки актора, коли пірнає (fire_anims.py: DUNK_GAP), см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
+	float DunkStandGap = 30.f;
+
+	/** Скільки стоїть мокрий, с. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire", meta = (ClampMin = "0"))
+	float WetSeconds = 20.f;
+
+	/** Тег актора-води на карті. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
+	FName WaterTag = TEXT("YosypWater");
+
 	/** Архетип з Data/Clients.csv. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client", meta = (GetOptions = "YosypDataLibrary.GetAllClientIds"))
 	FName ClientId;
@@ -324,6 +448,28 @@ private:
 	/** Крок до точки; true — дійшов. */
 	bool MoveToward(const FVector& Target, float DeltaSeconds);
 
+	// ---- перцівка (Orders/YosypClientFire.cpp)
+	bool HasFireAnims() const;
+	void SetFirePhase(EYosypFirePhase Phase);
+	void TickFire(float DeltaSeconds);
+	void AbortFire();
+	/** Крок до точки з обходом стін (сфера по WorldStatic); bBlocked — нікуди не пройти. true — дійшов. */
+	bool RunToward(const FVector& Target, float Speed, float DeltaSeconds, bool& bBlocked);
+	/** Нова випадкова точка для бігу наосліп (у межах PanicLeash від свого місця). */
+	void PickPanicTarget();
+	/** Чи пройде клієнт по прямій (сфера на висоті колін по WorldStatic). */
+	bool IsPathFree(const FVector& From, const FVector& To) const;
+	/** Найближча вода в межах WaterSearchRadius; заповнює WaterActor і WaterStandPoint. */
+	bool FindWater();
+	/** Обпалити поліцію (Scorch) і відкинути Йосипа в конусі (HalfAngle 180 — навколо). */
+	void BurnAround(const FVector& Forward, float Range, float HalfAngle);
+	/** Голова персонажа (кістка head) у просторі актора; Scale — зріст / 165 см. */
+	FVector GetLocalHead() const;
+	float GetCharacterScale() const;
+	void EmitFireEffects(float DeltaSeconds, float Alpha);
+	/** Чи закіптюжене обличчя (голова горить або ще не вмився). */
+	bool IsFaceSooty() const;
+
 	FYosypCharacterArtEntry CharacterArt;
 	bool bHasCharacter = false;
 	EYosypClientAnim CurrentAnim = EYosypClientAnim::Idle;
@@ -353,6 +499,30 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> FaceMaterial;
+
+	/** Слот вусів і брів (параметр Soot). */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> HairMaterial;
+
+	EYosypFirePhase FirePhase = EYosypFirePhase::None;
+	float FirePhaseTime = 0.f;
+	float FirePhaseLength = 0.f;
+	float PanicTime = 0.f;
+	float NextWaterCheck = 0.f;
+	float PanicRetarget = 0.f;
+	float StuckTime = 0.f;
+	float FxAccumulator = 0.f;
+	float SootAmount = 0.f;
+	float HeatLevel = -1000.f;
+	bool bWashed = false;
+	bool bBreathBurned = false;
+	int32 PlayerKnockbacks = 0;
+	FVector RunTarget = FVector::ZeroVector;
+	FVector WaterStandPoint = FVector::ZeroVector;
+	FVector WaterCenter = FVector::ZeroVector;
+	TWeakObjectPtr<AActor> WaterActor;
+	/** Кого вже обпалило й коли знову можна (с, час світу). */
+	TMap<TWeakObjectPtr<AActor>, float> BurnCooldowns;
 
 	bool bPresent = true;
 	bool bAggressive = false;

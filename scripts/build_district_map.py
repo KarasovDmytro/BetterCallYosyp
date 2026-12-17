@@ -1112,6 +1112,25 @@ def build_smt_nature():
         block(label, loc, size_cm, mat=MI_WHITEWASH, folder=curb_folder, collision=False)
 
 
+def build_water_barrels():
+    # Rain barrels next to clients: after pertsivka an animated client (AYosypClient, Orders/YosypClientFire.cpp) runs
+    # around with a burning head until it sees an actor tagged "YosypWater" within 15 m, then dunks its head into it.
+    # The animation expects the rim about 80 cm high; the client stands 30 cm from the barrel's edge.
+    folder = "Greybox/Clients/WaterBarrels"
+    spots = (
+        ("Mykhailo", -2950.0, -1820.0),
+        ("Kolyan", 950.0, -1900.0),
+        ("Valera", 3800.0, -1950.0),
+    )
+    for client_id, x, y in spots:
+        prefix = "District_RainBarrel_" + client_id
+        body = cylinder(prefix + "_Body", (x, y, 40.0), 28.0, 80.0, mat=MI_WOOD, folder=folder)
+        body.set_editor_property("tags", [unreal.Name("YosypWater")])
+        cylinder(prefix + "_Water", (x, y, 76.5), 25.0, 1.0, mat=MI_GLASS_BOTTLE, folder=folder, collision=False)
+        cylinder(prefix + "_HoopLow", (x, y, 18.0), 28.8, 5.0, mat=MI_METAL_DARK, folder=folder, collision=False)
+        cylinder(prefix + "_HoopHigh", (x, y, 64.0), 28.8, 5.0, mat=MI_METAL_DARK, folder=folder, collision=False)
+
+
 def build_paraska():
     # Baba Paraska behind Market_Counter (-1900, 2400), facing South (-Y): a YosypVendor actor (VendorId=Paraska).
     # It shows the animated SK_Paraska from Yosyp Art (Characters, key Vendor.Paraska), or a cylinder until she is imported.
@@ -1218,6 +1237,7 @@ build_smt_architecture()
 build_smt_nature()
 build_interiors()
 build_paraska()
+build_water_barrels()
 light_count = build_lighting(existing)
 ambient_count = build_audio()
 properties_summary = build_properties()

@@ -178,6 +178,7 @@ bool FYosypQualityTest::RunTest(const FString& Parameters)
 		TestFalse(FString::Printf(TEXT("%s has a label"), Case.Product), Effect->GetLabel().IsEmpty());
 	}
 	Client->NotifyBought(TEXT("Pertsivka"), 50, 3);
+	Client->Tick(0.5f); // анімований клієнт сам пускає пару й вогонь (YosypClientFire.cpp), заглушка — компонент ефекту
 	Effect->TickComponent(0.5f, LEVELTICK_All, nullptr);
 	TestTrue(TEXT("Fire breath emits particles"), Effect->GetVisibleParticles() > 0);
 

@@ -53,6 +53,7 @@ npx -y sculta-3d eval --strict --scene --out SM_Kolyan_Wrench.glb < Kolyan_Wrenc
 | `A_Kolyan_Hit` | 36, раз | отримав удар: голова назад, руки розлетілися |
 | `A_Kolyan_Hopak` | 32, цикл | горілка з салом: присядка з викиданням ніг, ключ над головою |
 | `A_Kolyan_Woozy/SitDown/Sit/LieDown/Sleep/GetUp` | — | «синька» від самогону, як у Михайла (`Shared/drunk_sleep_anims.py`) |
+| `A_Kolyan_Boil/FireBreath/PanicRun/Dunk/Walk` | — | перцівка, як у Михайла (`Shared/fire_anims.py`); кістка `cap` для кепки, слот `M_Kolyan_Hair` для вусів |
 
 ## У грі
 - **Імпорт:** `scripts/import_kolyan_ue5.py` (редактор закритий — через `UnrealEditor-Cmd -run=pythonscript`, або Tools → Execute Python Script).

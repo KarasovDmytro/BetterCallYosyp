@@ -124,6 +124,7 @@ void UYosypDrinkEffectComponent::Play(EYosypDrinkEffect InEffect, int32 InQualit
 	}
 	Effect = InEffect;
 	Quality = InQuality;
+	bUntilStopped = false;
 	Elapsed = 0.f;
 	EmitAccumulator = 0.f;
 	Duration = FMath::Max(0.5f, UYosypDataLibrary::GetBalanceValue(TEXT("DrinkEffectSeconds"), 6.f));
@@ -158,6 +159,12 @@ void UYosypDrinkEffectComponent::Play(EYosypDrinkEffect InEffect, int32 InQualit
 	OnEffectStarted.Broadcast(Effect, Quality);
 }
 
+void UYosypDrinkEffectComponent::PlayUntilStopped(EYosypDrinkEffect InEffect, int32 InQuality)
+{
+	Play(InEffect, InQuality);
+	bUntilStopped = IsPlaying();
+}
+
 void UYosypDrinkEffectComponent::Stop()
 {
 	if (Effect == EYosypDrinkEffect::None)
@@ -189,7 +196,7 @@ void UYosypDrinkEffectComponent::TickComponent(float DeltaTime, ELevelTick TickT
 		return;
 	}
 	Elapsed += DeltaTime;
-	if (Elapsed >= Duration)
+	if (Elapsed >= Duration && !bUntilStopped)
 	{
 		Stop();
 		return;
@@ -210,7 +217,7 @@ void UYosypDrinkEffectComponent::TickComponent(float DeltaTime, ELevelTick TickT
 					FVector(FMath::FRandRange(-10.f, 10.f), Side * 25.f, 70.f), YosypDrinkEffect::Smoke, 1.2f, 0.08f, 0.3f);
 			}
 		}
-		else if (Effect == EYosypDrinkEffect::FireBreath)
+		else if (Effect == EYosypDrinkEffect::FireBreath && bShowStubFire)
 		{
 			SpawnParticle(FVector(35.f, 0.f, Head - 40.f),
 				FVector(260.f, FMath::FRandRange(-40.f, 40.f), FMath::FRandRange(-10.f, 30.f)), YosypDrinkEffect::Fire, 0.6f, 0.15f, 0.03f);

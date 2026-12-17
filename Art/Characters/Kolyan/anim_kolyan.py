@@ -25,6 +25,7 @@ from mathutils import Quaternion, Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
 import drunk_sleep_anims as drunk  # noqa: E402  (Woozy, SitDown, Sit, LieDown, Sleep, GetUp — «синька» від самогону)
+import fire_anims as fire  # noqa: E402  (Boil, FireBreath, PanicRun, Dunk, Walk — перцівка)
 
 FPS = 30
 
@@ -353,6 +354,7 @@ def build(rig):
         act.use_fake_user = True
         actions[name] = act
     drunk.build_into(p, DRUNK, "A_Kolyan_", actions, p.key)
+    fire.build_into(p, DRUNK, "A_Kolyan_", actions, p.key)
     # перевірка: де губки ключа в Idle (мають бути над підлогою, біля коліна)
     p.clear()
     legs_stand(p, 0.0)
@@ -379,7 +381,7 @@ def export(rig, actions, out_dir, fbx_kwargs):
     files = []
     for name, act in actions.items():
         rig.animation_data.action = act
-        frames = (ANIMS.get(name) or drunk.ANIMS[name])["frames"]
+        frames = (ANIMS.get(name) or drunk.ANIMS.get(name) or fire.ANIMS[name])["frames"]
         sc.frame_start, sc.frame_end = 1, frames + 1
         path = os.path.join(out_dir, "A_Kolyan_%s.fbx" % name)
         kw = dict(fbx_kwargs)
