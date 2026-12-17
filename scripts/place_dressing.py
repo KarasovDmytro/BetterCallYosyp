@@ -77,6 +77,17 @@ def place(label, model, x, y, yaw, collision):
         disable_collision(actor, comp)
 
 
+def place_hidden_floor(label, x, y, z, sx_cm, sy_cm, sz_cm, folder="Dressing/BusStop"):
+    actor = actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(x, y, z), unreal.Rotator())
+    actor.set_actor_label(PREFIX + label)
+    actor.set_folder_path(folder)
+    actor.set_actor_scale3d(unreal.Vector(sx_cm / 100.0, sy_cm / 100.0, sz_cm / 100.0))
+    comp = actor.static_mesh_component
+    comp.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
+    comp.set_visibility(False)
+    comp.set_collision_enabled(unreal.CollisionEnabled.QUERY_AND_PHYSICS)
+
+
 def main():
     level = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     if not level.load_level(MAP):
@@ -101,6 +112,8 @@ def main():
 
     for spec in MARKET + STOP + SHACK:
         place(*spec)
+    # 8-см плита підлоги зупинки: Степан перечіплюється через неї (AYosypClient::FindTripLedge), бо сам SM_BusStop без колізії.
+    place_hidden_floor("BusStop_Floor", -3650.0, -1945.0, 4.0, 430.0, 220.0, 8.0)
 
     # Як і place_water_wells.py: недобудований NavMesh не зберігаємо, гра збудує його сама.
     for actor in actors.get_all_level_actors():
