@@ -157,6 +157,23 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> DunkAnim;
 
+	/** «Синька» без лавки: сідає на землю спиною до стіни, куняє, лягає вздовж стіни, спить, встає
+	 *  (drunk_sleep_anims.py: WallSitDown/WallSit/WallLieDown/WallSleep/WallGetUp). Без них — лише хитається на місці. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> WallSitDownAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> WallSitAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> WallLieDownAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> WallSleepAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> WallGetUpAnim;
+
 	/** Швидкість руху (см/с), під яку зроблено цикл ходьби: play rate = швидкість / це значення, щоб ступні не ковзали. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations", meta = (ClampMin = "1"))
 	float WalkAnimSpeed = 150.f;

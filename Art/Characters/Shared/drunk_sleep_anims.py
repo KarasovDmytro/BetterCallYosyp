@@ -11,6 +11,13 @@
   Sleep   — спить на лавці, хропе: дихає животом, ліва рука звисає до підлоги (цикл);
   GetUp   — встає (раз): лежачи -> сидячи -> стоячи над стопами на STEP попереду, як на початку SitDown.
 
+Без лавки, біля стіни («Фух… піду я перепочину»): те саме на землі, спиною до стіни (стіна — WALL_GAP позаду таза):
+  WallSitDown — з присяду сідає на землю, коліна вгору, стопи на WALL_STEP попереду таза (раз);
+  WallSit     — сидить, прихилившись до стіни, лікоть на коліні, куняє (цикл);
+  WallLieDown — сповзає й лягає на землю вздовж стіни, головою вліво (раз);
+  WallSleep   — спить на землі (цикл);
+  WallGetUp   — встає й стоїть над стопами на WALL_STEP попереду, як на початку WallSitDown (раз).
+
 Домовленості з C++ (AYosypClient): верх лавки в анімаціях — SEAT над підлогою; таз сидячи й лежачи — над точкою актора;
 стоячи на початку SitDown і в кінці GetUp тіло зсунуте на STEP уперед (-Y персонажа). Лежить уздовж лавки вліво (+X).
 
@@ -24,6 +31,8 @@ X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 SEAT = 0.45      # верх лавки над підлогою, м (AYosypClient: BenchSeatHeight = 45 см)
 STEP = 0.36      # наскільки стопи сидячого попереду таза, м (AYosypClient: SitStepForward = 36 см)
 SHUFFLE_STEP = 0.12    # довжина дрібного кроку назад, м
+WALL_STEP = 0.50   # біля стіни: стопи сидячого на землі попереду таза, м (AYosypClient: WallStepForward = 50 см)
+WALL_GAP = 0.40    # від таза сидячого до стіни позаду, м (AYosypClient: WallSitGap = 40 см)
 SHUFFLE_FRAMES = 16    # два кроки за цикл: швидкість 2 * 0.12 м / (16 / 30 с) = 45 см/с (AYosypClient: DrunkWalkSpeed)
 
 ANIMS = {
@@ -34,6 +43,11 @@ ANIMS = {
     "LieDown": dict(frames=45, loop=False),
     "Sleep":   dict(frames=90, loop=True),
     "GetUp":   dict(frames=50, loop=False),
+    "WallSitDown": dict(frames=50, loop=False),
+    "WallSit":     dict(frames=90, loop=True),
+    "WallLieDown": dict(frames=50, loop=False),
+    "WallSleep":   dict(frames=90, loop=True),
+    "WallGetUp":   dict(frames=60, loop=False),
 }
 
 TORSO = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head", "clavicle_l", "clavicle_r", "ball_l", "ball_r"]
@@ -62,6 +76,7 @@ class Char:
         self.hip_z = p.pos("thigh_l").z
         self.pelvis_z = p.pos("pelvis").z
         self.drop = self.hip_z - (SEAT + self.butt)
+        self.ground_drop = self.hip_z - self.butt     # сісти на землю
 
 
 def _smooth(u):
@@ -169,13 +184,14 @@ def pose_sit(p, C, t):
     floor_prop_arm(p, kr + Vector((-0.04 * k, 0.15 * k, 0.12 * k)), (-0.15, -1.0), C.prop_len)
 
 
-def pose_lie(p, C, t):
+def pose_lie(p, C, t, seat=SEAT):
+    """seat — висота, на якій лежить (лавка SEAT або земля 0)."""
     k = C.k
     a = 2 * math.pi * t
     breath = math.sin(2 * a)
     snore = max(0.0, breath)
     # на спину, головою вліво (+X): верх тіла -> +X, перед -> +Z
-    p.move("pelvis", (0, 0, C.lie_z - C.pelvis_z))
+    p.move("pelvis", (0, 0, C.lie_z - (SEAT - seat) - C.pelvis_z))
     p.rot("pelvis", [(Y, 90.0), (X, -90.0)])
     p.rot("spine_01", [(X, -2.0 - 2.5 * breath)])              # живіт піднімається
     p.rot("spine_02", [(X, -1.0 * breath)])
@@ -191,15 +207,66 @@ def pose_lie(p, C, t):
     # права рука лежить уздовж тіла збоку (спина лавки, +Y), предмет — уздовж ноги до ступні, назовні від тіла
     sh = p.pos("upperarm_r")
     side = sh.y + C.arm_out * k                                 # трохи назовні від боку (у Коляна — від пуза)
-    zl = max(SEAT + 0.05, sh.z - 0.06)
+    zl = max(seat + 0.05, sh.z - 0.06)
     el = Vector((sh.x - 0.26 * k, side, zl + 0.02))
     wr = Vector((sh.x - 0.52 * k, side + 0.02, zl))
     p.arm("_r", el, wr, wr + Vector((-0.10, 0.0, -0.005)))
-    # ліва звисає з лавки до підлоги, ледь гойдається
     sl = p.pos("upperarm_l")
     sw = 0.020 * math.sin(a)
+    if seat < 0.2:
+        # на землі: ліва рука розкинута вбік по землі, ледь ворушиться
+        p.arm("_l", Vector((sl.x - 0.06, sl.y - 0.22 * k, seat + 0.07)), Vector((sl.x - 0.02 + sw, sl.y - 0.44 * k, seat + 0.05)),
+              Vector((sl.x + 0.02 + sw, sl.y - 0.54 * k, seat + 0.04)))
+        return
+    # ліва звисає з лавки до підлоги, ледь гойдається
     p.arm("_l", Vector((sl.x - 0.02 + sw * 0.5, sl.y - 0.10 * k, sl.z - 0.24 * k)),
           Vector((sl.x - 0.04 + sw, sl.y - 0.15 * k, 0.11)), Vector((sl.x - 0.05 + sw, sl.y - 0.17 * k, 0.02)))
+
+
+def pose_wall_mid(p, C):
+    """Посередині сідання на землю: глибокий присід, таз назад-униз, корпус уперед, ліва рука тягнеться до землі."""
+    k = C.k
+    p.move("pelvis", (0, -WALL_STEP * 0.55, -C.ground_drop * 0.55))
+    p.rot("pelvis", [(X, 24.0)])
+    p.rot("spine_01", [(X, 16.0)])
+    p.rot("spine_02", [(X, 8.0)])
+    p.rot("neck_01", [(X, -8.0)])
+    p.rot("head", [(X, -14.0)])
+    for sd, s in (("l", 1), ("r", -1)):
+        ankle = Vector((s * (C.ankle[0] + 0.04), -WALL_STEP, C.ankle[1]))
+        p.leg_ik(sd, ankle, (s * 0.35, -1.0, 0.4))
+    sh = p.pos("upperarm_l")
+    p.arm("_l", sh + Vector((0.10 * k, -0.10 * k, -0.22 * k)), sh + Vector((0.14 * k, -0.12 * k, -0.46 * k)),
+          sh + Vector((0.15 * k, -0.14 * k, -0.56 * k)))
+    shr = p.pos("upperarm_r")
+    floor_prop_arm(p, shr + Vector((-0.08 * k, -0.12 * k, -0.20 * k)), (-0.3, -1.0), C.prop_len)
+
+
+def pose_wall_sit(p, C, t):
+    """Сидить на землі, прихилившись спиною до стіни (позаду, +Y), коліна вгору, куняє."""
+    k = C.k
+    a = 2 * math.pi * t
+    breath = math.sin(2 * a)
+    nod = 4.0 + 30.0 * _smooth(t / 0.70) if t < 0.70 else 34.0 - 36.0 * _smooth((t - 0.70) / 0.06) if t < 0.76 \
+        else -2.0 + 6.0 * _smooth((t - 0.76) / 0.24)
+    p.move("pelvis", (0, 0, -C.ground_drop))
+    p.rot("pelvis", [(X, -24.0)])                                 # відкинувся спиною на стіну
+    p.rot("spine_01", [(X, 6.0 + 1.5 * breath), (Y, 2.0 * math.sin(a))])
+    p.rot("spine_02", [(X, 3.0)])
+    p.rot("spine_03", [(X, 2.0 - 1.0 * breath)])
+    p.rot("neck_01", [(X, 10.0)])
+    p.rot("head", [(X, nod), (Z, 6.0 * math.sin(a)), (Y, -6.0)])
+    for sd, s in (("l", 1), ("r", -1)):
+        ankle = Vector((s * (C.ankle[0] + 0.06), -WALL_STEP, C.ankle[1]))
+        p.leg_ik(sd, ankle, (s * 0.25, -0.5, 1.0))               # коліна вгору
+    # ліва: лікоть на коліні, кисть звисає
+    knee, sh = p.pos("calf_l"), p.pos("upperarm_l")
+    el = knee + Vector((0.03 * k, 0.04 * k, 0.05 * k))
+    wr = el + Vector((-0.04 * k, -0.20 * k, -0.06 * k))
+    p.arm("_l", el, wr, wr + Vector((0.0, -0.06 * k, -0.08 * k)))
+    # права: рука на землі біля стегна, предмет лежить кінцем на землі
+    shr = p.pos("upperarm_r")
+    floor_prop_arm(p, shr + Vector((-0.10 * k, -0.06 * k, -0.24 * k)), (-0.5, -1.0), C.prop_len)
 
 
 # ------------------------------------------------------------------ змішування
@@ -270,6 +337,18 @@ def build_into(p, C, prefix, actions, key_frame):
                               (40, lambda: pose_sit(p, C, 0.0))], f)
             elif name == "LieDown":
                 pose_keys(p, [(0, lambda: pose_sit(p, C, 0.0)), (45, lambda: pose_lie(p, C, 0.0))], f)
+            elif name == "WallSit":
+                pose_wall_sit(p, C, (f / n) % 1.0)
+            elif name == "WallSleep":
+                pose_lie(p, C, (f / n) % 1.0, seat=0.0)
+            elif name == "WallSitDown":
+                pose_keys(p, [(0, lambda: pose_woozy(p, C, 0.0, WALL_STEP)), (24, lambda: pose_wall_mid(p, C)),
+                              (50, lambda: pose_wall_sit(p, C, 0.0))], f)
+            elif name == "WallLieDown":
+                pose_keys(p, [(0, lambda: pose_wall_sit(p, C, 0.0)), (50, lambda: pose_lie(p, C, 0.0, seat=0.0))], f)
+            elif name == "WallGetUp":
+                pose_keys(p, [(0, lambda: pose_lie(p, C, 0.0, seat=0.0)), (22, lambda: pose_wall_sit(p, C, 0.76)),
+                              (40, lambda: pose_wall_mid(p, C)), (60, lambda: pose_woozy(p, C, 0.0, WALL_STEP))], f)
             elif name == "GetUp":
                 pose_keys(p, [(0, lambda: pose_lie(p, C, 0.0)), (22, lambda: pose_sit(p, C, 0.76)),
                               (36, lambda: pose_mid(p, C)), (50, lambda: pose_woozy(p, C, 0.0, STEP))], f)

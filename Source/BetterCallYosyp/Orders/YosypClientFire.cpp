@@ -13,6 +13,8 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
+#include "NavigationPath.h"
+#include "NavigationSystem.h"
 #include "Orders/YosypDrinkEffectComponent.h"
 #include "Police/YosypPolice.h"
 
@@ -276,7 +278,7 @@ bool AYosypClient::FindWater()
 		FVector Origin;
 		FVector Extent;
 		Candidate->GetActorBounds(false, Origin, Extent);
-		const float Distance = FVector::Dist2D(Origin, Location);
+		const float Distance = FVector::Dist(Origin, Location); // у 3D: вода на іншій висоті (дах, підвал) — не поруч
 		if (Distance <= BestDistance)
 		{
 			Best = Candidate;
@@ -297,8 +299,30 @@ bool AYosypClient::FindWater()
 		FromWater = -GetActorForwardVector().GetSafeNormal2D();
 	}
 	WaterStandPoint = WaterCenter + FromWater * (FMath::Max(BestExtent.X, BestExtent.Y) + DunkStandGap);
-	UE_LOG(LogYosyp, Log, TEXT("%s: sees water %s, running to it"), *ClientId.ToString(), *Best->GetName());
+	// Колодязь може бути за кілька будинків: шлях по NavMesh (як у патруля), без нього — навпростець з обходом стін.
+	WaterPath.Reset();
+	WaterPathIndex = 0;
+	if (UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
+	{
+		const UNavigationPath* Path = Nav->GetDefaultNavDataInstance()
+			? UNavigationSystemV1::FindPathToLocationSynchronously(World, Location, WaterStandPoint, this) : nullptr;
+		if (Path && Path->IsValid() && !Path->IsPartial() && Path->PathPoints.Num() > 1)
+		{
+			WaterPath.Append(Path->PathPoints.GetData() + 1, Path->PathPoints.Num() - 1);
+		}
+	}
+	if (WaterPath.IsEmpty() || FVector::Dist2D(WaterPath.Last(), WaterStandPoint) > 1.f)
+	{
+		WaterPath.Add(WaterStandPoint);
+	}
+	UE_LOG(LogYosyp, Log, TEXT("%s: runs to water %s, %.0f cm away, %d waypoints"), *ClientId.ToString(), *Best->GetName(),
+		BestDistance, WaterPath.Num());
 	return true;
+}
+
+FVector AYosypClient::GetWaterWaypoint() const
+{
+	return WaterPath.IsValidIndex(WaterPathIndex) ? WaterPath[WaterPathIndex] : WaterStandPoint;
 }
 
 void AYosypClient::BurnAround(const FVector& Forward, float Range, float HalfAngle)
@@ -414,7 +438,7 @@ void AYosypClient::TickFire(float DeltaSeconds)
 		PanicTime += DeltaSeconds;
 		BurnAround(GetActorForwardVector(), FireTouchRadius, 180.f);
 		bool bBlocked = false;
-		if (PanicTime >= PanicMaxSeconds)
+		if (FirePhase == EYosypFirePhase::Panic && PanicTime >= PanicMaxSeconds)
 		{
 			// Вода так і не трапилася — погасло само, лише димить.
 			const FVector Top = GetLocalHead() + FVector(0.f, 0.f, 27.f * GetCharacterScale());
@@ -449,10 +473,15 @@ void AYosypClient::TickFire(float DeltaSeconds)
 		}
 		else
 		{
-			const bool bReached = RunToward(WaterStandPoint, PanicRunSpeed, DeltaSeconds, bBlocked);
+			const bool bReached = RunToward(GetWaterWaypoint(), PanicRunSpeed, DeltaSeconds, bBlocked);
 			StuckTime = bBlocked ? StuckTime + DeltaSeconds : 0.f;
-			if (bReached)
+			if (bReached && WaterPathIndex + 1 < WaterPath.Num())
 			{
+				++WaterPathIndex;
+			}
+			else if (bReached)
+			{
+				SetActorLocation(FVector(WaterStandPoint.X, WaterStandPoint.Y, GetActorLocation().Z));
 				SetFirePhase(EYosypFirePhase::Dunk);
 			}
 			else if (StuckTime > 2.f)
