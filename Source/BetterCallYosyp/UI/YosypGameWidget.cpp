@@ -617,7 +617,7 @@ void UYosypGameWidget::BuildInventory()
 	InventoryPanel = MakePanel(YosypUI::Cardboard, YosypUI::CardboardEdge, 10.f, FMargin(16.f, 12.f));
 	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
 	InventoryPanel->SetContent(Column);
-	Column->AddChildToVerticalBox(MakeText(LOCTEXT("BagTitle", "Торба  (Tab — закрити, колесо — вибрати)"), 16, YosypUI::CardboardInk, true))
+	Column->AddChildToVerticalBox(MakeText(LOCTEXT("BagTitle", "Торба  (Tab — закрити, колесо або цифри — вибрати)"), 16, YosypUI::CardboardInk, true))
 		->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
 	InventoryGrid = WidgetTree->ConstructWidget<UUniformGridPanel>();
 	InventoryGrid->SetSlotPadding(FMargin(4.f));

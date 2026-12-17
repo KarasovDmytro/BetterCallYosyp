@@ -126,18 +126,18 @@ void AYosypCharacter::EnsureDefaultInput()
 	if (!SelectItemAction) { SelectItemAction = MakeAction(TEXT("IA_SelectItem"), EInputActionValueType::Axis1D); }
 	if (!PhoneAction) { PhoneAction = MakeAction(TEXT("IA_Phone"), EInputActionValueType::Boolean); }
 	if (!PunchAction) { PunchAction = MakeAction(TEXT("IA_Punch"), EInputActionValueType::Boolean); }
-	if (!BargainNeighborlyAction) { BargainNeighborlyAction = MakeAction(TEXT("IA_BargainNeighborly"), EInputActionValueType::Boolean); }
-	if (!BargainFairAction) { BargainFairAction = MakeAction(TEXT("IA_BargainFair"), EInputActionValueType::Boolean); }
-	if (!BargainGreedyAction) { BargainGreedyAction = MakeAction(TEXT("IA_BargainGreedy"), EInputActionValueType::Boolean); }
 	if (!RotateAction) { RotateAction = MakeAction(TEXT("IA_Rotate"), EInputActionValueType::Boolean); }
 	if (!PauseAction) { PauseAction = MakeAction(TEXT("IA_Pause"), EInputActionValueType::Boolean); }
-	if (!MenuOption4Action) { MenuOption4Action = MakeAction(TEXT("IA_MenuOption4"), EInputActionValueType::Boolean); }
-	if (!MenuOption5Action) { MenuOption5Action = MakeAction(TEXT("IA_MenuOption5"), EInputActionValueType::Boolean); }
-	if (!MenuOption6Action) { MenuOption6Action = MakeAction(TEXT("IA_MenuOption6"), EInputActionValueType::Boolean); }
-	// Меню паузи працює, коли гра на паузі: клавіші 1–4 і Esc мають спрацьовувати й тоді.
-	for (UInputAction* Action : { BargainNeighborlyAction.Get(), BargainFairAction.Get(), BargainGreedyAction.Get(), PauseAction.Get(), MenuOption4Action.Get(), MenuOption5Action.Get(), MenuOption6Action.Get() })
+	PauseAction->bTriggerWhenPaused = true;
+	NumberKeyActions.SetNum(9);
+	for (int32 Index = 0; Index < NumberKeyActions.Num(); ++Index)
 	{
-		Action->bTriggerWhenPaused = true;
+		if (!NumberKeyActions[Index])
+		{
+			NumberKeyActions[Index] = MakeAction(*FString::Printf(TEXT("IA_Number%d"), Index + 1), EInputActionValueType::Boolean);
+		}
+		// Меню паузи працює, коли гра на паузі: цифри мають спрацьовувати й тоді.
+		NumberKeyActions[Index]->bTriggerWhenPaused = true;
 	}
 
 	if (DefaultMappingContext)
@@ -174,15 +174,14 @@ void AYosypCharacter::EnsureDefaultInput()
 	Context->MapKey(SelectItemAction, EKeys::MouseWheelAxis);
 	Context->MapKey(PhoneAction, EKeys::Q);
 	Context->MapKey(PunchAction, EKeys::LeftMouseButton);
-	Context->MapKey(BargainNeighborlyAction, EKeys::One);
-	Context->MapKey(BargainFairAction, EKeys::Two);
-	Context->MapKey(BargainGreedyAction, EKeys::Three);
 	Context->MapKey(RotateAction, EKeys::R);
 	Context->MapKey(PauseAction, EKeys::Escape); // у PIE Esc зупиняє гру — там користуйся P
 	Context->MapKey(PauseAction, EKeys::P);
-	Context->MapKey(MenuOption4Action, EKeys::Four);
-	Context->MapKey(MenuOption5Action, EKeys::Five);
-	Context->MapKey(MenuOption6Action, EKeys::Six);
+	const FKey NumberKeys[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine };
+	for (int32 Index = 0; Index < NumberKeyActions.Num(); ++Index)
+	{
+		Context->MapKey(NumberKeyActions[Index], NumberKeys[Index]);
+	}
 
 	DefaultMappingContext = Context;
 }
@@ -231,14 +230,13 @@ void AYosypCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	Input->BindAction(SelectItemAction, ETriggerEvent::Triggered, this, &AYosypCharacter::SelectItem);
 	Input->BindAction(PhoneAction, ETriggerEvent::Started, this, &AYosypCharacter::TogglePhone);
 	Input->BindAction(PunchAction, ETriggerEvent::Started, this, &AYosypCharacter::DoPunch);
-	Input->BindAction(BargainNeighborlyAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseNeighborly);
-	Input->BindAction(BargainFairAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseFair);
-	Input->BindAction(BargainGreedyAction, ETriggerEvent::Started, this, &AYosypCharacter::ChooseGreedy);
 	Input->BindAction(PauseAction, ETriggerEvent::Started, this, &AYosypCharacter::TogglePauseMenu);
 	Input->BindAction(RotateAction, ETriggerEvent::Started, this, &AYosypCharacter::DoRotateOrPickUp);
-	Input->BindAction(MenuOption4Action, ETriggerEvent::Started, this, &AYosypCharacter::ChooseMenuOption4);
-	Input->BindAction(MenuOption5Action, ETriggerEvent::Started, this, &AYosypCharacter::ChooseMenuOption5);
-	Input->BindAction(MenuOption6Action, ETriggerEvent::Started, this, &AYosypCharacter::ChooseMenuOption6);
+	for (int32 Index = 0; Index < NumberKeyActions.Num(); ++Index)
+	{
+		Input->BindActionValueLambda(NumberKeyActions[Index], ETriggerEvent::Started,
+			[this, Number = Index + 1](const FInputActionValue&) { PressNumberKey(Number); });
+	}
 }
 
 void AYosypCharacter::Move(const FInputActionValue& Value)
@@ -316,22 +314,30 @@ void AYosypCharacter::TogglePhone()
 	}
 }
 
-void AYosypCharacter::ChooseNeighborly()
+void AYosypCharacter::PressNumberKey(int32 Number)
 {
-	if (bPauseMenuOpen) { ChoosePauseOption(1); return; }
-	if (!GetWorld()->IsPaused()) { Bargain->Choose(EYosypBargainOption::Neighborly); }
-}
-
-void AYosypCharacter::ChooseFair()
-{
-	if (bPauseMenuOpen) { ChoosePauseOption(2); return; }
-	if (!GetWorld()->IsPaused()) { Bargain->Choose(EYosypBargainOption::Fair); }
-}
-
-void AYosypCharacter::ChooseGreedy()
-{
-	if (bPauseMenuOpen) { ChoosePauseOption(3); return; }
-	if (!GetWorld()->IsPaused()) { Bargain->Choose(EYosypBargainOption::Greedy); }
+	if (bPauseMenuOpen)
+	{
+		if (Number <= 6)
+		{
+			ChoosePauseOption(Number); // у меню паузи шість пунктів
+		}
+		return;
+	}
+	if (GetWorld()->IsPaused())
+	{
+		return;
+	}
+	if (Bargain->IsOpen())
+	{
+		static const EYosypBargainOption Options[] = { EYosypBargainOption::Neighborly, EYosypBargainOption::Fair, EYosypBargainOption::Greedy };
+		if (Number >= 1 && Number <= UE_ARRAY_COUNT(Options))
+		{
+			Bargain->Choose(Options[Number - 1]);
+		}
+		return;
+	}
+	Inventory->SelectSlot(Number - 1); // слот, якого немає, SelectSlot ігнорує
 }
 
 void AYosypCharacter::DoRotateOrPickUp()
@@ -349,21 +355,6 @@ void AYosypCharacter::DoRotateOrPickUp()
 	{
 		Placement->TryPickUp(Equipment);
 	}
-}
-
-void AYosypCharacter::ChooseMenuOption4()
-{
-	if (bPauseMenuOpen) { ChoosePauseOption(4); }
-}
-
-void AYosypCharacter::ChooseMenuOption5()
-{
-	if (bPauseMenuOpen) { ChoosePauseOption(5); }
-}
-
-void AYosypCharacter::ChooseMenuOption6()
-{
-	if (bPauseMenuOpen) { ChoosePauseOption(6); }
 }
 
 void AYosypCharacter::TogglePauseMenu()
