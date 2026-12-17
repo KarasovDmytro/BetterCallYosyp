@@ -6,7 +6,8 @@
   * зупинка, стиль «Хатинка»: павільйон BusStop, стовп із табличкою «A» й розкладом, бідони, велосипед, пес;
   * лавка біля зупинки, стиль «Колода»: StopBench;
   * халупа Йосипа, стиль «Мазанка» (занедбана): Shack — стіни, стріха, кімната з меблями, двір. Ліжко, чан і апарат
-    лишаються ігровими акторами (Shack_Bed, Shack_Fermenter, Shack_Still); стіни моделі збігаються з колізією Shack_Wall*.
+    лишаються ігровими акторами (Shack_Bed, Shack_Fermenter, Shack_Still); стіни моделі збігаються з колізією Shack_Wall*;
+  * магазин пляшок, стиль «Наливайка»: ShopBottles — цегляна хата, смугаста маркіза, вітрини з пляшками, бочка квасу.
 
 Кубики, які моделі заміняють, не видаляються: їх лише ховає (set_visibility(False)), а колізія лишається.
 По ній ходять гравець і клієнти, а дід Михайло після самогону знаходить лавку (AYosypClient::FindBench шукає поверхню
@@ -48,11 +49,17 @@ STOP = [
 SHACK = [
     ("Shack", "Shack", 1000.0, 0.0, 0.0, False),
 ]
+# Магазин пляшок («Магазин розхідників»), стиль «Наливайка». З колізією моделі: бочка квасу, столики й стовпчики
+# маркізи тверді; прилавок і стіни дублюють сховані кубики, ігрова пляшка Shop_Consumables_EmptyBottle лишається на прилавку.
+SHOP = [
+    ("Shop_Bottles", "ShopBottles", -2400.0, -150.0, -90.0, True),
+]
 
 # Кубики, що ховаються (колізія лишається): точна мітка або початок мітки.
-HIDE_EXACT = ("Market_Counter", "Market_Canopy", "Bench", "Shack_Roof")
+HIDE_EXACT = ("Market_Counter", "Market_Canopy", "Bench", "Shack_Roof", "Shop_Consumables_Counter", "Shop_Consumables_Canopy")
 HIDE_PREFIX = ("District_Market_Post_", "District_Market_StallWest", "District_Market_StallEast", "District_Market_Fence",
-               "District_MktFencePost", "District_BusStop_", "Shack_Wall", "District_Shack_")
+               "District_MktFencePost", "District_BusStop_", "Shack_Wall", "District_Shack_",
+               "District_ShopConsumables_", "District_ShopCons_")
 
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
@@ -110,7 +117,7 @@ def main():
         raise RuntimeError("District_Market_Pad not found")
     pad.static_mesh_component.set_material(0, unreal.load_asset(PAD_MATERIAL))
 
-    for spec in MARKET + STOP + SHACK:
+    for spec in MARKET + STOP + SHACK + SHOP:
         place(*spec)
     # 8-см плита підлоги зупинки: Степан перечіплюється через неї (AYosypClient::FindTripLedge), бо сам SM_BusStop без колізії.
     place_hidden_floor("BusStop_Floor", -3650.0, -1945.0, 4.0, 430.0, 220.0, 8.0)
@@ -121,7 +128,7 @@ def main():
             actors.destroy_actor(actor)
     if not level.save_current_level():
         raise RuntimeError("save_current_level failed (git lfs lock Content/Maps/L_Prototype.umap?)")
-    unreal.log("place_dressing: placed %d models, hid %d greybox actors" % (len(MARKET) + len(STOP) + len(SHACK), hidden))
+    unreal.log("place_dressing: placed %d models, hid %d greybox actors" % (len(MARKET) + len(STOP) + len(SHACK) + len(SHOP), hidden))
 
 
 if __name__ == "__main__":
