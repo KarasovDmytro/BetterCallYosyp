@@ -13,11 +13,13 @@ enum class EYosypVolumeChannel : uint8
 	/** Звуки: кроки, удари, гроші, обладнання, поліція. */
 	Sfx,
 	/** Фон: ембієнт на карті (село, ринок). */
-	Ambience
+	Ambience,
+	/** Голоси: озвучені репліки (картки прологу). */
+	Voice
 };
 
 /**
- * Налаштування гравця, що переживають перезапуск гри: гучність музики, звуків і фону та чутливість миші.
+ * Налаштування гравця, що переживають перезапуск гри: гучність музики, звуків, фону й голосів та чутливість миші.
  * Зберігаються рушієм у Saved/Config/<платформа>/GameUserSettings.ini (не в збереженні гри: «Нова гра» їх не скидає).
  * Клас підключено в Config/DefaultEngine.ini (GameUserSettingsClassName). Гучність застосовує UYosypVolumeSubsystem.
  */
@@ -63,6 +65,9 @@ protected:
 
 	UPROPERTY(Config)
 	float AmbienceVolume = 1.f;
+
+	UPROPERTY(Config)
+	float VoiceVolume = 1.f;
 
 	UPROPERTY(Config)
 	float MouseSensitivity = 1.f;

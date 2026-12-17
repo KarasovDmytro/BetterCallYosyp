@@ -104,7 +104,7 @@ def create_attenuations():
 
 
 MIX_PATH = "/Game/Audio/Mix"
-SOUND_CLASSES = ("SC_YosypMusic", "SC_YosypSfx", "SC_YosypAmbience")
+SOUND_CLASSES = ("SC_YosypMusic", "SC_YosypSfx", "SC_YosypAmbience", "SC_YosypVoice")
 VOLUME_MIX = "SM_YosypVolume"
 
 

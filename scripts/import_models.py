@@ -32,6 +32,11 @@ def set_collision(mesh):
     add_simple_collisions() silently does nothing in commandlets in 5.8 (no simple shapes are created), and a mesh
     without simple shapes is invisible to ordinary traces. The models are low-poly, so their own triangles are used as
     collision ("complex as simple")."""
+    # Nanite is off for the project (DefaultEngine.ini), so a Nanite mesh is drawn from its decimated fallback,
+    # which turns thin parts of large models (a whole yard with a porch) into stray spikes. Keep the real triangles.
+    nanite = mesh.get_editor_property("nanite_settings")
+    nanite.enabled = False
+    mesh.set_editor_property("nanite_settings", nanite)
     body = mesh.get_editor_property("body_setup")
     body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
     mesh.modify()

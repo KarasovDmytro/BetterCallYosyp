@@ -627,11 +627,18 @@ void UYosypGameWidget::BuildInventory()
 
 void UYosypGameWidget::BuildToasts()
 {
+	// Верх екрана — одна колонка: записка навчання (BuildPrologue кладе її в ObjectiveHolder), під нею повідомлення.
+	// Так повідомлення ніколи не ховається під записку, хоч скільки в ній рядків.
+	UVerticalBox* TopColumn = WidgetTree->ConstructWidget<UVerticalBox>();
+	ObjectiveHolder = WidgetTree->ConstructWidget<USizeBox>();
+	TopColumn->AddChildToVerticalBox(ObjectiveHolder)->SetHorizontalAlignment(HAlign_Center);
 	ToastLines = WidgetTree->ConstructWidget<UVerticalBox>();
 	USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
+	Box->SetMinDesiredWidth(760.f); // інакше колонка звужується до записки й повідомлення ламається на короткі рядки
 	Box->SetMaxDesiredWidth(760.f);
 	Box->SetContent(ToastLines);
-	YosypUI::Place(RootCanvas, Box, FAnchors(0.5f, 0.2f), FVector2D(0.5f, 0.f), FVector2D::ZeroVector);
+	TopColumn->AddChildToVerticalBox(Box)->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
+	YosypUI::Place(RootCanvas, TopColumn, FAnchors(0.5f, 0.f), FVector2D(0.5f, 0.f), FVector2D(0.f, 84.f));
 }
 
 void UYosypGameWidget::BuildBargain()
@@ -680,34 +687,43 @@ void UYosypGameWidget::BuildBargain()
 void UYosypGameWidget::BuildPrologue()
 {
 	// Завдання навчання — паперова записка вгорі.
-	ObjectivePanel = MakePanel(YosypUI::Paper, YosypUI::PaperEdge, 10.f, FMargin(18.f, 10.f));
-	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
-	ObjectivePanel->SetContent(Column);
-	Column->AddChildToVerticalBox(MakeText(LOCTEXT("ObjectiveTitle", "Навчання"), 14, YosypUI::Pencil, true));
+	ObjectivePanel = MakePanel(YosypUI::Paper, YosypUI::PaperEdge, 10.f, FMargin(18.f, 8.f));
+	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
+	ObjectivePanel->SetContent(Row);
+	Row->AddChildToHorizontalBox(MakeText(LOCTEXT("ObjectiveTitle", "Навчання"), 14, YosypUI::Pencil, true))
+		->SetPadding(FMargin(0.f, 2.f, 16.f, 0.f));
 	ObjectiveText = MakeText(FText::GetEmpty(), 17, YosypUI::Ink, false, true);
-	Column->AddChildToVerticalBox(ObjectiveText);
-	USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
-	Box->SetMaxDesiredWidth(760.f);
-	Box->SetContent(ObjectivePanel);
-	YosypUI::Place(RootCanvas, Box, FAnchors(0.5f, 0.f), FVector2D(0.5f, 0.f), FVector2D(0.f, 84.f));
+	Row->AddChildToHorizontalBox(ObjectiveText)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	// Широка й низька: завдання вміщується в один-два рядки й не закриває пів екрана.
+	ObjectiveHolder->SetMaxDesiredWidth(1180.f);
+	ObjectiveHolder->SetContent(ObjectivePanel);
 
-	// Картки виселення — чорний екран.
-	IntroOverlay = MakePanel(FLinearColor::Black, FLinearColor::Transparent, 0.f, FMargin(0.f));
-	UVerticalBox* Card = WidgetTree->ConstructWidget<UVerticalBox>();
+	// Картки виселення: живі кадри (AYosypPrologueCutscene) у кіношних смугах, текст картки — субтитрами внизу.
+	IntroOverlay = MakePanel(FLinearColor::Transparent, FLinearColor::Transparent, 0.f, FMargin(0.f));
+	UVerticalBox* Letterbox = WidgetTree->ConstructWidget<UVerticalBox>();
+	USizeBox* TopBar = WidgetTree->ConstructWidget<USizeBox>();
+	TopBar->SetHeightOverride(96.f);
+	TopBar->SetContent(MakePanel(FLinearColor::Black, FLinearColor::Transparent, 0.f, FMargin(0.f)));
+	Letterbox->AddChildToVerticalBox(TopBar);
+	Letterbox->AddChildToVerticalBox(WidgetTree->ConstructWidget<USpacer>())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	UBorder* BottomBar = MakePanel(FLinearColor::Black, FLinearColor::Transparent, 0.f, FMargin(40.f, 18.f, 40.f, 22.f));
+	UVerticalBox* Subtitles = WidgetTree->ConstructWidget<UVerticalBox>();
 	IntroText = MakeText(FText::GetEmpty(), 24, YosypUI::Paper, false, true);
 	IntroText->SetJustification(ETextJustify::Center);
-	IntroCounter = MakeText(FText::GetEmpty(), 17, YosypUI::Amber, true);
 	USizeBox* TextBox = WidgetTree->ConstructWidget<USizeBox>();
-	TextBox->SetWidthOverride(820.f);
+	TextBox->SetWidthOverride(1100.f);
+	TextBox->SetMinDesiredHeight(70.f);
 	TextBox->SetContent(IntroText);
-	Card->AddChildToVerticalBox(TextBox);
-	Card->AddChildToVerticalBox(IntroCounter)->SetHorizontalAlignment(HAlign_Center);
-	UVerticalBoxSlot* SkipSlot = Card->AddChildToVerticalBox(MakeText(LOCTEXT("IntroSkip", "[Esc / P] меню — там навчання можна пропустити"), 14, YosypUI::Pencil));
-	SkipSlot->SetPadding(FMargin(0.f, 40.f, 0.f, 0.f));
-	SkipSlot->SetHorizontalAlignment(HAlign_Center);
-	IntroOverlay->SetHorizontalAlignment(HAlign_Center);
-	IntroOverlay->SetVerticalAlignment(VAlign_Center);
-	IntroOverlay->SetContent(Card);
+	Subtitles->AddChildToVerticalBox(TextBox)->SetHorizontalAlignment(HAlign_Center);
+	UHorizontalBox* Hints = WidgetTree->ConstructWidget<UHorizontalBox>();
+	IntroCounter = MakeText(FText::GetEmpty(), 16, YosypUI::Amber, true);
+	Hints->AddChildToHorizontalBox(IntroCounter)->SetVerticalAlignment(VAlign_Center);
+	Hints->AddChildToHorizontalBox(MakeText(LOCTEXT("IntroSkip", "      [Esc / P] меню — там навчання можна пропустити"), 14, YosypUI::Pencil))
+		->SetVerticalAlignment(VAlign_Center);
+	Subtitles->AddChildToVerticalBox(Hints)->SetHorizontalAlignment(HAlign_Center);
+	BottomBar->SetContent(Subtitles);
+	Letterbox->AddChildToVerticalBox(BottomBar);
+	IntroOverlay->SetContent(Letterbox);
 	YosypUI::Fill(RootCanvas, IntroOverlay);
 }
 
@@ -817,6 +833,8 @@ UBorder* UYosypGameWidget::BuildSettingsCard()
 	SfxSlider->OnValueChanged.AddDynamic(this, &UYosypGameWidget::OnSfxVolumeChanged);
 	AmbienceSlider = AddSettingsSlider(Column, LOCTEXT("SettingsAmbience", "Фон (село, ринок)"), 0.f, 1.f, 0.05f, AmbienceValue);
 	AmbienceSlider->OnValueChanged.AddDynamic(this, &UYosypGameWidget::OnAmbienceVolumeChanged);
+	VoiceSlider = AddSettingsSlider(Column, LOCTEXT("SettingsVoice", "Голоси (пролог)"), 0.f, 1.f, 0.05f, VoiceValue);
+	VoiceSlider->OnValueChanged.AddDynamic(this, &UYosypGameWidget::OnVoiceVolumeChanged);
 	MouseSlider = AddSettingsSlider(Column, LOCTEXT("SettingsMouse", "Чутливість миші"),
 		UYosypUserSettings::MinMouseSensitivity, UYosypUserSettings::MaxMouseSensitivity, 0.05f, MouseValue);
 	MouseSlider->OnValueChanged.AddDynamic(this, &UYosypGameWidget::OnMouseSensitivityChanged);
@@ -860,15 +878,18 @@ void UYosypGameWidget::SyncSettingsSliders()
 	const float Music = UYosypUserSettings::GetVolume(EYosypVolumeChannel::Music);
 	const float Sfx = UYosypUserSettings::GetVolume(EYosypVolumeChannel::Sfx);
 	const float Ambience = UYosypUserSettings::GetVolume(EYosypVolumeChannel::Ambience);
+	const float Voice = UYosypUserSettings::GetVolume(EYosypVolumeChannel::Voice);
 	const float Mouse = UYosypUserSettings::GetMouseSensitivity();
 	MusicSlider->SetValue(Music);
 	SfxSlider->SetValue(Sfx);
 	AmbienceSlider->SetValue(Ambience);
+	VoiceSlider->SetValue(Voice);
 	MouseSlider->SetValue(Mouse);
 	auto Percent = [](float V) { return FText::Format(LOCTEXT("SettingsPercent", "{0}%"), FMath::RoundToInt(V * 100.f)); };
 	MusicValue->SetText(Percent(Music));
 	SfxValue->SetText(Percent(Sfx));
 	AmbienceValue->SetText(Percent(Ambience));
+	VoiceValue->SetText(Percent(Voice));
 	MouseValue->SetText(FText::Format(LOCTEXT("SettingsMouseValue", "×{0}"), FText::AsNumber(Mouse, &FNumberFormattingOptions().SetMinimumFractionalDigits(2).SetMaximumFractionalDigits(2))));
 }
 
@@ -879,7 +900,8 @@ USlider* UYosypGameWidget::GetSettingsSlider(int32 Index) const
 	case 0: return MusicSlider;
 	case 1: return SfxSlider;
 	case 2: return AmbienceSlider;
-	case 3: return MouseSlider;
+	case 3: return VoiceSlider;
+	case 4: return MouseSlider;
 	default: return nullptr;
 	}
 }
@@ -899,6 +921,12 @@ void UYosypGameWidget::OnSfxVolumeChanged(float Value)
 void UYosypGameWidget::OnAmbienceVolumeChanged(float Value)
 {
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Ambience, FMath::GridSnap(Value, 0.05f)); // повзунок мишею не прилипає до кроку
+	SyncSettingsSliders();
+}
+
+void UYosypGameWidget::OnVoiceVolumeChanged(float Value)
+{
+	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Voice, FMath::GridSnap(Value, 0.05f)); // повзунок мишею не прилипає до кроку
 	SyncSettingsSliders();
 }
 
@@ -1446,7 +1474,7 @@ void UYosypGameWidget::RefreshPrologue(const AYosypCharacter& Character)
 	if (bIntro)
 	{
 		IntroText->SetText(Prologue->GetIntroCard());
-		IntroCounter->SetText(FText::Format(LOCTEXT("IntroNext", "\n[E] далі   ({0}/{1})"), Prologue->GetIntroCardIndex() + 1, Prologue->GetIntroCardCount()));
+		IntroCounter->SetText(FText::Format(LOCTEXT("IntroNext", "[E] далі   ({0}/{1})"), Prologue->GetIntroCardIndex() + 1, Prologue->GetIntroCardCount()));
 	}
 
 	FText Objective = !bBlocked && !bIntro && Prologue && Prologue->IsActive() ? Prologue->GetObjective() : FText::GetEmpty();
