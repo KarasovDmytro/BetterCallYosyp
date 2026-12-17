@@ -129,8 +129,10 @@ bool FYosypUIScreensTest::RunTest(const FString& Parameters)
 		}
 	}, TEXT("08_bargain"));
 	Step([] { Yosyp()->GetBargain()->Cancel(); Yosyp()->TogglePauseMenu(); }, TEXT("09_pause"));
+	Step([] { Yosyp()->ChoosePauseOption(6); }, TEXT("09b_pause_settings"));
 	Step([]
 	{
+		Yosyp()->TogglePauseMenu(); // з налаштувань — назад до меню
 		Yosyp()->TogglePauseMenu();
 		UYosypTimeSubsystem::Get(GetScreensWorld())->EndDay(EYosypDayEndReason::Arrested, 120, 2);
 	}, TEXT("10_day_summary"));

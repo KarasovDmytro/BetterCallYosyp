@@ -79,7 +79,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Menu")
 	void TogglePauseMenu();
 
-	/** Пункт меню паузи 1–4. */
+	/** Чи відкрито розділ «Налаштування» в меню паузи (Esc із нього повертає до меню). */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Menu")
+	bool IsPauseSettingsOpen() const { return bPauseMenuOpen && bPauseSettingsOpen; }
+
+	/** Відкрити чи закрити розділ «Налаштування» (лише коли пауза відкрита). */
+	UFUNCTION(BlueprintCallable, Category = "Yosyp|Menu")
+	void SetPauseSettingsOpen(bool bOpen);
+
+	/** Пункт меню паузи 1–6 (6 — «Налаштування»). */
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Menu")
 	void ChoosePauseOption(int32 Option);
 
@@ -185,6 +193,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
 	TObjectPtr<UInputAction> MenuOption5Action;
 
+	/** 6 у меню паузи: розділ «Налаштування». */
+	UPROPERTY(EditDefaultsOnly, Category = "Yosyp|Input")
+	TObjectPtr<UInputAction> MenuOption6Action;
+
 private:
 	/** Створює відсутні Input Actions і Mapping Context з розкладкою GDD 4.3. */
 	void EnsureDefaultInput();
@@ -205,6 +217,7 @@ private:
 	void DoPunch();
 	void ChooseMenuOption4();
 	void ChooseMenuOption5();
+	void ChooseMenuOption6();
 	void DoRotateOrPickUp();
 
 	UFUNCTION()
@@ -214,6 +227,7 @@ private:
 	float FootstepDistance = 65.f;
 	int32 LastFootstepIndex = -1;
 	bool bPauseMenuOpen = false;
+	bool bPauseSettingsOpen = false;
 	bool bConfirmNewGame = false;
 	FText PauseMenuMessage;
 };

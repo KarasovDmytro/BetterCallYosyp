@@ -502,34 +502,32 @@ void UYosypGameWidget::BuildPause()
 	Add(LOCTEXT("PauseQuit", "[4]  Зберегти й вийти"))->OnClicked.AddDynamic(this, &UYosypGameWidget::OnPauseQuit);
 	PauseSkipButton = Add(LOCTEXT("PauseSkip", "[5]  Пропустити навчання"));
 	PauseSkipButton->OnClicked.AddDynamic(this, &UYosypGameWidget::OnPauseSkipPrologue);
+	Add(LOCTEXT("PauseSettings", "[6]  Налаштування"))->OnClicked.AddDynamic(this, &UYosypGameWidget::OnPauseSettings);
 
 	PauseMessage = MakeText(FText::GetEmpty(), 16, YosypUI::Amber, true, true);
 	Column->AddChildToVerticalBox(PauseMessage)->SetPadding(FMargin(0.f, 12.f, 0.f, 0.f));
 	Column->AddChildToVerticalBox(MakeText(LOCTEXT("PauseAutosave", "Гра зберігається сама на початку кожного дня."), 13, YosypUI::CardboardInk))
 		->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
 
-	USizeBox* Box = WidgetTree->ConstructWidget<USizeBox>();
-	Box->SetWidthOverride(460.f);
-	Box->SetContent(Card);
-
-	// Меню й налаштування поруч: обидві картки видно разом, без окремого екрана.
-	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>();
-	Row->AddChildToHorizontalBox(Box)->SetVerticalAlignment(VAlign_Top);
-	USizeBox* SettingsBox = WidgetTree->ConstructWidget<USizeBox>();
-	SettingsBox->SetWidthOverride(400.f);
-	SettingsBox->SetContent(BuildSettingsCard());
-	UHorizontalBoxSlot* SettingsSlot = Row->AddChildToHorizontalBox(SettingsBox);
-	SettingsSlot->SetPadding(FMargin(20.f, 0.f, 0.f, 0.f));
-	SettingsSlot->SetVerticalAlignment(VAlign_Top);
-	PauseOverlay->SetContent(Row);
+	// Меню паузи й розділ «Налаштування» — дві картки на тому самому місці по центру; видно одну (RefreshPause).
+	PauseMainBox = WidgetTree->ConstructWidget<USizeBox>();
+	PauseMainBox->SetWidthOverride(460.f);
+	PauseMainBox->SetContent(Card);
+	PauseSettingsBox = WidgetTree->ConstructWidget<USizeBox>();
+	PauseSettingsBox->SetWidthOverride(460.f);
+	PauseSettingsBox->SetContent(BuildSettingsCard());
+	UVerticalBox* Stack = WidgetTree->ConstructWidget<UVerticalBox>();
+	Stack->AddChildToVerticalBox(PauseMainBox);
+	Stack->AddChildToVerticalBox(PauseSettingsBox);
+	PauseOverlay->SetContent(Stack);
 }
 
 UBorder* UYosypGameWidget::BuildSettingsCard()
 {
-	UBorder* Card = MakePanel(YosypUI::Cardboard, YosypUI::CardboardEdge, 12.f, FMargin(26.f, 22.f));
+	UBorder* Card = MakePanel(YosypUI::Cardboard, YosypUI::CardboardEdge, 12.f, FMargin(28.f, 22.f));
 	UVerticalBox* Column = WidgetTree->ConstructWidget<UVerticalBox>();
 	Card->SetContent(Column);
-	Column->AddChildToVerticalBox(MakeText(LOCTEXT("SettingsTitle", "Налаштування"), 26, YosypUI::CardboardInk, true))
+	Column->AddChildToVerticalBox(MakeText(LOCTEXT("SettingsTitle", "Налаштування"), 32, YosypUI::CardboardInk, true))
 		->SetHorizontalAlignment(HAlign_Center);
 
 	MusicSlider = AddSettingsSlider(Column, LOCTEXT("SettingsMusic", "Музика (радіо в клубі)"), 0.f, 1.f, 0.05f, MusicValue);
@@ -542,8 +540,12 @@ UBorder* UYosypGameWidget::BuildSettingsCard()
 		UYosypUserSettings::MinMouseSensitivity, UYosypUserSettings::MaxMouseSensitivity, 0.05f, MouseValue);
 	MouseSlider->OnValueChanged.AddDynamic(this, &UYosypGameWidget::OnMouseSensitivityChanged);
 
+	UTextBlock* BackLabel = nullptr;
+	UButton* Back = MakeButton(LOCTEXT("SettingsBack", "[Esc]  Назад"), BackLabel);
+	Back->OnClicked.AddDynamic(this, &UYosypGameWidget::OnSettingsBack);
+	Column->AddChildToVerticalBox(Back)->SetPadding(FMargin(0.f, 22.f, 0.f, 0.f));
 	Column->AddChildToVerticalBox(MakeText(LOCTEXT("SettingsSaved", "Зберігається між запусками гри."), 13, YosypUI::CardboardInk))
-		->SetPadding(FMargin(0.f, 14.f, 0.f, 0.f));
+		->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
 	SyncSettingsSliders();
 	return Card;
 }
@@ -603,25 +605,25 @@ USlider* UYosypGameWidget::GetSettingsSlider(int32 Index) const
 
 void UYosypGameWidget::OnMusicVolumeChanged(float Value)
 {
-	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Music, Value);
+	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Music, FMath::GridSnap(Value, 0.05f)); // повзунок мишею не прилипає до кроку
 	SyncSettingsSliders();
 }
 
 void UYosypGameWidget::OnSfxVolumeChanged(float Value)
 {
-	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Sfx, Value);
+	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Sfx, FMath::GridSnap(Value, 0.05f)); // повзунок мишею не прилипає до кроку
 	SyncSettingsSliders();
 }
 
 void UYosypGameWidget::OnAmbienceVolumeChanged(float Value)
 {
-	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Ambience, Value);
+	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Ambience, FMath::GridSnap(Value, 0.05f)); // повзунок мишею не прилипає до кроку
 	SyncSettingsSliders();
 }
 
 void UYosypGameWidget::OnMouseSensitivityChanged(float Value)
 {
-	UYosypUserSettings::SetMouseSensitivity(Value);
+	UYosypUserSettings::SetMouseSensitivity(FMath::GridSnap(Value, 0.05f));
 	SyncSettingsSliders();
 }
 
@@ -1021,16 +1023,19 @@ void UYosypGameWidget::RefreshPause(const AYosypCharacter& Character)
 	const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
 	const bool bShown = Character.IsPauseMenuOpen() && !(Time && Time->IsShowingSummary());
 	YosypUI::Show(PauseOverlay, bShown, ESlateVisibility::Visible);
-	if (bShown != bPauseWasShown)
+	const bool bSettings = bShown && Character.IsPauseSettingsOpen();
+	YosypUI::Show(PauseMainBox, !bSettings, ESlateVisibility::Visible);
+	YosypUI::Show(PauseSettingsBox, bSettings, ESlateVisibility::Visible);
+	if (bSettings != bSettingsWasShown)
 	{
-		bPauseWasShown = bShown;
-		if (bShown)
+		bSettingsWasShown = bSettings;
+		if (bSettings)
 		{
 			SyncSettingsSliders(); // налаштування могли змінитися поза меню (консоль, інший світ)
 		}
 		else
 		{
-			UYosypUserSettings::Save(); // страховка, якщо повзунок рухали не мишею
+			UYosypUserSettings::Save(); // вийшли з налаштувань — записати (страховка, якщо повзунок рухали не мишею)
 		}
 	}
 	if (!bShown)
@@ -1205,6 +1210,7 @@ void UYosypGameWidget::UpdateCursor()
 bool UYosypGameWidget::IsPhoneShown() const { return PhonePanel && PhonePanel->GetVisibility() != ESlateVisibility::Collapsed; }
 bool UYosypGameWidget::IsBargainShown() const { return BargainPanel && BargainPanel->GetVisibility() != ESlateVisibility::Collapsed; }
 bool UYosypGameWidget::IsPauseShown() const { return PauseOverlay && PauseOverlay->GetVisibility() != ESlateVisibility::Collapsed; }
+bool UYosypGameWidget::IsPauseSettingsShown() const { return IsPauseShown() && PauseSettingsBox && PauseSettingsBox->GetVisibility() != ESlateVisibility::Collapsed; }
 bool UYosypGameWidget::IsSummaryShown() const { return SummaryOverlay && SummaryOverlay->GetVisibility() != ESlateVisibility::Collapsed; }
 FText UYosypGameWidget::GetPhoneTitle() const { return PhoneTitle ? PhoneTitle->GetText() : FText::GetEmpty(); }
 
@@ -1237,6 +1243,8 @@ void UYosypGameWidget::OnPauseSave() { if (AYosypCharacter* Character = GetYosyp
 void UYosypGameWidget::OnPauseLoad() { if (AYosypCharacter* Character = GetYosyp()) { Character->ChoosePauseOption(2); } }
 void UYosypGameWidget::OnPauseNewGame() { if (AYosypCharacter* Character = GetYosyp()) { Character->ChoosePauseOption(3); } }
 void UYosypGameWidget::OnPauseQuit() { if (AYosypCharacter* Character = GetYosyp()) { Character->ChoosePauseOption(4); } }
+void UYosypGameWidget::OnPauseSettings() { if (AYosypCharacter* Character = GetYosyp()) { Character->ChoosePauseOption(6); } }
+void UYosypGameWidget::OnSettingsBack() { if (AYosypCharacter* Character = GetYosyp()) { Character->SetPauseSettingsOpen(false); } }
 void UYosypGameWidget::OnPauseSkipPrologue() { if (AYosypCharacter* Character = GetYosyp()) { Character->ChoosePauseOption(5); } }
 
 void UYosypGameWidget::OnSummaryContinue()

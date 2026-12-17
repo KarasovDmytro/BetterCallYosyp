@@ -10,6 +10,7 @@ class UButton;
 class UCanvasPanel;
 class UHorizontalBox;
 class UProgressBar;
+class USizeBox;
 class USlider;
 class UTextBlock;
 class UUniformGridPanel;
@@ -49,6 +50,7 @@ public:
 	bool IsPhoneShown() const;
 	bool IsBargainShown() const;
 	bool IsPauseShown() const;
+	bool IsPauseSettingsShown() const;
 	bool IsSummaryShown() const;
 	FText GetPhoneTitle() const;
 
@@ -69,7 +71,7 @@ private:
 	void BuildInventory();
 	void BuildBargain();
 	void BuildPause();
-	/** Картка «Налаштування» поруч із меню паузи: гучність музики, звуків і фону, чутливість миші. */
+	/** Розділ «Налаштування» меню паузи: гучність музики, звуків і фону, чутливість миші, «Назад». */
 	UBorder* BuildSettingsCard();
 	/** Повзунок налаштування з підписом і значенням; OutValue — текст значення праворуч. */
 	USlider* AddSettingsSlider(UVerticalBox* Column, const FText& Label, float Min, float Max, float Step, TObjectPtr<UTextBlock>& OutValue);
@@ -113,6 +115,8 @@ private:
 	UFUNCTION() void OnPauseNewGame();
 	UFUNCTION() void OnPauseQuit();
 	UFUNCTION() void OnPauseSkipPrologue();
+	UFUNCTION() void OnPauseSettings();
+	UFUNCTION() void OnSettingsBack();
 	UFUNCTION() void OnSummaryContinue();
 	UFUNCTION() void OnMusicVolumeChanged(float Value);
 	UFUNCTION() void OnSfxVolumeChanged(float Value);
@@ -179,8 +183,11 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> SfxValue;
 	UPROPERTY() TObjectPtr<UTextBlock> AmbienceValue;
 	UPROPERTY() TObjectPtr<UTextBlock> MouseValue;
-	/** Пауза була відкрита минулого оновлення: на відкритті повзунки синхронізуються, на закритті налаштування зберігаються. */
-	bool bPauseWasShown = false;
+	/** Картки меню паузи й розділу «Налаштування» (видно одну). */
+	UPROPERTY() TObjectPtr<USizeBox> PauseMainBox;
+	UPROPERTY() TObjectPtr<USizeBox> PauseSettingsBox;
+	/** Розділ «Налаштування» був відкритий минулого оновлення: на вході повзунки синхронізуються, на виході налаштування зберігаються. */
+	bool bSettingsWasShown = false;
 
 	// Підсумок дня
 	UPROPERTY() TObjectPtr<UBorder> SummaryOverlay;

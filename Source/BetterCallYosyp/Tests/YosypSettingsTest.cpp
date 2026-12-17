@@ -215,10 +215,25 @@ bool FYosypSettingsMenuTest::RunTest(const FString& Parameters)
 	Player->TogglePauseMenu();
 	Widget->Refresh();
 	TestTrue(TEXT("Pause menu shown"), Widget->IsPauseShown());
+	TestFalse(TEXT("Settings are a separate section, hidden at first"), Widget->IsPauseSettingsShown());
+	Player->ChoosePauseOption(6);
+	Widget->Refresh();
+	TestTrue(TEXT("[6] opens the settings section"), Widget->IsPauseSettingsShown());
 	TestEqual(TEXT("Music slider"), Widget->GetSettingsSlider(0)->GetValue(), 0.3f, 0.001f);
 	TestEqual(TEXT("Sfx slider"), Widget->GetSettingsSlider(1)->GetValue(), 0.55f, 0.001f);
 	TestEqual(TEXT("Ambience slider"), Widget->GetSettingsSlider(2)->GetValue(), 0.8f, 0.001f);
 	TestEqual(TEXT("Mouse slider"), Widget->GetSettingsSlider(3)->GetValue(), 2.f, 0.001f);
+	Player->ChoosePauseOption(1);
+	TestTrue(TEXT("Menu digits do nothing inside settings"), Player->GetPauseMenuMessage().IsEmpty());
+	Player->TogglePauseMenu(); // Esc у налаштуваннях — назад до меню, пауза лишається
+	Widget->Refresh();
+	TestTrue(TEXT("Esc returns to the pause menu"), Widget->IsPauseShown() && !Widget->IsPauseSettingsShown());
+	Player->ChoosePauseOption(6);
+	Player->TogglePauseMenu();
+	Player->TogglePauseMenu();
+	Player->TogglePauseMenu(); // назад, закрити, знову відкрити
+	Widget->Refresh();
+	TestFalse(TEXT("Pause reopens on the main menu"), Widget->IsPauseSettingsShown());
 	Player->TogglePauseMenu();
 	Widget->Refresh();
 	TestFalse(TEXT("Pause menu hidden"), Widget->IsPauseShown());

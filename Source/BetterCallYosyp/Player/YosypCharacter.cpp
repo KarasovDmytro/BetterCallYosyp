@@ -133,8 +133,9 @@ void AYosypCharacter::EnsureDefaultInput()
 	if (!PauseAction) { PauseAction = MakeAction(TEXT("IA_Pause"), EInputActionValueType::Boolean); }
 	if (!MenuOption4Action) { MenuOption4Action = MakeAction(TEXT("IA_MenuOption4"), EInputActionValueType::Boolean); }
 	if (!MenuOption5Action) { MenuOption5Action = MakeAction(TEXT("IA_MenuOption5"), EInputActionValueType::Boolean); }
+	if (!MenuOption6Action) { MenuOption6Action = MakeAction(TEXT("IA_MenuOption6"), EInputActionValueType::Boolean); }
 	// Меню паузи працює, коли гра на паузі: клавіші 1–4 і Esc мають спрацьовувати й тоді.
-	for (UInputAction* Action : { BargainNeighborlyAction.Get(), BargainFairAction.Get(), BargainGreedyAction.Get(), PauseAction.Get(), MenuOption4Action.Get(), MenuOption5Action.Get() })
+	for (UInputAction* Action : { BargainNeighborlyAction.Get(), BargainFairAction.Get(), BargainGreedyAction.Get(), PauseAction.Get(), MenuOption4Action.Get(), MenuOption5Action.Get(), MenuOption6Action.Get() })
 	{
 		Action->bTriggerWhenPaused = true;
 	}
@@ -181,6 +182,7 @@ void AYosypCharacter::EnsureDefaultInput()
 	Context->MapKey(PauseAction, EKeys::P);
 	Context->MapKey(MenuOption4Action, EKeys::Four);
 	Context->MapKey(MenuOption5Action, EKeys::Five);
+	Context->MapKey(MenuOption6Action, EKeys::Six);
 
 	DefaultMappingContext = Context;
 }
@@ -236,6 +238,7 @@ void AYosypCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
 	Input->BindAction(RotateAction, ETriggerEvent::Started, this, &AYosypCharacter::DoRotateOrPickUp);
 	Input->BindAction(MenuOption4Action, ETriggerEvent::Started, this, &AYosypCharacter::ChooseMenuOption4);
 	Input->BindAction(MenuOption5Action, ETriggerEvent::Started, this, &AYosypCharacter::ChooseMenuOption5);
+	Input->BindAction(MenuOption6Action, ETriggerEvent::Started, this, &AYosypCharacter::ChooseMenuOption6);
 }
 
 void AYosypCharacter::Move(const FInputActionValue& Value)
@@ -358,6 +361,11 @@ void AYosypCharacter::ChooseMenuOption5()
 	if (bPauseMenuOpen) { ChoosePauseOption(5); }
 }
 
+void AYosypCharacter::ChooseMenuOption6()
+{
+	if (bPauseMenuOpen) { ChoosePauseOption(6); }
+}
+
 void AYosypCharacter::TogglePauseMenu()
 {
 	const UYosypTimeSubsystem* Time = UYosypTimeSubsystem::Get(this);
@@ -365,7 +373,13 @@ void AYosypCharacter::TogglePauseMenu()
 	{
 		return; // підсумок дня — своя пауза, з неї виходять клавішею E
 	}
+	if (bPauseMenuOpen && bPauseSettingsOpen)
+	{
+		bPauseSettingsOpen = false; // Esc у налаштуваннях — назад до меню паузи
+		return;
+	}
 	bPauseMenuOpen = !bPauseMenuOpen;
+	bPauseSettingsOpen = false;
 	bConfirmNewGame = false;
 	PauseMenuMessage = FText::GetEmpty();
 	if (bPauseMenuOpen)
@@ -375,10 +389,22 @@ void AYosypCharacter::TogglePauseMenu()
 	UGameplayStatics::SetGamePaused(this, bPauseMenuOpen);
 }
 
+void AYosypCharacter::SetPauseSettingsOpen(bool bOpen)
+{
+	bPauseSettingsOpen = bPauseMenuOpen && bOpen;
+	bConfirmNewGame = false;
+	PauseMenuMessage = FText::GetEmpty();
+}
+
 void AYosypCharacter::ChoosePauseOption(int32 Option)
 {
-	if (!bPauseMenuOpen)
+	if (!bPauseMenuOpen || bPauseSettingsOpen)
 	{
+		return; // у налаштуваннях цифри не тиснуть кнопок меню, яких не видно
+	}
+	if (Option == 6)
+	{
+		SetPauseSettingsOpen(true);
 		return;
 	}
 	UYosypSaveSubsystem* Save = UYosypSaveSubsystem::Get(this);
