@@ -201,6 +201,23 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> CounterGetUpAnim;
 
+	/** «Синька» з перечіпуванням (необов'язково, Степан біля зупинки): задкуючи, чіпляється за виступ позаду, гепається
+	 *  на нього, сидить, лягає на спину, спить, підводиться (Art/Characters/Shared/drunk_sleep_anims.py: Trip*). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> TripFallAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> TripSitAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> TripLieDownAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> TripSleepAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> TripGetUpAnim;
+
 	/** Швидкість руху (см/с), під яку зроблено цикл ходьби: play rate = швидкість / це значення, щоб ступні не ковзали. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations", meta = (ClampMin = "1"))
 	float WalkAnimSpeed = 150.f;

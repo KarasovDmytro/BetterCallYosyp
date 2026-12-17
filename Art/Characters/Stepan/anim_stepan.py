@@ -378,7 +378,7 @@ def build(rig):
             p.key(f + 1)                                     # кадри 1..n+1; для циклу останній = перший
         act.use_fake_user = True
         actions[name] = act
-    drunk.build_into(p, DRUNK, "A_Stepan_", actions, p.key)
+    drunk.build_into(p, DRUNK, "A_Stepan_", actions, p.key, trip=True)   # перечіпляється через підлогу зупинки
     fire.build_into(p, DRUNK, "A_Stepan_", actions, p.key)
     khrin.build_into(p, KHRIN, "A_Stepan_", actions, p.key)
     # перевірка: де низ барсетки в Idle (над підлогою, вище коліна)
@@ -405,7 +405,7 @@ def export(rig, actions, out_dir, fbx_kwargs):
     files = []
     for name, act in actions.items():
         rig.animation_data.action = act
-        frames = (ANIMS.get(name) or drunk.ANIMS.get(name) or drunk.COUNTER_ANIMS.get(name) or khrin.ANIMS.get(name)
+        frames = (ANIMS.get(name) or drunk.ANIMS.get(name) or drunk.COUNTER_ANIMS.get(name) or drunk.TRIP_ANIMS.get(name) or khrin.ANIMS.get(name)
                   or fire.ANIMS[name])["frames"]
         sc.frame_start, sc.frame_end = 1, frames + 1
         path = os.path.join(out_dir, "A_Stepan_%s.fbx" % name)

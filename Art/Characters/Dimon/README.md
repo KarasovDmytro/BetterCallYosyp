@@ -74,6 +74,7 @@ npx -y sculta-3d eval --strict --out SM_Dimon_Can.glb < Dimon_Can.sculta
 ## У грі
 - **Імпорт:** `scripts/import_dimon_ue5.py`. Редактор має бути закритий: запускай через `UnrealEditor-Cmd -run=pythonscript`, без `-AllowCommandletRendering`. Інший варіант — Tools → Execute Python Script у відкритому редакторі.
 - **Підключення:** рядок `+Characters=(Key="Client.Dimon",…)` у `Config/DefaultGame.ini`, з `RedEyesAnim` і `EarSmokeAnim`. На карті він уже стоїть (`Client_Dimon` у `scripts/build_district_map.py`, біля входу в клуб): кожен `YosypClient` з `ClientId = Dimon` стає Дімоном.
+- **Самогон («синька»):** «Ого… це тобі не енергетик… мене штормить…» (`Data/Clients.csv`). Лавки за ним немає (44-сантиметровий цоколь клубу з 10 см до стіни — не лавка, `BenchMinDepth`), тож іде обличчям уперед до стіни клубу (~1.2 м), «Покимарю хвилинку, а тоді на пари…», сідає під неї на землю й засинає (`Wall*Anim`).
 - **Медова з перцем («чайник», `AYosypClient::TickKettle`, `Orders/YosypClientDrinkFx.cpp`):**
   - грає `EarSmoke` один раз на весь ефект;
   - обличчя червоніє від шиї до маківки (`HeatLevel`, як у перцівки), після видиху блідне;
