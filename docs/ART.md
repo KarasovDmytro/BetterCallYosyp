@@ -162,3 +162,10 @@
 **Написи в Sculta.** UE при імпорті дзеркалить вісь Y моделі, тож `text3d` у скриптах віддзеркалений
 (`| scale(1, -1, 1)` після `rot`). Довгі написи після імпорту розсипаються на шматки — лише короткі (цифри, «A»).
 Кирилиці в шрифті Sculta немає.
+
+## Катсцена прологу (хата батьків)
+
+- Моделі: `Art/Models/ParentsHouse` (хата з подвір'ям) і `Art/Models/ParentsDoor` (двері окремо, бо грюкають). Ставить їх код (`AYosypPrologueCutscene`) далеко за селом лише на час карток — на карту не потрібні.
+- Мама й тато: коли будуть моделі, додати в Yosyp Art → Characters записи з ключами `Cutscene.Mama` і `Cutscene.Tato` (Mesh, IdleAnim, TalkAnim, AngryAnim) — код міняти не треба. Поки їх немає, позичаються Параска й Колян у перефарбованому одязі: текстури робить `scripts/make_cutscene_parents.py` (спершу `uv run -q --with numpy --with pillow python scripts/make_cutscene_parents.py`, потім той самий файл через `./scripts/run-editor-python.sh`).
+- Nanite: `import_models.py` імпортує моделі без Nanite. Nanite у проєкті вимкнений, тож рушій малював спрощену запасну копію, і на великих моделях тонкі деталі ставали «клинами». Якщо на старій моделі таке вилізе — перезапустити `./scripts/import-models.sh <Name>`.
+

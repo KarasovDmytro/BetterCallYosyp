@@ -52,6 +52,8 @@ USoundClass* UYosypAudioSettings::GetSoundClass(EYosypVolumeChannel InChannel)
 		return LoadAudioAssetIfExists(Settings->MusicSoundClass);
 	case EYosypVolumeChannel::Ambience:
 		return LoadAudioAssetIfExists(Settings->AmbienceSoundClass);
+	case EYosypVolumeChannel::Voice:
+		return LoadAudioAssetIfExists(Settings->VoiceSoundClass);
 	default:
 		return LoadAudioAssetIfExists(Settings->SfxSoundClass);
 	}
@@ -106,6 +108,29 @@ void UYosypAudioSettings::Play2D(const UObject* InWorldContext, FName InKey, flo
 		Comp->SoundClassOverride = GetSoundClass(EYosypVolumeChannel::Sfx);
 		Comp->Play();
 	}
+}
+
+UAudioComponent* UYosypAudioSettings::PlayVoice(const UObject* InWorldContext, FName InKey)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(InWorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!World || !World->IsGameWorld())
+	{
+		return nullptr;
+	}
+	FYosypSoundEntry Entry;
+	USoundBase* Sound = Resolve(InKey, &Entry);
+	if (!Sound)
+	{
+		return nullptr;
+	}
+	UAudioComponent* Comp = UGameplayStatics::CreateSound2D(World, Sound, FMath::Max(0.f, Entry.Volume), 1.f, 0.f, nullptr,
+		/*bPersistAcrossLevelTransition*/ false, /*bAutoDestroy*/ true);
+	if (Comp)
+	{
+		Comp->SoundClassOverride = GetSoundClass(EYosypVolumeChannel::Voice);
+		Comp->Play();
+	}
+	return Comp;
 }
 
 void UYosypAudioSettings::PlayAtLocation(const UObject* InWorldContext, FName InKey, const FVector& InLocation,
