@@ -5,6 +5,8 @@
 #include "Economy/YosypWalletComponent.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
+#include "Player/YosypCombatFeedbackSubsystem.h"
+#include "Player/YosypHandsComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Inventory/YosypInventoryComponent.h"
 #include "Orders/YosypBargainComponent.h"
@@ -119,9 +121,11 @@ void AYosypHUD::DrawHUD()
 	{
 		// Новий інтерфейс малює UMG; тут лишаються лише підписи над головами клієнтів (прив'язані до світу).
 		DrawDrinkEffects();
+		DrawCombatFeedback();
 		return;
 	}
 
+	DrawCombatFeedback();
 	const FVector2D Center(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
 
 	// Приціл: квадрат 4x4 px у центрі екрана.
@@ -376,6 +380,106 @@ void AYosypHUD::DrawDrinkEffects()
 				DrawLine(Speech, FVector2D(Screen.X, Screen.Y + FontSize + 10.f), FLinearColor(0.85f, 0.9f, 1.f), true, FontSize);
 			}
 		}
+	}
+}
+
+void AYosypHUD::DrawCombatFeedback()
+{
+	const APawn* Pawn = PlayerOwner ? PlayerOwner->GetPawn() : nullptr;
+	const float Now = GetWorld()->GetTimeSeconds();
+
+	if (const UYosypCombatFeedbackSubsystem* Feedback = UYosypCombatFeedbackSubsystem::Get(this))
+	{
+		for (const FYosypCombatLabel& Label : Feedback->GetLabels())
+		{
+			const AActor* Target = Label.Target.Get();
+			if (!Target)
+			{
+				continue;
+			}
+			// Підпис спливає вгору й тане.
+			const float Age = (Now - Label.StartTime) / UYosypCombatFeedbackSubsystem::LabelSeconds;
+			const FVector Screen = Project(Target->GetActorLocation() + FVector(0.f, 0.f, 100.f + 60.f * Age));
+			if (Screen.Z > 0.f)
+			{
+				// Ціль поруч — голова вилазить за верх екрана; підпис тримаємо під банером погоні.
+				FLinearColor Color = Label.Color;
+				Color.A = 1.f - FMath::Square(FMath::Clamp(Age, 0.f, 1.f));
+				DrawLine(Label.Text, FVector2D(Screen.X, FMath::Max(Screen.Y, Canvas->ClipY * 0.14f)), Color, true, FontSize + 8);
+			}
+		}
+	}
+
+	const UYosypHandsComponent* Hands = Pawn ? Pawn->FindComponentByClass<UYosypHandsComponent>() : nullptr;
+	// Удар без моделі рук: біла дуга-розмах справа наліво через приціл.
+	const float Swing = Hands ? Hands->GetSwingAlpha() : 0.f;
+	if (Swing > 0.01f)
+	{
+		const FVector2D ArcCenter(Canvas->ClipX * 0.62f, Canvas->ClipY * 1.15f);
+		const float Radius = Canvas->ClipY * 0.68f;
+		const float Head = 1.f - Swing;  // дуга «пролітає»: голова біжить уперед, хвіст тане
+		constexpr int32 Segments = 24;
+		for (int32 I = 0; I < Segments; ++I)
+		{
+			const float T0 = float(I) / Segments;
+			const float T1 = float(I + 1) / Segments;
+			if (T1 > FMath::Min(1.f, Head * 2.f + 0.35f))
+			{
+				break;
+			}
+			const auto Point = [&](float T)
+			{
+				const float Angle = FMath::DegreesToRadians(-30.f - 85.f * T);
+				return ArcCenter + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius;
+			};
+			FCanvasLineItem Line(Point(T0), Point(T1));
+			Line.LineThickness = 2.f + 10.f * FMath::Sin(PI * T1);
+			Line.SetColor(FLinearColor(1.f, 0.97f, 0.9f, Swing * 0.85f * FMath::Sin(PI * T1)));
+			Line.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Line);
+		}
+	}
+
+	// Влучання: червоний хрестик довкола прицілу.
+	const float Marker = Hands ? Hands->GetHitMarkerAlpha() : 0.f;
+	if (Marker > 0.01f)
+	{
+		const FVector2D C(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+		for (const FVector2D Dir : {FVector2D(1.f, 1.f), FVector2D(-1.f, 1.f), FVector2D(1.f, -1.f), FVector2D(-1.f, -1.f)})
+		{
+			FCanvasLineItem Line(C + Dir * 7.f, C + Dir * 17.f);
+			Line.LineThickness = 3.f;
+			Line.SetColor(FLinearColor(0.95f, 0.1f, 0.05f, Marker));
+			Line.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Line);
+		}
+	}
+
+	const float Alpha = Hands ? Hands->GetHurtAlpha() : 0.f;
+	if (Alpha <= 0.01f)
+	{
+		return;
+	}
+	// Червона віньєтка: смуги від країв екрана до центру, що слабшають.
+	const float W = Canvas->ClipX;
+	const float H = Canvas->ClipY;
+	const int32 Steps = 48;
+	const float Depth = FMath::Min(W, H) * 0.22f;
+	for (int32 Step = 0; Step < Steps; ++Step)
+	{
+		const float Inset = Depth * Step / Steps;
+		const float Thick = Depth / Steps;
+		const FLinearColor Color(0.75f, 0.f, 0.f, Alpha * 0.5f * FMath::Square(1.f - float(Step) / Steps));
+		auto Tile = [this, &Color](float X, float Y, float TileW, float TileH)
+		{
+			FCanvasTileItem Item(FVector2D(X, Y), FVector2D(TileW, TileH), Color);
+			Item.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Item);
+		};
+		Tile(Inset, Inset, W - 2.f * Inset, Thick);
+		Tile(Inset, H - Inset - Thick, W - 2.f * Inset, Thick);
+		Tile(Inset, Inset + Thick, Thick, H - 2.f * (Inset + Thick));
+		Tile(W - Inset - Thick, Inset + Thick, Thick, H - 2.f * (Inset + Thick));
 	}
 }
 

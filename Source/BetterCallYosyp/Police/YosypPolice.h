@@ -82,6 +82,9 @@ public:
 	/** Удар Йосипа (ЛКМ). Кілька ударів поспіль оглушують; будь-який удар — привід для погоні. */
 	void ReceivePunch(APawn* Attacker);
 
+	/** Скільки ударів поспіль уже отримав (до оглушення — PoliceHitsToStun). */
+	int32 GetPunchesTaken() const { return PunchesTaken; }
+
 	/** Ударити дубинкою зараз, якщо Йосип поруч (для тіку й тестів). Повертає, чи влучив. */
 	bool TryAttack();
 

@@ -10,6 +10,7 @@ class UInputAction;
 class UInputMappingContext;
 class UYosypBargainComponent;
 class UYosypPlacementComponent;
+class UYosypHandsComponent;
 class UYosypHealthComponent;
 class UYosypInteractionComponent;
 class UYosypInventoryComponent;
@@ -59,6 +60,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Placement")
 	UYosypPlacementComponent* GetPlacement() const { return Placement; }
 
+	UYosypHandsComponent* GetHands() const { return Hands; }
+
 	/** Удар перед собою (ЛКМ). Повертає актора, у якого влучив. */
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Combat")
 	AActor* Punch();
@@ -104,6 +107,9 @@ protected:
 	/** Розстановка обладнання за сіткою (F-07). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp")
 	TObjectPtr<UYosypPlacementComponent> Placement;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UYosypHandsComponent> Hands;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Yosyp|Health")
 	TObjectPtr<UYosypHealthComponent> Health;

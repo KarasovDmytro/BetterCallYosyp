@@ -80,6 +80,9 @@ private:
 	void DrawRecipeBook(float Top);
 	/** Підписи ефектів над клієнтами й повідомлення про новий рецепт. */
 	void DrawDrinkEffects();
+
+	/** Бійка: підписи над головами після ударів Йосипа й червона віньєтка, коли б'ють його. */
+	void DrawCombatFeedback();
 	void DrawRecipeDiscovered();
 	void DrawOrderNotification();
 	void DrawBargain(const AYosypCharacter& Character);
