@@ -1,0 +1,12 @@
+# BushLilac — пишний кущ бузку з фіолетовими суцвіттями (Стиль А).
+# Z-up, метри, півот (0,0,0) по центру основи.
+bush = [
+  icosphere(0.52, subdiv=1, at=(0, 0, 0.50)),
+  icosphere(0.40, subdiv=1, at=(-0.35, 0.25, 0.42)),
+  icosphere(0.42, subdiv=1, at=(0.35, -0.20, 0.44)),
+  icosphere(0.34, subdiv=1, at=(0.05, 0.35, 0.38))
+] | mat("bush_rich", color=(0.28, 0.56, 0.24), roughness=0.86) | flat()
+
+lilac = [
+  icosphere(0.14, subdiv=1, at=(0.28 * cos(i * 1.15), 0.26 * sin(i * 1.15), 0.86 + 0.12 * (i % 2))) for i in range(7)
+] | mat("lilac_purple", color=(0.72, 0.50, 0.88), roughness=0.68) | flat()

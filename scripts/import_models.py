@@ -37,6 +37,19 @@ def set_collision(mesh):
     mesh.modify()
     mesh.post_edit_change() if hasattr(mesh, "post_edit_change") else None
 
+
+def disable_nanite(mesh):
+    """Project sets r.Nanite.ProjectEnabled=False (GTX 1650 target); Nanite fallback decimates low-poly geometry."""
+    nanite = mesh.get_editor_property("nanite_settings")
+    if nanite.enabled:
+        nanite.enabled = False
+        try:
+            unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_nanite_settings(mesh, nanite, True)
+        except Exception:
+            mesh.set_editor_property("nanite_settings", nanite)
+            mesh.post_edit_change()
+
+
 def make_pipeline():
     pipeline = unreal.InterchangeGenericAssetsPipeline()
     pipeline.common_meshes_properties.force_all_mesh_as_type = unreal.InterchangeForceMeshType.IFMT_STATIC_MESH
@@ -45,6 +58,10 @@ def make_pipeline():
     pipeline.mesh_pipeline.collision = False
     pipeline.mesh_pipeline.import_skeletal_meshes = False
     pipeline.animation_pipeline.import_animations = False
+    try:
+        pipeline.mesh_pipeline.build_nanite = False
+    except Exception:
+        pass
     try:
         pipeline.material_pipeline.set_editor_property("material_import", unreal.InterchangeMaterialImportOption.DO_NOT_IMPORT)
     except Exception:
@@ -161,7 +178,13 @@ for name in names:
         if not short.startswith(("SM_", "MI_")):
             assets.delete_asset(path)
     set_collision(mesh)
+    disable_nanite(mesh)
     assets.save_directory(dest, only_if_is_dirty=False, recursive=True)
     box = mesh.get_bounding_box()
-    unreal.log("import_models: %s -> %s  min=(%.0f %.0f %.0f) max=(%.0f %.0f %.0f) cm" % (
-        name, target, box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z))
+    nanite_on = mesh.get_editor_property("nanite_settings").enabled
+    try:
+        tris = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_number_triangles(mesh, 0)
+    except Exception:
+        tris = -1
+    unreal.log("import_models: %s -> %s  min=(%.0f %.0f %.0f) max=(%.0f %.0f %.0f) cm  nanite=%s tris=%d" % (
+        name, target, box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z, nanite_on, tris))
