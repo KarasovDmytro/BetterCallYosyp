@@ -48,6 +48,22 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Audio")
 	TMap<FName, FYosypSoundEntry> Sounds;
 
+	/** Ембієнт-звуки на карті (ім'я ассета звуку), які глухнуть, коли Йосип у приміщенні (зона AYosypProperty). */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Indoor")
+	TArray<FName> IndoorMuffledSounds;
+
+	/** Гучність приглушених звуків у приміщенні (множник). */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Indoor", meta = (ClampMin = "0", ClampMax = "1"))
+	float IndoorVolume = 0.3f;
+
+	/** Частота зрізу фільтра низьких частот у приміщенні: «музика за стіною». */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Indoor", meta = (ClampMin = "100", ClampMax = "20000"))
+	float IndoorLowPassHz = 600.f;
+
+	/** За скільки секунд звук переходить між «надворі» і «в приміщенні». */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Indoor", meta = (ClampMin = "0.05", ClampMax = "5"))
+	float IndoorFadeSeconds = 0.6f;
+
 	/** Знайти й завантажити звук за ключем (nullptr, якщо ключ відсутній чи пакет ще не імпортовано). */
 	static USoundBase* Resolve(FName InKey, FYosypSoundEntry* OutEntry = nullptr);
 

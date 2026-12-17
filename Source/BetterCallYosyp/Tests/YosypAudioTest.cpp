@@ -6,6 +6,12 @@
 
 #include "Components/AudioComponent.h"
 #include "Core/YosypAudioSettings.h"
+#include "Core/YosypIndoorAudioSubsystem.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/Character.h"
+#include "Kismet/GameplayStatics.h"
+#include "World/YosypProperty.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -104,6 +110,65 @@ bool FYosypAudioTest::RunTest(const FString& Parameters)
 	UYosypAudioSettings::Play2D(World, TEXT("Cash"));
 	UYosypAudioSettings::PlayAtLocation(World, TEXT("EquipmentPlace"), FVector::ZeroVector);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypIndoorAudioTest, "BetterCallYosyp.Audio.IndoorMuffle",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FYosypIndoorAudioTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = GetAudioTestWorld();
+	if (!TestNotNull(TEXT("Game world"), World))
+	{
+		return false;
+	}
+	UYosypIndoorAudioSubsystem* Indoor = UYosypIndoorAudioSubsystem::Get(World);
+	ACharacter* Player = Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(World, 0));
+	TActorIterator<AYosypProperty> PropertyIt(World);
+	AYosypProperty* Property = PropertyIt ? *PropertyIt : nullptr;
+	if (!TestNotNull(TEXT("Indoor audio subsystem"), Indoor) || !TestNotNull(TEXT("Player character"), Player)
+		|| !TestNotNull(TEXT("Property zone on map"), Property))
+	{
+		return false;
+	}
+
+	const FVector Start = Player->GetActorLocation();
+	const float HalfHeight = Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+
+	// Надворі: звук клубу без фільтра.
+	Player->SetActorLocation(Start, false, nullptr, ETeleportType::TeleportPhysics);
+	Indoor->ApplyNow();
+	const TArray<UAudioComponent*> Comps = Indoor->GetMuffledComponents();
+	TestTrue(TEXT("Club music is tracked for indoor muffling"), Comps.Num() > 0);
+	TestFalse(TEXT("Player starts outdoors"), Indoor->IsPlayerIndoors());
+	TArray<float> OutdoorVolume;
+	for (const UAudioComponent* Comp : Comps)
+	{
+		OutdoorVolume.Add(Comp->VolumeMultiplier);
+		TestFalse(TEXT("No low-pass outdoors"), Comp->bEnableLowPassFilter);
+	}
+
+	// У приміщенні: тихіше й глухо.
+	const FVector Floor = Property->FindComponentByClass<UBoxComponent>()->Bounds.Origin
+		- FVector(0.f, 0.f, Property->FindComponentByClass<UBoxComponent>()->Bounds.BoxExtent.Z);
+	Player->SetActorLocation(Floor + FVector(0.f, 0.f, HalfHeight + 2.f), false, nullptr, ETeleportType::TeleportPhysics);
+	Indoor->ApplyNow();
+	TestTrue(TEXT("Player inside property counts as indoors"), Indoor->IsPlayerIndoors());
+	for (int32 i = 0; i < Comps.Num(); ++i)
+	{
+		TestTrue(TEXT("Club music quieter indoors"), Comps[i]->VolumeMultiplier < OutdoorVolume[i] * 0.5f);
+		TestTrue(TEXT("Club music low-passed indoors"), Comps[i]->bEnableLowPassFilter && Comps[i]->LowPassFilterFrequency < 1000.f);
+	}
+
+	// Знову надворі: звук повертається.
+	Player->SetActorLocation(Start, false, nullptr, ETeleportType::TeleportPhysics);
+	Indoor->ApplyNow();
+	for (int32 i = 0; i < Comps.Num(); ++i)
+	{
+		TestEqual(TEXT("Club music volume restored outdoors"), Comps[i]->VolumeMultiplier, OutdoorVolume[i]);
+		TestFalse(TEXT("Low-pass off outdoors again"), Comps[i]->bEnableLowPassFilter);
+	}
 	return true;
 }
 
