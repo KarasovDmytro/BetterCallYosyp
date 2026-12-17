@@ -16,8 +16,8 @@ namespace YosypHands
 	constexpr float PunchBackSeconds = 0.2f;
 	constexpr float HurtSeconds = 0.6f;
 	constexpr float HandScale = 0.75f;
-	// Предмет у правій руці: над кулаком, трохи менший, ніж на підлозі.
-	const FVector HeldItemOffset(33.f, 0.f, 9.f);
+	// Предмет «у руці»: внизу праворуч, трохи менший, ніж на підлозі.
+	const FVector HeldItemOffset(30.f, 2.f, 2.f);
 	constexpr float HeldItemScale = 0.33f;
 }
 
@@ -92,6 +92,18 @@ void UYosypHandsComponent::HandleHealthChanged(int32 NewHealth, int32 Delta)
 	{
 		PlayHurt(-Delta);
 	}
+}
+
+float UYosypHandsComponent::GetSwingAlpha() const
+{
+	const float Elapsed = GetWorld() ? GetWorld()->GetTimeSeconds() - PunchStartTime : 1000.f;
+	return Elapsed >= 0.f && Elapsed < 0.22f ? 1.f - Elapsed / 0.22f : 0.f;
+}
+
+float UYosypHandsComponent::GetHitMarkerAlpha() const
+{
+	const float Elapsed = GetWorld() ? GetWorld()->GetTimeSeconds() - PunchStartTime : 1000.f;
+	return bPunchHit && Elapsed >= 0.f && Elapsed < 0.3f ? 1.f - Elapsed / 0.3f : 0.f;
 }
 
 float UYosypHandsComponent::GetPunchPhase() const
@@ -195,7 +207,7 @@ void UYosypHandsComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	}
 
 	// У випаді кулак летить уперед і трохи до центру екрана, де приціл.
-	const FVector PunchOffset(PunchReach * Punch, -8.f * Punch, 6.f * Punch);
+	const FVector PunchOffset(PunchReach * Punch, -4.f * Punch, 3.f * Punch);
 	const FRotator PunchRotation(-12.f * Punch, 9.f * Punch, 0.f);
 	RightHand->SetRelativeLocation(RightHandOffset + Bob + PunchOffset + Lowered(RightRaise));
 	RightHand->SetRelativeRotation(RightHandRotation + PunchRotation);
@@ -204,9 +216,6 @@ void UYosypHandsComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	LeftHand->SetRelativeRotation(FRotator(RightHandRotation.Pitch, -RightHandRotation.Yaw, 0.f));
 
 	ApplyCameraKick();
-	if (bPunchHit && Punch > 0.9f)
-	{
-		// Влучання відчувається: камера на мить «відскакує».
-		Camera->AddAdditiveOffset(FTransform(FRotator(1.5f, 0.f, 0.f)), 0.f);
-	}
+	// Удар відчувається: камера смикається вперед за кулаком, а при влучанні ще й «відскакує».
+	Camera->AddAdditiveOffset(FTransform(FRotator(bPunchHit ? 1.5f * Punch : 0.f, 0.f, 0.f), FVector(6.f * Punch, 0.f, 0.f)), 0.f);
 }

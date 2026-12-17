@@ -9,10 +9,11 @@ class UStaticMesh;
 class UStaticMeshComponent;
 
 /**
- * Руки Йосипа від першої особи (арт «Hands», модель Art/Models/Hand) і зворотний зв'язок бійки для гравця.
- * Два кулаки під камерою похитуються при ходьбі; ЛКМ — випад правим кулаком; вибраний у хотбарі предмет видно
- * в правій руці. Коли Йосипа б'ють, камера смикається, а HUD показує червону віньєтку (GetHurtAlpha).
- * Усе анімується кодом, без скелета: пізніше руки можна замінити на анімовані від художника.
+ * «Руки» Йосипа від першої особи без моделі кисті й зворотний зв'язок бійки для гравця.
+ * Вибраний у хотбарі предмет видно внизу праворуч: він похитується при ходьбі й робить випад на ЛКМ.
+ * Удар: камера смикається вперед, HUD малює дугу-розмах (GetSwingAlpha), а при влучанні — червоний хрестик
+ * у прицілі (GetHitMarkerAlpha). Коли Йосипа б'ють, камера смикається, а HUD показує червону віньєтку (GetHurtAlpha).
+ * Модель рук (арт «Hands») необов'язкова: якщо її додадуть, вона з'явиться під камерою сама.
  */
 UCLASS(ClassGroup = (Yosyp), meta = (BlueprintSpawnableComponent))
 class BETTERCALLYOSYP_API UYosypHandsComponent : public UActorComponent
@@ -33,6 +34,12 @@ public:
 	/** 0..1 — наскільки видно червону віньєтку (свіжий удар або мало здоров'я). */
 	float GetHurtAlpha() const;
 
+	/** 0..1 — наскільки видно дугу-розмах удару (одразу після ЛКМ). */
+	float GetSwingAlpha() const;
+
+	/** 0..1 — наскільки видно червоний хрестик влучання в прицілі. */
+	float GetHitMarkerAlpha() const;
+
 	/** 0..1 — фаза випаду кулаком (0 — у стійці), для тестів. */
 	float GetPunchPhase() const;
 
@@ -45,7 +52,7 @@ public:
 
 	/** Позиції кулаків відносно камери, см (X — вперед, Y — праворуч, Z — вгору). */
 	UPROPERTY(EditAnywhere, Category = "Yosyp|Hands")
-	FVector RightHandOffset = FVector(2.f, 12.f, -15.f);
+	FVector RightHandOffset = FVector(2.f, 15.f, -17.f);
 
 	UPROPERTY(EditAnywhere, Category = "Yosyp|Hands")
 	FRotator RightHandRotation = FRotator(19.f, -11.f, 0.f);

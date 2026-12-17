@@ -46,9 +46,7 @@ bool FYosypHandsTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const UStaticMesh* HandMesh = Hands->GetRightHand()->GetStaticMesh();
-	TestTrue(TEXT("Hands use the hand model"), HandMesh && HandMesh->GetName() == TEXT("SM_HandMitten"));
-	TestTrue(TEXT("Left hand is the mirrored right hand"), Hands->GetLeftHand()->GetStaticMesh() == HandMesh && Hands->GetLeftHand()->GetRelativeScale3D().Y < 0.f);
+	TestNull(TEXT("No hand model: only the held item is shown"), Hands->GetRightHand()->GetStaticMesh());
 
 	UYosypInventoryComponent* Inventory = Player->GetInventory();
 	const TArray<FYosypItemStack> SavedSlots = Inventory->GetSlots();
@@ -65,7 +63,8 @@ bool FYosypHandsTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Hands, RestX, Player, Inventory, SavedSlots, SavedSelected]()
 	{
 		TestTrue(TEXT("Punch is under way"), Hands->GetPunchPhase() > 0.3f);
-		TestTrue(TEXT("Right fist moves forward in a punch"), Hands->GetRightHand()->GetRelativeLocation().X > RestX + 8.f);
+		TestTrue(TEXT("Swing arc shows right after the punch"), Hands->GetSwingAlpha() > 0.f);
+		TestTrue(TEXT("Held item lunges forward in a punch"), Hands->GetRightHand()->GetRelativeLocation().X > RestX + 8.f);
 		TestTrue(TEXT("Hurt vignette shows after a hit"), Hands->GetHurtAlpha() > 0.2f);
 		const UStaticMesh* Held = Hands->GetHeldItem()->GetStaticMesh();
 		TestTrue(TEXT("Selected bottle is in the right hand"), Held && Held->GetName() == TEXT("SM_Samohon") && Hands->GetHeldItem()->IsVisible());

@@ -401,6 +401,50 @@ void AYosypHUD::DrawCombatFeedback()
 	}
 
 	const UYosypHandsComponent* Hands = Pawn ? Pawn->FindComponentByClass<UYosypHandsComponent>() : nullptr;
+	// Удар без моделі рук: біла дуга-розмах справа наліво через приціл.
+	const float Swing = Hands ? Hands->GetSwingAlpha() : 0.f;
+	if (Swing > 0.01f)
+	{
+		const FVector2D ArcCenter(Canvas->ClipX * 0.62f, Canvas->ClipY * 1.15f);
+		const float Radius = Canvas->ClipY * 0.68f;
+		const float Head = 1.f - Swing;  // дуга «пролітає»: голова біжить уперед, хвіст тане
+		constexpr int32 Segments = 24;
+		for (int32 I = 0; I < Segments; ++I)
+		{
+			const float T0 = float(I) / Segments;
+			const float T1 = float(I + 1) / Segments;
+			if (T1 > FMath::Min(1.f, Head * 2.f + 0.35f))
+			{
+				break;
+			}
+			const auto Point = [&](float T)
+			{
+				const float Angle = FMath::DegreesToRadians(-30.f - 85.f * T);
+				return ArcCenter + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Radius;
+			};
+			FCanvasLineItem Line(Point(T0), Point(T1));
+			Line.LineThickness = 2.f + 10.f * FMath::Sin(PI * T1);
+			Line.SetColor(FLinearColor(1.f, 0.97f, 0.9f, Swing * 0.85f * FMath::Sin(PI * T1)));
+			Line.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Line);
+		}
+	}
+
+	// Влучання: червоний хрестик довкола прицілу.
+	const float Marker = Hands ? Hands->GetHitMarkerAlpha() : 0.f;
+	if (Marker > 0.01f)
+	{
+		const FVector2D C(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
+		for (const FVector2D Dir : {FVector2D(1.f, 1.f), FVector2D(-1.f, 1.f), FVector2D(1.f, -1.f), FVector2D(-1.f, -1.f)})
+		{
+			FCanvasLineItem Line(C + Dir * 7.f, C + Dir * 17.f);
+			Line.LineThickness = 3.f;
+			Line.SetColor(FLinearColor(0.95f, 0.1f, 0.05f, Marker));
+			Line.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Line);
+		}
+	}
+
 	const float Alpha = Hands ? Hands->GetHurtAlpha() : 0.f;
 	if (Alpha <= 0.01f)
 	{
