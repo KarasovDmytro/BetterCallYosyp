@@ -717,8 +717,8 @@ bool FYosypClientDrinkFxTest::RunTest(const FString& Parameters)
 		}
 	};
 
-	// Заглушка (Валера не має персонажа): підскакує, пилить і пускає ноти.
-	AYosypClient* Stub = YosypClientCharacterTest::SpawnCharacterClient(World, Base, TEXT("Valera"));
+	// Заглушка (Аркадій не має персонажа; у Валери модель з'явилась у PR #40): підскакує, пилить і пускає ноти.
+	AYosypClient* Stub = YosypClientCharacterTest::SpawnCharacterClient(World, Base, TEXT("Arkadiy"));
 	if (TestNotNull(TEXT("Stub client"), Stub))
 	{
 		Stub->GetDrinkEffect()->Play(EYosypDrinkEffect::Hopak, 0);

@@ -158,7 +158,7 @@ FText AYosypFermenter::GetInteractionPrompt_Implementation(APawn* Interactor) co
 	{
 		return FText::Format(LOCTEXT("TakeBack", "Невідома суміш, забрати назад  (у чані: {0})"), DescribeContents());
 	}
-	return FText::Format(LOCTEXT("Empty", "{0}: порожній — візьми інгредієнт у руку   [R] забрати"), DisplayName);
+	return FText::Format(LOCTEXT("Empty", "{0}: порожній - візьми інгредієнт у руку   [R] забрати"), DisplayName);
 }
 
 void AYosypFermenter::Interact_Implementation(APawn* Interactor)

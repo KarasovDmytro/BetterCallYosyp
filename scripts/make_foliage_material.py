@@ -4,6 +4,9 @@
 «Used with Instanced Static Meshes» — без нього UE підставляє сірий матеріал за замовчуванням. Тому пучки
 перефарбовуються цим матеріалом під час гри: колір береться з параметра Color їхнього MI_<Model>_<матеріал>.
 
+Плавна поява: між дистанціями StartCull і EndCull шару (YosypGrassField: 0.6..1.0 від CullDistance) рушій рахує
+PerInstanceFadeAmount (1 поруч → 0 на межі), а маска розсипає пучок дизерингом — травинки тануть, а не вискакують.
+
 Редактор закритий:
   ./scripts/run-editor-python.sh scripts/make_foliage_material.py
 """
@@ -28,6 +31,8 @@ def main():
     mat = tools.create_asset(NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
     mat.set_editor_property("used_with_instanced_static_meshes", True)
     mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("opacity_mask_clip_value", 0.5)
 
     color = node(mat, unreal.MaterialExpressionVectorParameter, -500, -200)
     color.set_editor_property("parameter_name", "Color")
@@ -37,6 +42,12 @@ def main():
     rough.set_editor_property("parameter_name", "Roughness")
     rough.set_editor_property("default_value", 0.85)
     mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    fade = node(mat, unreal.MaterialExpressionPerInstanceFadeAmount, -700, 300)
+    dither = node(mat, unreal.MaterialExpressionMaterialFunctionCall, -400, 300)
+    dither.set_editor_property("material_function", unreal.load_asset("/Engine/Functions/Engine_MaterialFunctions02/Utility/DitherTemporalAA"))
+    mel.connect_material_expressions(fade, "", dither, "Alpha Threshold")
+    mel.connect_material_property(dither, "", unreal.MaterialProperty.MP_OPACITY_MASK)
 
     mel.recompile_material(mat)
     assets.save_loaded_asset(mat)

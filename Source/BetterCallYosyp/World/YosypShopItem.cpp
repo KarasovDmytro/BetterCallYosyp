@@ -74,18 +74,18 @@ FText AYosypShopItem::GetInteractionPrompt_Implementation(APawn* Interactor) con
 	}
 	if (Prologue && !Prologue->IsPurchaseAllowed(ItemId))
 	{
-		return FText::Format(LOCTEXT("PrologueLater", "{0}: {1} — потім, зараз потрібні пляшки"), ShopName, Name);
+		return FText::Format(LOCTEXT("PrologueLater", "{0}: {1} - потім, зараз потрібні пляшки"), ShopName, Name);
 	}
 	const UYosypWalletComponent* Wallet = Interactor ? Interactor->FindComponentByClass<UYosypWalletComponent>() : nullptr;
 	const UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
 
 	if (Wallet && !Wallet->CanAfford(Price))
 	{
-		return FText::Format(LOCTEXT("NoMoney", "{0}: {1} — {2} грн (не вистачає грошей)"), ShopName, Name, Price);
+		return FText::Format(LOCTEXT("NoMoney", "{0}: {1} - {2} грн (не вистачає грошей)"), ShopName, Name, Price);
 	}
 	if (Inventory && Inventory->GetRoomFor(ItemId) == 0)
 	{
-		return FText::Format(LOCTEXT("NoRoom", "{0}: {1} — {2} грн (немає місця)"), ShopName, Name, Price);
+		return FText::Format(LOCTEXT("NoRoom", "{0}: {1} - {2} грн (немає місця)"), ShopName, Name, Price);
 	}
 	return FText::Format(LOCTEXT("Buy", "{0}: купити {1} за {2} грн"), ShopName, Name, Price);
 }

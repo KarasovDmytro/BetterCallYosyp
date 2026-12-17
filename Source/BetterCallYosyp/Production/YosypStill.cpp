@@ -103,7 +103,7 @@ FText AYosypStill::GetInteractionPrompt_Implementation(APawn* Interactor) const
 		const UYosypInventoryComponent* Inventory = Interactor ? Interactor->FindComponentByClass<UYosypInventoryComponent>() : nullptr;
 		const FYosypItemStack Held = Inventory ? Inventory->GetSelectedStack() : FYosypItemStack();
 		return !Held.IsEmpty() && Held.ItemId == RepairPartId
-			? FText::Format(LOCTEXT("Repair", "[E] Поставити змійовик — {0}"), DisplayName)
+			? FText::Format(LOCTEXT("Repair", "[E] Поставити змійовик - {0}"), DisplayName)
 			: FText::Format(LOCTEXT("Broken", "{0}: зламаний, бракує змійовика"), DisplayName);
 	}
 	switch (State)
@@ -118,12 +118,12 @@ FText AYosypStill::GetInteractionPrompt_Implementation(APawn* Interactor) const
 		const int32 Empty = Inventory ? Inventory->CountItem(EmptyBottleId) : 0;
 		if (Empty == 0)
 		{
-			return FText::Format(LOCTEXT("NeedBottles", "{0}: {1} готова ({2} пл.) — потрібні порожні пляшки"),
+			return FText::Format(LOCTEXT("NeedBottles", "{0}: {1} готова ({2} пл.) - потрібні порожні пляшки"),
 				DisplayName, ProductName, BottlesLeft);
 		}
 		if (Inventory->GetRoomFor(Product, GetBottlingQuality()) == 0)
 		{
-			return FText::Format(LOCTEXT("NoRoom", "{0}: {1} готова — немає місця в інвентарі"), DisplayName, ProductName);
+			return FText::Format(LOCTEXT("NoRoom", "{0}: {1} готова - немає місця в інвентарі"), DisplayName, ProductName);
 		}
 		return FText::Format(LOCTEXT("Bottle", "Розлити {0}: {1} пл. (порожніх: {2})"),
 			UYosypDataLibrary::GetStackDisplayName(Product, GetBottlingQuality()), FMath::Min(BottlesLeft, Empty), Empty);

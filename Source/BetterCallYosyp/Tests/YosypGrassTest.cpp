@@ -1,5 +1,6 @@
 // Автотест об'ємної трави (World/YosypGrassField): на карті є пучки з налаштувань, вони намальовані матеріалом
-// M_YosypFoliage (без нього інстанси сірі) і стоять лише на видимій землі — не на дорогах, не в будинках.
+// M_YosypFoliage (без нього інстанси сірі) і стоять лише на відкритій землі — не на дорогах, не в будинках, не на
+// доріжках дворів (моделі без колізії).
 // Запуск: ./scripts/run-tests.sh
 
 #include "Misc/AutomationTest.h"
@@ -10,6 +11,8 @@
 #include "Engine/Engine.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "World/YosypGrassField.h"
@@ -26,23 +29,6 @@ namespace YosypGrassTest
 			}
 		}
 		return nullptr;
-	}
-
-	bool IsGround(const UPrimitiveComponent* InComp, FName InMaterial)
-	{
-		if (!InComp || !InComp->IsVisible())
-		{
-			return false;
-		}
-		for (int32 Index = 0; Index < InComp->GetNumMaterials(); ++Index)
-		{
-			UMaterialInterface* Material = InComp->GetMaterial(Index);
-			if (Material && Material->GetBaseMaterial() && Material->GetBaseMaterial()->GetFName() == InMaterial)
-			{
-				return true;
-			}
-		}
-		return false;
 	}
 }
 
@@ -68,7 +54,10 @@ bool FYosypGrassTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Grass has thousands of tufts"), Field->GetInstanceCount() > 5000);
 
 	const UMaterialInterface* Foliage = Settings->FoliageMaterial.LoadSynchronous();
-	const FCollisionObjectQueryParams ObjectParams(ECC_WorldStatic);
+	// Пробник бачить і моделі без колізії (двори з доріжками, халупу): пучок не має стояти на їхніх доріжках.
+	TOptional<FYosypGrassGroundProbe> ProbeHolder;
+	ProbeHolder.Emplace(World, Settings->GroundMaterialName);
+	const FYosypGrassGroundProbe& Probe = ProbeHolder.GetValue();
 	int32 Checked = 0;
 	int32 OffGround = 0;
 	for (const UHierarchicalInstancedStaticMeshComponent* Comp : Field->GetLayerComponents())
@@ -84,29 +73,40 @@ bool FYosypGrassTest::RunTest(const FString& Parameters)
 			FTransform Transform;
 			Comp->GetInstanceTransform(Index, Transform, true);
 			const FVector Point = Transform.GetLocation();
-			// Видиме, що нависає вище 1 м (крони дерев, маркізи), траві не заважає — пропускаємо його й дивимось нижче.
-			FHitResult Hit;
-			FCollisionQueryParams QueryParams;
-			for (int32 Try = 0; Try < 4; ++Try)
-			{
-				World->LineTraceSingleByObjectType(Hit, Point + FVector(0, 0, 3000), Point - FVector(0, 0, 100), ObjectParams, QueryParams);
-				const UPrimitiveComponent* Above = Hit.GetComponent();
-				if (!Above || !Above->IsVisible() || Above->Bounds.GetBox().Min.Z < Point.Z + 100.0)
-				{
-					break;
-				}
-				QueryParams.AddIgnoredComponent(Above);
-			}
+			FVector OnGround;
+			const bool bOpen = Probe.FindOpenGround(FVector2D(Point), OnGround);
 			++Checked;
-			if (!IsGround(Hit.GetComponent(), Settings->GroundMaterialName) || FMath::Abs(Hit.ImpactPoint.Z - Point.Z) > 2.0)
+			if (!bOpen || FMath::Abs(OnGround.Z - Point.Z) > 2.0)
 			{
 				++OffGround;
-				AddInfo(FString::Printf(TEXT("Off-ground tuft at %s: hit %s (%s) z=%.1f"), *Point.ToString(),
-					Hit.GetActor() ? *Hit.GetActor()->GetActorLabel() : TEXT("nothing"), Hit.GetComponent() ? *Hit.GetComponent()->GetName() : TEXT("-"), Hit.ImpactPoint.Z));
+				AddInfo(FString::Printf(TEXT("Tuft not on open ground at %s"), *Point.ToString()));
 			}
 		}
 	}
 	TestTrue(TEXT("Sampled enough tufts"), Checked > 50);
+
+	// Доріжка в центральному дворі (модель YardPO2 без колізії, вимкненої на всьому акторі): трави там немає.
+	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+	{
+		const UStaticMesh* Mesh = It->GetStaticMeshComponent()->GetStaticMesh();
+		if (Mesh && Mesh->GetName() == TEXT("SM_YardPO2") && FVector::Dist2D(It->GetActorLocation(), FVector(-200.0, -2700.0, 0.0)) < 300.0)
+		{
+			FVector OnGround;
+			TestFalse(TEXT("No grass on the concrete path of the centre yard"), Probe.FindOpenGround(FVector2D(It->GetStaticMeshComponent()->Bounds.Origin.X, -2500.0), OnGround));
+		}
+	}
+
+	ProbeHolder.Reset();
+
+	// Після пошуку землі моделі без колізії лишаються без колізії (крізь крону дерева не врізаєшся).
+	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+	{
+		const UStaticMesh* Mesh = It->GetStaticMeshComponent()->GetStaticMesh();
+		if (Mesh && (Mesh->GetName().StartsWith(TEXT("SM_Yard")) || Mesh->GetName() == TEXT("SM_Shack")))
+		{
+			TestFalse(FString::Printf(TEXT("%s keeps no collision after grass"), *It->GetActorLabel()), It->GetStaticMeshComponent()->IsCollisionEnabled());
+		}
+	}
 	TestEqual(TEXT("Tufts stand on open ground only (not roads, houses or hidden colliders)"), OffGround, 0);
 	return true;
 }

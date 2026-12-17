@@ -1,4 +1,4 @@
-#include "World/YosypClubRadio.h"
+#include "World/YosypRadio.h"
 
 #include "BetterCallYosyp.h"
 #include "Components/AudioComponent.h"
@@ -26,7 +26,7 @@ namespace
 	}
 }
 
-AYosypClubRadio::AYosypClubRadio()
+AYosypRadio::AYosypRadio()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickInterval = 0.1f;
@@ -38,37 +38,39 @@ AYosypClubRadio::AYosypClubRadio()
 	RootComponent = Audio;
 }
 
-void AYosypClubRadio::BeginPlay()
+void AYosypRadio::SetStation(const FYosypRadioStation& InStation)
+{
+	Station = InStation;
+	bPlaylistLoaded = false;
+}
+
+void AYosypRadio::BeginPlay()
 {
 	Super::BeginPlay();
 	SilenceReplacedAmbient();
 	LoadPlaylist();
-	const UYosypAudioSettings* Settings = GetDefault<UYosypAudioSettings>();
 	Audio->SoundClassOverride = UYosypAudioSettings::GetSoundClass(EYosypVolumeChannel::Music);
 	if (!bSettingsFromAmbient)
 	{
-		Audio->SetVolumeMultiplier(Settings->ClubRadioVolume);
+		Audio->SetVolumeMultiplier(Station.Volume);
 	}
-	if (Audio->AttenuationSettings == nullptr && !Audio->bOverrideAttenuation)
+	if (Audio->AttenuationSettings == nullptr && !Audio->bOverrideAttenuation && !Station.Attenuation.IsNull())
 	{
-		if (!Settings->ClubRadioAttenuation.IsNull())
-		{
-			Audio->AttenuationSettings = Settings->ClubRadioAttenuation.LoadSynchronous();
-		}
+		Audio->AttenuationSettings = Station.Attenuation.LoadSynchronous();
 	}
 }
 
-void AYosypClubRadio::LoadPlaylist()
+void AYosypRadio::LoadPlaylist()
 {
 	bPlaylistLoaded = true;
 	Songs.Reset();
 	Durations.Reset();
-	for (const TSoftObjectPtr<USoundBase>& Entry : GetDefault<UYosypAudioSettings>()->ClubPlaylist)
+	for (const TSoftObjectPtr<USoundBase>& Entry : Station.Playlist)
 	{
 		USoundBase* Sound = UYosypAudioSettings::LoadSound(Entry);
 		if (!Sound)
 		{
-			UE_LOG(LogYosyp, Warning, TEXT("Club radio: song %s is missing, skipped"), *Entry.ToString());
+			UE_LOG(LogYosyp, Warning, TEXT("Radio %s: song %s is missing, skipped"), *Station.Name.ToString(), *Entry.ToString());
 			continue;
 		}
 		// Тривалість без урахування петлі: зациклена пісня в плейлисті все одно грає один раз.
@@ -76,8 +78,8 @@ void AYosypClubRadio::LoadPlaylist()
 		const float Duration = Wave ? Wave->Duration : Sound->GetDuration();
 		if (Duration <= 1.f || Duration >= INDEFINITELY_LOOPING_DURATION)
 		{
-			UE_LOG(LogYosyp, Warning, TEXT("Club radio: song %s has no usable duration (%.1f s), skipped"),
-				*Sound->GetName(), Duration);
+			UE_LOG(LogYosyp, Warning, TEXT("Radio %s: song %s has no usable duration (%.1f s), skipped"),
+				*Station.Name.ToString(), *Sound->GetName(), Duration);
 			continue;
 		}
 		Songs.Add(Sound);
@@ -85,9 +87,9 @@ void AYosypClubRadio::LoadPlaylist()
 	}
 }
 
-void AYosypClubRadio::SilenceReplacedAmbient()
+void AYosypRadio::SilenceReplacedAmbient()
 {
-	const FName Replaced = GetDefault<UYosypAudioSettings>()->ClubRadioReplacesSound;
+	const FName Replaced = Station.ReplacesSound;
 	for (TActorIterator<AAmbientSound> It(GetWorld()); It; ++It)
 	{
 		if (IsReplacedAmbient(*It, Replaced))
@@ -99,7 +101,7 @@ void AYosypClubRadio::SilenceReplacedAmbient()
 	}
 }
 
-void AYosypClubRadio::CopySettingsFrom(const UAudioComponent* InSource)
+void AYosypRadio::CopySettingsFrom(const UAudioComponent* InSource)
 {
 	if (!InSource)
 	{
@@ -113,7 +115,7 @@ void AYosypClubRadio::CopySettingsFrom(const UAudioComponent* InSource)
 	Audio->bAllowSpatialization = InSource->bAllowSpatialization;
 }
 
-bool AYosypClubRadio::ComputePosition(const TArray<float>& InDurations, double InTime, int32& OutIndex, float& OutOffset)
+bool AYosypRadio::ComputePosition(const TArray<float>& InDurations, double InTime, int32& OutIndex, float& OutOffset)
 {
 	double Total = 0.0;
 	for (const float Duration : InDurations)
@@ -148,19 +150,19 @@ bool AYosypClubRadio::ComputePosition(const TArray<float>& InDurations, double I
 	return true;
 }
 
-double AYosypClubRadio::GetRadioTime() const
+double AYosypRadio::GetRadioTime() const
 {
 	const UWorld* World = GetWorld();
 	return World ? World->GetTimeSeconds() : 0.0;
 }
 
-float AYosypClubRadio::GetAudibleDistance() const
+float AYosypRadio::GetAudibleDistance() const
 {
 	const FSoundAttenuationSettings* Settings = Audio->GetAttenuationSettingsToApply();
 	return Settings && Settings->bAttenuate ? Settings->GetMaxDimension() : 0.f;
 }
 
-void AYosypClubRadio::UpdateRadio(double InRadioTime, const FVector& InListener)
+void AYosypRadio::UpdateRadio(double InRadioTime, const FVector& InListener)
 {
 	if (!bPlaylistLoaded)
 	{
@@ -193,7 +195,7 @@ void AYosypClubRadio::UpdateRadio(double InRadioTime, const FVector& InListener)
 	}
 }
 
-void AYosypClubRadio::StartSong(int32 InIndex, float InOffset, double InRadioTime)
+void AYosypRadio::StartSong(int32 InIndex, float InOffset, double InRadioTime)
 {
 	PlayingIndex = InIndex;
 	LastStartIndex = InIndex;
@@ -203,13 +205,13 @@ void AYosypClubRadio::StartSong(int32 InIndex, float InOffset, double InRadioTim
 	Audio->Play(InOffset);
 }
 
-void AYosypClubRadio::StopSong()
+void AYosypRadio::StopSong()
 {
 	PlayingIndex = INDEX_NONE;
 	Audio->Stop();
 }
 
-void AYosypClubRadio::Tick(float DeltaSeconds)
+void AYosypRadio::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -222,52 +224,64 @@ void AYosypClubRadio::Tick(float DeltaSeconds)
 	UpdateRadio(GetRadioTime(), Listener);
 }
 
-UYosypClubRadioSubsystem* UYosypClubRadioSubsystem::Get(const UObject* WorldContext)
+UYosypRadioSubsystem* UYosypRadioSubsystem::Get(const UObject* WorldContext)
 {
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
-	return World ? World->GetSubsystem<UYosypClubRadioSubsystem>() : nullptr;
+	return World ? World->GetSubsystem<UYosypRadioSubsystem>() : nullptr;
 }
 
-bool UYosypClubRadioSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+bool UYosypRadioSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
 	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 
-void UYosypClubRadioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+AYosypRadio* UYosypRadioSubsystem::GetRadio(FName InStation) const
 {
-	Super::OnWorldBeginPlay(InWorld);
-	// Радіо, яке вже поставили на карту вручну, має пріоритет.
-	if (TActorIterator<AYosypClubRadio> It(&InWorld); It)
+	for (const TWeakObjectPtr<AYosypRadio>& Radio : Radios)
 	{
-		Radio = *It;
-		return;
-	}
-	const UYosypAudioSettings* Settings = GetDefault<UYosypAudioSettings>();
-	if (Settings->ClubPlaylist.IsEmpty())
-	{
-		return;
-	}
-	const AAmbientSound* Anchor = nullptr;
-	for (TActorIterator<AAmbientSound> It(&InWorld); It; ++It)
-	{
-		if (IsReplacedAmbient(*It, Settings->ClubRadioReplacesSound))
+		if (Radio.IsValid() && Radio->GetStationName() == InStation)
 		{
-			Anchor = *It;
-			break;
+			return Radio.Get();
 		}
 	}
-	if (!Anchor)
+	return nullptr;
+}
+
+void UYosypRadioSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	for (const FYosypRadioStation& Station : GetDefault<UYosypAudioSettings>()->RadioStations)
 	{
-		UE_LOG(LogYosyp, Log, TEXT("Club radio: no ambient sound %s on the map, radio not placed"),
-			*Settings->ClubRadioReplacesSound.ToString());
-		return;
-	}
-	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AYosypClubRadio* Spawned = InWorld.SpawnActor<AYosypClubRadio>(Anchor->GetActorLocation(), FRotator::ZeroRotator, Params);
-	if (Spawned)
-	{
-		Spawned->CopySettingsFrom(Anchor->GetAudioComponent());
-		Radio = Spawned;
+		if (Station.Playlist.IsEmpty())
+		{
+			continue;
+		}
+		const AAmbientSound* Anchor = nullptr;
+		for (TActorIterator<AAmbientSound> It(&InWorld); It; ++It)
+		{
+			if (IsReplacedAmbient(*It, Station.ReplacesSound))
+			{
+				Anchor = *It;
+				break;
+			}
+		}
+		if (!Anchor)
+		{
+			UE_LOG(LogYosyp, Log, TEXT("Radio %s: no ambient sound %s on the map, radio not placed"),
+				*Station.Name.ToString(), *Station.ReplacesSound.ToString());
+			continue;
+		}
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Params.bDeferConstruction = true;
+		const FTransform Transform(Anchor->GetActorLocation());
+		AYosypRadio* Spawned = InWorld.SpawnActor<AYosypRadio>(AYosypRadio::StaticClass(), Transform, Params);
+		if (Spawned)
+		{
+			Spawned->SetStation(Station);
+			Spawned->CopySettingsFrom(Anchor->GetAudioComponent());
+			Spawned->FinishSpawning(Transform);
+			Radios.Add(Spawned);
+		}
 	}
 }

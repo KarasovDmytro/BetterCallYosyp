@@ -36,7 +36,7 @@
 namespace
 {
 	TAutoConsoleVariable<int32> CVarYosypHUD(TEXT("yosyp.HUD"), 1,
-		TEXT("Інтерфейс гри: 1 — новий UMG «смт-ретро», 0 — старий текстовий (для порівняння)."), ECVF_Default);
+		TEXT("Інтерфейс гри: 1 - новий UMG «смт-ретро», 0 - старий текстовий (для порівняння)."), ECVF_Default);
 }
 
 bool AYosypHUD::IsRetroUI()
@@ -103,7 +103,7 @@ FText AYosypHUD::DescribeStack(const FYosypItemStack& Stack)
 {
 	if (Stack.IsEmpty())
 	{
-		return LOCTEXT("EmptySlot", "—");
+		return LOCTEXT("EmptySlot", "-");
 	}
 	return FText::Format(LOCTEXT("StackFormat", "{0} ×{1}"), UYosypDataLibrary::GetStackDisplayName(Stack.ItemId, Stack.Quality), Stack.Count);
 }
@@ -272,7 +272,7 @@ void AYosypHUD::DrawPhone()
 	const FVector2D Origin(Canvas->ClipX - Width - 32.f, Canvas->ClipY * 0.2f);
 	const float PanelHeight = LineHeight * (FMath::Max(1, Visible.Num()) + 1) + 24.f;
 	DrawPanel(Origin - FVector2D(12.f, 12.f), FVector2D(Width + 24.f, PanelHeight));
-	DrawLine(LOCTEXT("PhoneTitle", "Телефон: замовлення (Q — закрити)"), Origin, HighlightColor);
+	DrawLine(LOCTEXT("PhoneTitle", "Телефон: замовлення (Q - закрити)"), Origin, HighlightColor);
 	DrawRecipeBook(Origin.Y + PanelHeight + 12.f);
 	DrawBusinessPlan();
 
@@ -314,7 +314,7 @@ void AYosypHUD::DrawPhone()
 			}
 			break;
 		}
-		DrawLine(FText::Format(LOCTEXT("OrderLine", "{0}: {1} — {2}"), Name, Drink, Status),
+		DrawLine(FText::Format(LOCTEXT("OrderLine", "{0}: {1} - {2}"), Name, Drink, Status),
 			Origin + FVector2D(0.f, LineHeight * (Index + 1)), Color);
 	}
 }
@@ -338,7 +338,7 @@ void AYosypHUD::DrawRecipeBook(float Top)
 		const FVector2D Position = Origin + FVector2D(0.f, LineHeight * (Index + 1));
 		if (!Recipe || !Book->IsKnown(All[Index]))
 		{
-			DrawLine(LOCTEXT("UnknownRecipe", "??? — ще не відкрито (експериментуй з чаном)"), Position, FLinearColor(0.5f, 0.5f, 0.5f));
+			DrawLine(LOCTEXT("UnknownRecipe", "??? - ще не відкрито (експериментуй з чаном)"), Position, FLinearColor(0.5f, 0.5f, 0.5f));
 			continue;
 		}
 		TArray<FString> Parts;
@@ -353,6 +353,8 @@ void AYosypHUD::DrawRecipeBook(float Top)
 
 void AYosypHUD::DrawDrinkEffects()
 {
+	// Над верхом голови клієнта, см.
+	constexpr float HeadLabelLift = 25.f;
 	const APawn* Pawn = PlayerOwner ? PlayerOwner->GetPawn() : nullptr;
 	if (!Pawn)
 	{
@@ -367,7 +369,9 @@ void AYosypHUD::DrawDrinkEffects()
 		{
 			continue;
 		}
-		const FVector Screen = Project(It->GetActorLocation() + FVector(0.f, 0.f, 230.f));
+		// Одразу над головою (справжній зріст клієнта + трохи), а не на метр вище: так напис у полі зору поруч з клієнтом.
+		const float Head = Effect ? Effect->GetHeadHeight() : 180.f;
+		const FVector Screen = Project(It->GetActorLocation() + FVector(0.f, 0.f, Head + HeadLabelLift));
 		if (Screen.Z > 0.f)
 		{
 			if (bEffect)
@@ -536,7 +540,7 @@ void AYosypHUD::DrawOrderNotification()
 	}
 	const FYosypClientRow* Client = UYosypDataLibrary::FindClient(Order->ClientId);
 	const FText Name = Client ? Client->DisplayName : FText::FromName(Order->ClientId);
-	DrawLine(FText::Format(LOCTEXT("NewOrder", "Дзвінок! {0} замовляє: {1}   [Q] — телефон"), Name,
+	DrawLine(FText::Format(LOCTEXT("NewOrder", "Дзвінок! {0} замовляє: {1}   [Q] - телефон"), Name,
 		UYosypDataLibrary::GetItemDisplayName(Order->Product)), FVector2D(Canvas->ClipX * 0.5f, 32.f), HighlightColor, true, FontSize + 2);
 }
 
@@ -574,20 +578,20 @@ void AYosypHUD::DrawBargain(const AYosypCharacter& Character)
 	Y += LineHeight;
 	if (Bargain->IsWrongDrink())
 	{
-		DrawLine(FText::Format(LOCTEXT("WrongWarn", "Він замовляв {0} — репутація впаде!"), UYosypDataLibrary::GetItemDisplayName(Bargain->GetOrderedProduct())),
+		DrawLine(FText::Format(LOCTEXT("WrongWarn", "Він замовляв {0} - репутація впаде!"), UYosypDataLibrary::GetItemDisplayName(Bargain->GetOrderedProduct())),
 			FVector2D(Origin.X, Y), FLinearColor(1.f, 0.45f, 0.35f));
 		Y += LineHeight;
 	}
-	DrawLine(FText::Format(LOCTEXT("OptNeighborly", "[1] «Для вас — по-сусідськи»: {0} грн"), Offer.NeighborlyPrice), FVector2D(Origin.X, Y), TextColor);
+	DrawLine(FText::Format(LOCTEXT("OptNeighborly", "[1] «Для вас - по-сусідськи»: {0} грн"), Offer.NeighborlyPrice), FVector2D(Origin.X, Y), TextColor);
 	Y += LineHeight;
 	DrawLine(FText::Format(LOCTEXT("OptFair", "[2] «Ціна як у всіх»: {0} грн"), Offer.FairPrice), FVector2D(Origin.X, Y), TextColor);
 	Y += LineHeight;
 	DrawLine(Offer.CanBeGreedy()
 		? FText::Format(LOCTEXT("OptGreedy", "[3] «Це ж елітна!»: {0} грн (може відмовитись)"), Offer.GreedyPrice)
-		: LOCTEXT("OptGreedyNo", "[3] — більше в нього грошей нема"),
+		: LOCTEXT("OptGreedyNo", "[3] - більше в нього грошей нема"),
 		FVector2D(Origin.X, Y), Offer.CanBeGreedy() ? TextColor : FLinearColor(0.5f, 0.5f, 0.5f));
 	Y += LineHeight;
-	DrawLine(LOCTEXT("BargainLeave", "[E] — піти без угоди"), FVector2D(Origin.X, Y), FLinearColor(0.7f, 0.7f, 0.7f));
+	DrawLine(LOCTEXT("BargainLeave", "[E] - піти без угоди"), FVector2D(Origin.X, Y), FLinearColor(0.7f, 0.7f, 0.7f));
 }
 
 void AYosypHUD::DrawInteractionPrompt(const AYosypCharacter& Character, const FVector2D& Center)
@@ -646,7 +650,7 @@ void AYosypHUD::DrawInventoryList(const AYosypCharacter& Character)
 	Panel.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(Panel);
 
-	DrawLine(LOCTEXT("InventoryTitle", "Інвентар (Tab — закрити)"), Origin, HighlightColor);
+	DrawLine(LOCTEXT("InventoryTitle", "Інвентар (Tab - закрити)"), Origin, HighlightColor);
 
 	const TArray<FYosypItemStack>& Slots = Inventory->GetSlots();
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
@@ -822,7 +826,7 @@ void AYosypHUD::DrawPrologueIntro()
 	Y += FontSize * 2.f;
 	DrawLine(FText::Format(LOCTEXT("IntroNext", "[E] далі   ({0}/{1})"), Prologue->GetIntroCardIndex() + 1, Prologue->GetIntroCardCount()),
 		FVector2D(X, Y), HighlightColor, true);
-	DrawLine(LOCTEXT("IntroSkip", "[Esc / P] меню — там навчання можна пропустити"),
+	DrawLine(LOCTEXT("IntroSkip", "[Esc / P] меню - там навчання можна пропустити"),
 		FVector2D(X, Canvas->ClipY - FontSize * 3.f), FLinearColor(0.5f, 0.5f, 0.5f), true);
 }
 
@@ -902,7 +906,7 @@ void AYosypHUD::DrawDaySummary()
 	DrawLine(FText::Format(LOCTEXT("SummaryRep", "Репутація: {0} ({1})"), Summary.Reputation,
 		FText::FromString(FString::Printf(TEXT("%+d"), Summary.ReputationDelta))), FVector2D(X, Y), TextColor, true);
 	Y += Step * 2.f;
-	DrawLine(LOCTEXT("Continue", "[E] — новий день"), FVector2D(X, Y), HighlightColor, true);
+	DrawLine(LOCTEXT("Continue", "[E] - новий день"), FVector2D(X, Y), HighlightColor, true);
 }
 
 #undef LOCTEXT_NAMESPACE

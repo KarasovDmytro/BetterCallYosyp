@@ -62,6 +62,8 @@ public:
 
 	/** Висота верху голови над точкою актора, см (заглушка — 180; анімований клієнт ставить свій зріст). */
 	void SetHeadHeight(float InHeight) { HeadHeight = FMath::Max(10.f, InHeight); }
+	/** Зріст клієнта (верх голови відносно кореня актора): справжній для анімованого персонажа, 180 см для заглушки. */
+	float GetHeadHeight() const;
 
 	/** Нота гопака: кругла голівка з паличкою, летить угору (простір актора). Рухається, лише поки грає ефект. */
 	void SpawnNote(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float Size);
@@ -118,8 +120,6 @@ private:
 	/** Поставити паличку ноти поруч із голівкою за поточним розміром. */
 	static void PlaceStem(const FParticle& Particle);
 	void ClearShapes();
-	/** Зріст клієнта-заглушки (верх голови відносно кореня актора). */
-	float GetHeadHeight() const;
 
 	EYosypDrinkEffect Effect = EYosypDrinkEffect::None;
 	bool bShowBlueHead = true;

@@ -534,7 +534,7 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 	const FText Name = GetClientName();
 	if (bAggressive)
 	{
-		return FText::Format(LOCTEXT("Aggressive", "{0} лізе битися! [ЛКМ] — дати здачі"), Name);
+		return FText::Format(LOCTEXT("Aggressive", "{0} лізе битися! [ЛКМ] - дати здачі"), Name);
 	}
 	switch (FirePhase)
 	{
@@ -542,7 +542,7 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 		break;
 	case EYosypFirePhase::Boil:
 	case EYosypFirePhase::Breath:
-		return FText::Format(LOCTEXT("FireBoil", "{0} закипає — відійди!"), Name);
+		return FText::Format(LOCTEXT("FireBoil", "{0} закипає - відійди!"), Name);
 	case EYosypFirePhase::Panic:
 	case EYosypFirePhase::ToWater:
 		return FText::Format(LOCTEXT("FirePanic", "{0} палає! Не підходь"), Name);
@@ -569,11 +569,13 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 	case EYosypDrunkPhase::Return:
 		return FText::Format(LOCTEXT("DrunkWake", "{0} ще не оговтався"), Name);
 	default:
-		return FText::Format(LOCTEXT("DrunkWoozy", "{0} посинів — йому зараз не до торгу"), Name);
+		return FText::Format(LOCTEXT("DrunkWoozy", "{0} посинів - йому зараз не до торгу"), Name);
 	}
 	if (const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this); Prologue && !Prologue->IsTradeAllowed(ClientId))
 	{
-		return FText::Format(LOCTEXT("PrologueBusy", "{0}: «Не зараз, синку»"), Name);
+		const FYosypClientRow* Row = UYosypDataLibrary::FindClient(ClientId);
+		return FText::Format(LOCTEXT("PrologueBusy", "{0}: «{1}»"), Name,
+			Row && !Row->BusySpeech.IsEmpty() ? Row->BusySpeech : LOCTEXT("PrologueBusyLine", "Не зараз."));
 	}
 	if (!IsUnlocked())
 	{
@@ -601,10 +603,10 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 		}
 		if (Held.ItemId != Order->Product)
 		{
-			return FText::Format(LOCTEXT("WrongOrder", "Віддати {0} замість {1} — {2} (не те, що замовив!)"),
+			return FText::Format(LOCTEXT("WrongOrder", "Віддати {0} замість {1} - {2} (не те, що замовив!)"),
 				UYosypDataLibrary::GetItemDisplayName(Held.ItemId), Ordered, Name);
 		}
-		return FText::Format(LOCTEXT("DeliverOrder", "Віддати замовлення — {0}: {1}"), Name, Ordered);
+		return FText::Format(LOCTEXT("DeliverOrder", "Віддати замовлення - {0}: {1}"), Name, Ordered);
 	}
 
 	if (!IsReadyToBuy())
@@ -616,7 +618,7 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 	{
 		return FText::Format(LOCTEXT("NeedDrink", "{0}: візьми напій у руку, щоб продати"), Name);
 	}
-	return FText::Format(LOCTEXT("Sell", "Запропонувати {0} — {1}"), UYosypDataLibrary::GetItemDisplayName(Held.ItemId), Name);
+	return FText::Format(LOCTEXT("Sell", "Запропонувати {0} - {1}"), UYosypDataLibrary::GetItemDisplayName(Held.ItemId), Name);
 }
 
 void AYosypClient::Interact_Implementation(APawn* Interactor)

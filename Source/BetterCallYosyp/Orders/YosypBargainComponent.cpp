@@ -159,22 +159,27 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 			SoldTo->StartCooldown();
 		}
 
+		// Своя репліка клієнта з Data/Clients.csv, а як порожня - загальна.
+		const auto Own = [ClientRow](FText FYosypClientRow::* Field, const FText& Fallback) -> FText
+		{
+			return ClientRow && !(ClientRow->*Field).IsEmpty() ? ClientRow->*Field : Fallback;
+		};
 		FText Reply;
 		if (IsWrongDrink())
 		{
-			Reply = LOCTEXT("WrongDrink", "Я ж не це замовляв... Ну давай вже.");
+			Reply = Own(&FYosypClientRow::WrongDrinkSpeech, LOCTEXT("WrongDrink", "Я ж не це замовляв... Ну давай вже."));
 		}
 		else if (Option == EYosypBargainOption::Neighborly)
 		{
-			Reply = LOCTEXT("Neighborly", "Ото людина! Дякую, синку.");
+			Reply = Own(&FYosypClientRow::ThanksSpeech, LOCTEXT("Neighborly", "Ото людина! Дякую."));
 		}
 		else if (Option == EYosypBargainOption::Greedy)
 		{
-			Reply = LOCTEXT("GreedyOk", "Ех, грабіжник... Бери.");
+			Reply = Own(&FYosypClientRow::GreedySpeech, LOCTEXT("GreedyOk", "Ех, грабіжник... Бери."));
 		}
 		else
 		{
-			Reply = LOCTEXT("FairOk", "Домовились.");
+			Reply = Own(&FYosypClientRow::DealSpeech, LOCTEXT("FairOk", "Домовились."));
 		}
 		SetReply(FText::Format(LOCTEXT("ReplyFormat", "{0}: «{1}»  +{2} грн"), Name, Reply, Price));
 		UE_LOG(LogYosyp, Log, TEXT("Bargain accepted (%s): option %d, %d UAH"), *Tag, static_cast<int32>(Option), Price);
@@ -205,8 +210,9 @@ EYosypBargainResult UYosypBargainComponent::Choose(EYosypBargainOption Option, f
 			SoldTo->StartCooldown();
 		}
 		SoldTo->TryBecomeAggressive(Cast<APawn>(GetOwner()), UYosypDataLibrary::GetBalanceValue(TEXT("ClientAggressionOnRefuseChance"), 0.5f));
-		SetReply(FText::Format(LOCTEXT("RefusedFormat", "{0}: «{1}»"), Name,
-			bHot ? LOCTEXT("RefusedHot", "Ти мене за дурня тримаєш?!") : LOCTEXT("Refused", "Та ти здурів? Обійдуся.")));
+		const FText Refused = ClientRow && !ClientRow->RefuseSpeech.IsEmpty() ? ClientRow->RefuseSpeech
+			: bHot ? LOCTEXT("RefusedHot", "Ти мене за дурня тримаєш?!") : LOCTEXT("Refused", "Та ти здурів? Обійдуся.");
+		SetReply(FText::Format(LOCTEXT("RefusedFormat", "{0}: «{1}»"), Name, Refused));
 		UE_LOG(LogYosyp, Log, TEXT("Bargain refused (%s)"), *Tag);
 	}
 

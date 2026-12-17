@@ -3,25 +3,31 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Subsystems/WorldSubsystem.h"
-#include "YosypClubRadio.generated.h"
+#include "Core/YosypAudioSettings.h"
+#include "YosypRadio.generated.h"
 
 class UAudioComponent;
 class USoundBase;
 
 /**
- * Радіо клубу: грає пісні з Yosyp Audio -> ClubPlaylist по черзі, по колу. Яка пісня й секунда грає зараз, рахується
- * з часу світу, тож радіо «грає», навіть коли Йосипа поруч немає: поза чутністю звук зупинено, а коли Йосип
- * повертається — пісня стартує з того місця, де мала б бути (а не з початку, як звичайний ембієнт на карті).
- * Карту не змінює: UYosypClubRadioSubsystem ставить радіо на місце ембієнт-звуку ClubRadioReplacesSound і вимикає його.
- * Приглушення в приміщенні — UYosypIndoorAudioSubsystem.
+ * Радіо однієї станції (Yosyp Audio -> RadioStations: клуб, ринок): пісні по черзі, по колу. Яка пісня й секунда грає
+ * зараз, рахується з часу світу, тож радіо «грає», навіть коли Йосипа поруч немає: поза чутністю звук зупинено, а коли
+ * Йосип повертається — пісня стартує з того місця, де мала б бути (а не з початку, як звичайний ембієнт на карті).
+ * Карту не змінює: UYosypRadioSubsystem ставить радіо кожної станції на місце її ембієнт-звуку й вимикає його.
+ * Приглушення в приміщенні — UYosypIndoorAudioSubsystem (для станцій з bMuffledIndoors).
  */
 UCLASS()
-class BETTERCALLYOSYP_API AYosypClubRadio : public AActor
+class BETTERCALLYOSYP_API AYosypRadio : public AActor
 {
 	GENERATED_BODY()
 
 public:
-	AYosypClubRadio();
+	AYosypRadio();
+
+	/** Станція, яку грає радіо. Задати до BeginPlay (так робить UYosypRadioSubsystem). */
+	void SetStation(const FYosypRadioStation& InStation);
+	const FYosypRadioStation& GetStation() const { return Station; }
+	FName GetStationName() const { return Station.Name; }
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -68,6 +74,9 @@ private:
 	void StopSong();
 
 	UPROPERTY(Transient)
+	FYosypRadioStation Station;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<USoundBase>> Songs;
 	TArray<float> Durations;
 
@@ -80,20 +89,21 @@ private:
 	bool bSettingsFromAmbient = false;
 };
 
-/** Ставить радіо клубу на місце ембієнт-звуку ClubRadioReplacesSound, якщо на карті ще немає AYosypClubRadio. */
+/** Ставить радіо кожної станції з RadioStations на місце її ембієнт-звуку ReplacesSound. */
 UCLASS()
-class BETTERCALLYOSYP_API UYosypClubRadioSubsystem : public UWorldSubsystem
+class BETTERCALLYOSYP_API UYosypRadioSubsystem : public UWorldSubsystem
 {
 	GENERATED_BODY()
 
 public:
-	static UYosypClubRadioSubsystem* Get(const UObject* WorldContext);
+	static UYosypRadioSubsystem* Get(const UObject* WorldContext);
 
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 
-	AYosypClubRadio* GetRadio() const { return Radio.Get(); }
+	/** Радіо станції InStation (nullptr — станції немає або на карті немає її звуку). */
+	AYosypRadio* GetRadio(FName InStation) const;
 
 private:
-	TWeakObjectPtr<AYosypClubRadio> Radio;
+	TArray<TWeakObjectPtr<AYosypRadio>> Radios;
 };

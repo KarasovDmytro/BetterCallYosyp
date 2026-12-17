@@ -58,7 +58,7 @@ FText AYosypProperty::GetInteractionPrompt_Implementation(APawn* Interactor) con
 {
 	if (IsOwned())
 	{
-		return FText::Format(LOCTEXT("Owned", "{0} — твоє. Місце під обладнання: вільно {1} з {2} клітинок"),
+		return FText::Format(LOCTEXT("Owned", "{0} - твоє. Місце під обладнання: вільно {1} з {2} клітинок"),
 			GetDisplayName(), GetCapacityCells() - GetUsedCells(), GetCapacityCells());
 	}
 	const FYosypPropertyRow* Row = GetRow();
@@ -66,7 +66,7 @@ FText AYosypProperty::GetInteractionPrompt_Implementation(APawn* Interactor) con
 	const UYosypWalletComponent* Wallet = Interactor ? Interactor->FindComponentByClass<UYosypWalletComponent>() : nullptr;
 	if (Wallet && !Wallet->CanAfford(Price))
 	{
-		return FText::Format(LOCTEXT("NoMoney", "Продається: {0} — {1} грн, {2} клітинок під обладнання (не вистачає грошей)"),
+		return FText::Format(LOCTEXT("NoMoney", "Продається: {0} - {1} грн, {2} клітинок під обладнання (не вистачає грошей)"),
 			GetDisplayName(), Price, GetCapacityCells());
 	}
 	return FText::Format(LOCTEXT("Buy", "Купити {0} за {1} грн ({2} клітинок під обладнання)"), GetDisplayName(), Price, GetCapacityCells());

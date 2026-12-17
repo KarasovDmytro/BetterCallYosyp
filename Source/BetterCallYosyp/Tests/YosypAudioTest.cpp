@@ -11,7 +11,7 @@
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
-#include "World/YosypClubRadio.h"
+#include "World/YosypRadio.h"
 #include "World/YosypProperty.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -173,88 +173,123 @@ bool FYosypIndoorAudioTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClubRadioPositionTest, "BetterCallYosyp.Audio.ClubRadioPosition",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypRadioPositionTest, "BetterCallYosyp.Audio.RadioPosition",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
-bool FYosypClubRadioPositionTest::RunTest(const FString& Parameters)
+bool FYosypRadioPositionTest::RunTest(const FString& Parameters)
 {
 	const TArray<float> Durations = { 170.f, 167.f, 223.f };
 	int32 Index = INDEX_NONE;
 	float Offset = 0.f;
 
-	TestTrue(TEXT("Start of the air"), AYosypClubRadio::ComputePosition(Durations, 0.0, Index, Offset));
+	TestTrue(TEXT("Start of the air"), AYosypRadio::ComputePosition(Durations, 0.0, Index, Offset));
 	TestEqual(TEXT("t=0: first song"), Index, 0);
 	TestEqual(TEXT("t=0: from the start"), Offset, 0.f);
 
-	AYosypClubRadio::ComputePosition(Durations, 100.0, Index, Offset);
+	AYosypRadio::ComputePosition(Durations, 100.0, Index, Offset);
 	TestEqual(TEXT("t=100: still first song"), Index, 0);
 	TestEqual(TEXT("t=100: second 100"), Offset, 100.f, 0.01f);
 
-	AYosypClubRadio::ComputePosition(Durations, 200.0, Index, Offset);
+	AYosypRadio::ComputePosition(Durations, 200.0, Index, Offset);
 	TestEqual(TEXT("t=200: second song"), Index, 1);
 	TestEqual(TEXT("t=200: second 30 of it"), Offset, 30.f, 0.01f);
 
-	AYosypClubRadio::ComputePosition(Durations, 170.0 + 167.0 + 5.0, Index, Offset);
+	AYosypRadio::ComputePosition(Durations, 170.0 + 167.0 + 5.0, Index, Offset);
 	TestEqual(TEXT("Third song after the second"), Index, 2);
 	TestEqual(TEXT("Third song: second 5"), Offset, 5.f, 0.01f);
 
-	AYosypClubRadio::ComputePosition(Durations, 560.0 * 3.0 + 12.0, Index, Offset);
+	AYosypRadio::ComputePosition(Durations, 560.0 * 3.0 + 12.0, Index, Offset);
 	TestEqual(TEXT("Playlist goes round"), Index, 0);
 	TestEqual(TEXT("Round: second 12 of the first song"), Offset, 12.f, 0.01f);
 
-	TestFalse(TEXT("Empty playlist has no position"), AYosypClubRadio::ComputePosition(TArray<float>(), 50.0, Index, Offset));
+	TestFalse(TEXT("Empty playlist has no position"), AYosypRadio::ComputePosition(TArray<float>(), 50.0, Index, Offset));
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClubRadioTest, "BetterCallYosyp.Audio.ClubRadio",
+namespace YosypRadioTest
+{
+	/** Перевіряє радіо станції InName на карті; false — далі перевіряти нема чого. */
+	bool CheckStation(FAutomationTestBase& Test, UWorld* World, FName InName, bool bExpectMuffled)
+	{
+		const UYosypAudioSettings* Settings = GetDefault<UYosypAudioSettings>();
+		const FYosypRadioStation* Station = Settings->FindRadioStation(InName);
+		if (!Test.TestNotNull(*FString::Printf(TEXT("Station %s configured"), *InName.ToString()), Station))
+		{
+			return false;
+		}
+		Test.TestTrue(*FString::Printf(TEXT("%s plays 2+ songs"), *InName.ToString()), Station->Playlist.Num() >= 2);
+		UYosypRadioSubsystem* Subsystem = UYosypRadioSubsystem::Get(World);
+		AYosypRadio* Radio = Subsystem ? Subsystem->GetRadio(InName) : nullptr;
+		if (!Test.TestNotNull(*FString::Printf(TEXT("%s radio placed on the map"), *InName.ToString()), Radio))
+		{
+			return false;
+		}
+		Test.TestEqual(*FString::Printf(TEXT("%s: every playlist song loaded"), *InName.ToString()), Radio->GetSongCount(), Station->Playlist.Num());
+		for (int32 i = 0; i < Radio->GetSongCount(); ++i)
+		{
+			Test.TestTrue(*FString::Printf(TEXT("%s song %d is a whole song (> 60 s)"), *InName.ToString(), i), Radio->GetSongDuration(i) > 60.f);
+			if (const USoundWave* Wave = Cast<USoundWave>(Radio->GetSong(i)))
+			{
+				Test.TestFalse(*FString::Printf(TEXT("%s song %d is not looping"), *InName.ToString(), i), Wave->bLooping);
+			}
+		}
+
+		// Радіо стоїть на місці старого звуку, а той вимкнено.
+		bool bFoundAmbient = false;
+		for (TActorIterator<AAmbientSound> It(World); It; ++It)
+		{
+			const UAudioComponent* Comp = It->GetAudioComponent();
+			if (Comp && Comp->Sound && Comp->Sound->GetFName() == Station->ReplacesSound)
+			{
+				bFoundAmbient = true;
+				Test.TestTrue(*FString::Printf(TEXT("%s radio stands where %s was"), *InName.ToString(), *Station->ReplacesSound.ToString()),
+					FVector::Dist(Radio->GetActorLocation(), It->GetActorLocation()) < 1.f);
+				Test.TestFalse(*FString::Printf(TEXT("%s is silenced"), *Station->ReplacesSound.ToString()), Comp->IsPlaying() || Comp->bAutoActivate);
+			}
+		}
+		Test.TestTrue(*FString::Printf(TEXT("%s replaces a sound on the map"), *InName.ToString()), bFoundAmbient);
+		Test.TestNotNull(*FString::Printf(TEXT("%s radio has attenuation"), *InName.ToString()), Radio->GetAudio()->AttenuationSettings.Get());
+
+		if (UYosypIndoorAudioSubsystem* Indoor = UYosypIndoorAudioSubsystem::Get(World))
+		{
+			Indoor->ApplyNow();
+			Test.TestEqual(*FString::Printf(TEXT("%s radio muffled indoors"), *InName.ToString()),
+				Indoor->GetMuffledComponents().Contains(Radio->GetAudio()), bExpectMuffled);
+		}
+		return true;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypRadioTest, "BetterCallYosyp.Audio.Radio",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
-bool FYosypClubRadioTest::RunTest(const FString& Parameters)
+bool FYosypRadioTest::RunTest(const FString& Parameters)
 {
 	UWorld* World = GetAudioTestWorld();
 	if (!TestNotNull(TEXT("Game world"), World))
 	{
 		return false;
 	}
+	// Ринок грає «Лісапед», клуб — без нього.
 	const UYosypAudioSettings* Settings = GetDefault<UYosypAudioSettings>();
-	TestTrue(TEXT("Club playlist has 3+ songs"), Settings->ClubPlaylist.Num() >= 3);
-
-	UYosypClubRadioSubsystem* Subsystem = UYosypClubRadioSubsystem::Get(World);
-	AYosypClubRadio* Radio = Subsystem ? Subsystem->GetRadio() : nullptr;
-	if (!TestNotNull(TEXT("Club radio placed on the map"), Radio))
+	if (const FYosypRadioStation* Club = Settings->FindRadioStation(TEXT("Club")))
+	{
+		for (const TSoftObjectPtr<USoundBase>& Song : Club->Playlist)
+		{
+			TestFalse(TEXT("Lisaped left the club"), Song.ToString().Contains(TEXT("Lisaped")));
+		}
+	}
+	if (const FYosypRadioStation* Market = Settings->FindRadioStation(TEXT("Market")))
+	{
+		TestTrue(TEXT("Market plays Lisaped"), Market->Playlist.ContainsByPredicate([](const TSoftObjectPtr<USoundBase>& Song) { return Song.ToString().Contains(TEXT("Lisaped")); }));
+	}
+	YosypRadioTest::CheckStation(*this, World, TEXT("Market"), false);
+	if (!YosypRadioTest::CheckStation(*this, World, TEXT("Club"), true))
 	{
 		return false;
 	}
-	TestEqual(TEXT("Every playlist song loaded"), Radio->GetSongCount(), Settings->ClubPlaylist.Num());
-	for (int32 i = 0; i < Radio->GetSongCount(); ++i)
-	{
-		TestTrue(*FString::Printf(TEXT("Song %d is a whole song (> 60 s)"), i), Radio->GetSongDuration(i) > 60.f);
-		if (const USoundWave* Wave = Cast<USoundWave>(Radio->GetSong(i)))
-		{
-			TestFalse(*FString::Printf(TEXT("Song %d is not looping"), i), Wave->bLooping);
-		}
-	}
 
-	// Радіо стоїть на місці старого звуку клубу, а той вимкнено.
-	for (TActorIterator<AAmbientSound> It(World); It; ++It)
-	{
-		const UAudioComponent* Comp = It->GetAudioComponent();
-		if (Comp && Comp->Sound && Comp->Sound->GetFName() == Settings->ClubRadioReplacesSound)
-		{
-			TestTrue(TEXT("Radio stands where the club sound was"),
-				FVector::Dist(Radio->GetActorLocation(), It->GetActorLocation()) < 1.f);
-			TestFalse(TEXT("Old club loop is silenced"), Comp->IsPlaying() || Comp->bAutoActivate);
-		}
-	}
-	TestNotNull(TEXT("Radio has attenuation"), Radio->GetAudio()->AttenuationSettings.Get());
-
-	UYosypIndoorAudioSubsystem* Indoor = UYosypIndoorAudioSubsystem::Get(World);
-	if (Indoor)
-	{
-		Indoor->ApplyNow();
-		TestTrue(TEXT("Radio is muffled indoors"), Indoor->GetMuffledComponents().Contains(Radio->GetAudio()));
-	}
-
+	AYosypRadio* Radio = UYosypRadioSubsystem::Get(World)->GetRadio(TEXT("Club"));
 	const float Audible = Radio->GetAudibleDistance();
 	TestTrue(TEXT("Radio fades out with distance"), Audible > 0.f);
 	if (Radio->GetSongCount() < 2 || Audible <= 0.f)
@@ -282,9 +317,9 @@ bool FYosypClubRadioTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Back later: second song"), Radio->GetLastStartIndex(), 1);
 	TestEqual(TEXT("Back later: second 25 of it"), Radio->GetLastStartOffset(), 25.f, 0.05f);
 
-	// Стоїть поруч: наступна пісня вмикається сама.
-	const double ThirdStart = First + Radio->GetSongDuration(1);
-	Radio->UpdateRadio(ThirdStart + 0.5, Near);
+	// Стоїть поруч: наступна пісня (після останньої — перша) вмикається сама.
+	const double NextStart = First + Radio->GetSongDuration(1);
+	Radio->UpdateRadio(NextStart + 0.5, Near);
 	TestEqual(TEXT("Next song starts by itself"), Radio->GetLastStartIndex(), Radio->GetSongCount() > 2 ? 2 : 0);
 	return true;
 }
