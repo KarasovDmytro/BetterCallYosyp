@@ -70,7 +70,7 @@ public:
 	bool IsSummaryShown() const;
 	FText GetPhoneTitle() const;
 
-	/** Для тестів: повзунки налаштувань у меню паузи — музика, звуки, фон, чутливість миші (nullptr поза діапазоном). */
+	/** Для тестів: повзунки налаштувань у меню паузи — музика, звуки, фон, голоси, чутливість миші (nullptr поза діапазоном). */
 	USlider* GetSettingsSlider(int32 Index) const;
 
 protected:
@@ -145,6 +145,7 @@ private:
 	UFUNCTION() void OnMusicVolumeChanged(float Value);
 	UFUNCTION() void OnSfxVolumeChanged(float Value);
 	UFUNCTION() void OnAmbienceVolumeChanged(float Value);
+	UFUNCTION() void OnVoiceVolumeChanged(float Value);
 	UFUNCTION() void OnMouseSensitivityChanged(float Value);
 	/** Повзунок відпущено — записати налаштування на диск. */
 	UFUNCTION() void OnSettingsSliderReleased();
@@ -207,10 +208,12 @@ private:
 	UPROPERTY() TObjectPtr<USlider> MusicSlider;
 	UPROPERTY() TObjectPtr<USlider> SfxSlider;
 	UPROPERTY() TObjectPtr<USlider> AmbienceSlider;
+	UPROPERTY() TObjectPtr<USlider> VoiceSlider;
 	UPROPERTY() TObjectPtr<USlider> MouseSlider;
 	UPROPERTY() TObjectPtr<UTextBlock> MusicValue;
 	UPROPERTY() TObjectPtr<UTextBlock> SfxValue;
 	UPROPERTY() TObjectPtr<UTextBlock> AmbienceValue;
+	UPROPERTY() TObjectPtr<UTextBlock> VoiceValue;
 	UPROPERTY() TObjectPtr<UTextBlock> MouseValue;
 	/** Картки меню паузи й розділу «Налаштування» (видно одну). */
 	UPROPERTY() TObjectPtr<USizeBox> PauseMainBox;
@@ -229,6 +232,7 @@ private:
 	UPROPERTY() TObjectPtr<UTextBlock> IntroText;
 	UPROPERTY() TObjectPtr<UTextBlock> IntroCounter;
 	UPROPERTY() TObjectPtr<UBorder> ObjectivePanel;
+	UPROPERTY() TObjectPtr<USizeBox> ObjectiveHolder;
 	UPROPERTY() TObjectPtr<UTextBlock> ObjectiveText;
 
 	// Сповіщення

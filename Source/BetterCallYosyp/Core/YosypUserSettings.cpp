@@ -22,6 +22,8 @@ float UYosypUserSettings::GetVolume(EYosypVolumeChannel Channel)
 		return FMath::Clamp(Settings->MusicVolume, 0.f, 1.f);
 	case EYosypVolumeChannel::Ambience:
 		return FMath::Clamp(Settings->AmbienceVolume, 0.f, 1.f);
+	case EYosypVolumeChannel::Voice:
+		return FMath::Clamp(Settings->VoiceVolume, 0.f, 1.f);
 	default:
 		return FMath::Clamp(Settings->SfxVolume, 0.f, 1.f);
 	}
@@ -42,6 +44,9 @@ void UYosypUserSettings::SetVolume(EYosypVolumeChannel Channel, float Volume)
 		break;
 	case EYosypVolumeChannel::Ambience:
 		Settings->AmbienceVolume = Volume;
+		break;
+	case EYosypVolumeChannel::Voice:
+		Settings->VoiceVolume = Volume;
 		break;
 	default:
 		Settings->SfxVolume = Volume;
@@ -87,5 +92,6 @@ void UYosypUserSettings::SetToDefaults()
 	MusicVolume = 1.f;
 	SfxVolume = 1.f;
 	AmbienceVolume = 1.f;
+	VoiceVolume = 1.f;
 	MouseSensitivity = 1.f;
 }

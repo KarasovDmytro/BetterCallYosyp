@@ -780,10 +780,14 @@ float AYosypHUD::DrawWrapped(const FText& Text, FVector2D Position, const FLinea
 void AYosypHUD::DrawPrologueIntro()
 {
 	const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
-	FCanvasTileItem Backdrop(FVector2D::ZeroVector, FVector2D(Canvas->ClipX, Canvas->ClipY), FLinearColor::Black);
-	Canvas->DrawItem(Backdrop);
+	// Живі кадри (AYosypPrologueCutscene) у кіношних смугах, текст — субтитрами в нижній смузі.
+	const float Bar = Canvas->ClipY * 0.2f;
+	FCanvasTileItem TopBar(FVector2D::ZeroVector, FVector2D(Canvas->ClipX, Canvas->ClipY * 0.09f), FLinearColor::Black);
+	Canvas->DrawItem(TopBar);
+	FCanvasTileItem BottomBar(FVector2D(0.f, Canvas->ClipY - Bar), FVector2D(Canvas->ClipX, Bar), FLinearColor::Black);
+	Canvas->DrawItem(BottomBar);
 	const float X = Canvas->ClipX * 0.5f;
-	float Y = Canvas->ClipY * 0.38f;
+	float Y = Canvas->ClipY - Bar + FontSize;
 	Y += DrawWrapped(Prologue->GetIntroCard(), FVector2D(X, Y), TextColor, 60, true);
 	Y += FontSize * 2.f;
 	DrawLine(FText::Format(LOCTEXT("IntroNext", "[E] далі   ({0}/{1})"), Prologue->GetIntroCardIndex() + 1, Prologue->GetIntroCardCount()),
