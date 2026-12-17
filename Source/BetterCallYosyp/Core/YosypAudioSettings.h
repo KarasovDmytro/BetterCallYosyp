@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/YosypUserSettings.h"
 #include "Engine/DeveloperSettings.h"
 #include "YosypAudioSettings.generated.h"
 
@@ -8,6 +9,8 @@ class AActor;
 class UAudioComponent;
 class USoundAttenuation;
 class USoundBase;
+class USoundClass;
+class USoundMix;
 
 /** Запис звуку в налаштуваннях гри: ассет, гучність, розкид висоти та затухання. */
 USTRUCT(BlueprintType)
@@ -63,6 +66,47 @@ public:
 	/** За скільки секунд звук переходить між «надворі» і «в приміщенні». */
 	UPROPERTY(EditAnywhere, Config, Category = "Audio|Indoor", meta = (ClampMin = "0.05", ClampMax = "5"))
 	float IndoorFadeSeconds = 0.6f;
+
+	/**
+	 * Радіо клубу (AYosypClubRadio): пісні по черзі, по колу. Радіо «грає» й тоді, коли Йосипа поруч немає:
+	 * підходиш — чуєш пісню з того місця, де вона мала б бути. Порядок і список міняються тут, без змін коду.
+	 */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Club Radio")
+	TArray<TSoftObjectPtr<USoundBase>> ClubPlaylist;
+
+	/** Ембієнт-звук на карті (ім'я ассета), замість якого грає радіо: воно стає на його місце, а сам звук вимикається. */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Club Radio")
+	FName ClubRadioReplacesSound;
+
+	/** Гучність радіо, якщо на карті немає звуку, який воно замінює (інакше береться гучність того звуку). */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Club Radio", meta = (ClampMin = "0", ClampMax = "2"))
+	float ClubRadioVolume = 0.4f;
+
+	/** Затухання радіо, якщо на карті немає звуку, який воно замінює. */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Club Radio")
+	TSoftObjectPtr<USoundAttenuation> ClubRadioAttenuation;
+
+	/** Класи звуку каналів гучності (UYosypVolumeSubsystem, повзунки в меню паузи). Створює scripts/import_audio.py. */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
+	TSoftObjectPtr<USoundClass> MusicSoundClass;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
+	TSoftObjectPtr<USoundClass> SfxSoundClass;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
+	TSoftObjectPtr<USoundClass> AmbienceSoundClass;
+
+	/** Мікс, у якому гучність каналу перевизначає його клас. */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
+	TSoftObjectPtr<USoundMix> VolumeMix;
+
+	/** Клас звуку каналу (nullptr, якщо не налаштовано чи не імпортовано). */
+	static USoundClass* GetSoundClass(EYosypVolumeChannel InChannel);
+
+	static USoundMix* GetVolumeMix();
+
+	/** Завантажити ассет звуку (nullptr, якщо шлях порожній чи пакет ще не імпортовано). */
+	static USoundBase* LoadSound(const TSoftObjectPtr<USoundBase>& InSound);
 
 	/** Знайти й завантажити звук за ключем (nullptr, якщо ключ відсутній чи пакет ще не імпортовано). */
 	static USoundBase* Resolve(FName InKey, FYosypSoundEntry* OutEntry = nullptr);

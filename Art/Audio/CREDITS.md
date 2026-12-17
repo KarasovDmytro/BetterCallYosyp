@@ -39,6 +39,15 @@ Footsteps, police, market and the fermenter / still / village ambience stayed fr
 
 ## Club music
 
-| Asset | Source | License |
-| --- | --- | --- |
-| `AMB_ClubLoop.wav` | «Олені» — гурт ТІК, mp3 provided by the team (full track, 170 s, mono) | Copyrighted commercial recording, **not licensed for redistribution**. Used only in this private university build; replace before any public release. |
+The club radio (`AYosypClubRadio`) plays the `MUS_Club_*` songs in turn (playlist in `Config/DefaultGame.ini`, Yosyp Audio → ClubPlaylist).
+The songs were converted from mp3 provided by the team to 16-bit 44.1 kHz mono WAV and loudness-matched to the old club track.
+
+**All club songs are copyrighted commercial recordings, not licensed for redistribution.** They are used only in this private
+university build (course project defence). Do not publish the game, a build or a video with them; replace them before any public release.
+
+| Asset | Song | Length | License |
+| --- | --- | --- | --- |
+| `MUS_Club_Oleni.wav` | «Олені» — гурт ТІК | 170 s | Copyrighted, not licensed for redistribution |
+| `MUS_Club_Alkoholizm.wav` | «Алкоголізм» — гурт ТІК | 167 s | Copyrighted, not licensed for redistribution |
+| `MUS_Club_Lisaped.wav` | «Лісапед» — Лісапетний батальйон | 223 s | Copyrighted, not licensed for redistribution |
+| `AMB_ClubLoop.wav` | «Олені» — гурт ТІК (old looping version) | 170 s | Copyrighted, not licensed for redistribution. Still referenced by the `District_Audio_Club` sound on the map; the radio silences it at runtime. |

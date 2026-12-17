@@ -11,6 +11,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Inventory/YosypInventoryComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -22,6 +23,7 @@
 #include "Police/YosypPolice.h"
 #include "Police/YosypPoliceSubsystem.h"
 #include "Police/YosypYard.h"
+#include "Tests/AutomationCommon.h"
 #include "UObject/UnrealType.h"
 #include "World/YosypTimeSubsystem.h"
 
@@ -253,6 +255,79 @@ bool FYosypPoliceTest::RunTest(const FString& Parameters)
 	Valera->Destroy();
 	Stepan->Destroy();
 	Police->ResetForNewDay();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypPolicePatrolTest, "BetterCallYosyp.Police.PatrolMoves",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FYosypPolicePatrolTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = YosypPoliceTest::FindGameWorld();
+	UYosypPoliceSubsystem* Police = World ? UYosypPoliceSubsystem::Get(World) : nullptr;
+	if (!TestNotNull(TEXT("Game world"), World) || !TestNotNull(TEXT("Police subsystem"), Police))
+	{
+		return false;
+	}
+	// Увага на нуль, патрульні на стартових місцях, у стані патрулювання.
+	Police->ResetForNewDay();
+
+	TArray<TWeakObjectPtr<AYosypPolice>> Officers;
+	TArray<FVector> Starts;
+	for (TActorIterator<AYosypPolice> It(World); It; ++It)
+	{
+		if (It->GetPatrolPoints().Num() > 0)
+		{
+			Officers.Add(*It);
+			Starts.Add(It->GetActorLocation());
+			AddInfo(FString::Printf(TEXT("%s: %d patrol points, navigation %s"), *It->GetActorNameOrLabel(),
+				It->GetPatrolPoints().Num(), It->IsUsingNavigation() ? TEXT("on") : TEXT("off")));
+		}
+	}
+	if (!TestTrue(TEXT("Map has patrolling police (Police_East, Police_West)"), Officers.Num() >= 2))
+	{
+		return false;
+	}
+
+	// За кілька секунд кожен патрульний має помітно відійти від старту (хода 200 см/с) і дійти до першої точки
+	// маршруту (до неї 4–6 м), а потім іти далі. Раніше патрульні ставали за 87 см від першої точки й чекали вічно.
+	TSharedRef<TArray<FVector>> Mid = MakeShared<TArray<FVector>>();
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(6.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Officers, Starts, Mid]()
+	{
+		for (int32 i = 0; i < Officers.Num(); ++i)
+		{
+			const AYosypPolice* Officer = Officers[i].Get();
+			if (!TestNotNull(TEXT("Officer still exists"), Officer))
+			{
+				Mid->Add(FVector::ZeroVector);
+				continue;
+			}
+			const FString Name = Officer->GetActorNameOrLabel();
+			const float Moved = FVector::Dist2D(Officer->GetActorLocation(), Starts[i]);
+			TestTrue(*FString::Printf(TEXT("%s walked away from the start (moved %.0f cm)"), *Name, Moved), Moved > 150.f);
+			TestTrue(*FString::Printf(TEXT("%s reached the first patrol point (now heading to #%d)"), *Name,
+				Officer->GetPatrolIndex()), Officer->GetPatrolIndex() >= 1);
+			TestEqual(*FString::Printf(TEXT("%s stays on patrol"), *Name), Officer->GetState(), EYosypPoliceState::Patrol);
+			Mid->Add(Officer->GetActorLocation());
+		}
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(6.f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Officers, Mid, Police]()
+	{
+		for (int32 i = 0; i < Officers.Num() && i < Mid->Num(); ++i)
+		{
+			if (const AYosypPolice* Officer = Officers[i].Get())
+			{
+				const float Moved = FVector::Dist2D(Officer->GetActorLocation(), (*Mid)[i]);
+				TestTrue(*FString::Printf(TEXT("%s keeps walking the route (moved %.0f cm in 6 s)"),
+					*Officer->GetActorNameOrLabel(), Moved), Moved > 300.f);
+			}
+		}
+		Police->ResetForNewDay();
+		return true;
+	}));
 	return true;
 }
 

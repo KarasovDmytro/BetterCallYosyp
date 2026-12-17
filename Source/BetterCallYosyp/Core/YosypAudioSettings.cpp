@@ -9,6 +9,9 @@
 #include "Misc/PackageName.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundClass.h"
+#include "Sound/SoundMix.h"
+#include "AudioDevice.h"
 
 namespace
 {
@@ -38,6 +41,30 @@ namespace
 		const float Base = FMath::IsNearlyEqual(MinP, MaxP) ? MinP : FMath::FRandRange(MinP, MaxP);
 		return FMath::Clamp(Base * Scale, 0.25f, 3.f);
 	}
+}
+
+USoundClass* UYosypAudioSettings::GetSoundClass(EYosypVolumeChannel InChannel)
+{
+	const UYosypAudioSettings* Settings = GetDefault<UYosypAudioSettings>();
+	switch (InChannel)
+	{
+	case EYosypVolumeChannel::Music:
+		return LoadAudioAssetIfExists(Settings->MusicSoundClass);
+	case EYosypVolumeChannel::Ambience:
+		return LoadAudioAssetIfExists(Settings->AmbienceSoundClass);
+	default:
+		return LoadAudioAssetIfExists(Settings->SfxSoundClass);
+	}
+}
+
+USoundMix* UYosypAudioSettings::GetVolumeMix()
+{
+	return LoadAudioAssetIfExists(GetDefault<UYosypAudioSettings>()->VolumeMix);
+}
+
+USoundBase* UYosypAudioSettings::LoadSound(const TSoftObjectPtr<USoundBase>& InSound)
+{
+	return LoadAudioAssetIfExists(InSound);
 }
 
 USoundBase* UYosypAudioSettings::Resolve(FName InKey, FYosypSoundEntry* OutEntry)
@@ -72,7 +99,13 @@ void UYosypAudioSettings::Play2D(const UObject* InWorldContext, FName InKey, flo
 	{
 		return;
 	}
-	UGameplayStatics::PlaySound2D(World, Sound, FMath::Max(0.f, Entry.Volume * InVolumeScale), PickPitch(Entry, InPitchScale));
+	// Через компонент, а не PlaySound2D: так звук отримує клас каналу «Звуки» (повзунок гучності в меню паузи).
+	if (UAudioComponent* Comp = UGameplayStatics::CreateSound2D(World, Sound, FMath::Max(0.f, Entry.Volume * InVolumeScale),
+		PickPitch(Entry, InPitchScale), 0.f, nullptr, /*bPersistAcrossLevelTransition*/ false, /*bAutoDestroy*/ true))
+	{
+		Comp->SoundClassOverride = GetSoundClass(EYosypVolumeChannel::Sfx);
+		Comp->Play();
+	}
 }
 
 void UYosypAudioSettings::PlayAtLocation(const UObject* InWorldContext, FName InKey, const FVector& InLocation,
@@ -90,10 +123,17 @@ void UYosypAudioSettings::PlayAtLocation(const UObject* InWorldContext, FName In
 		return;
 	}
 	USoundAttenuation* Atten = LoadAudioAssetIfExists(Entry.Attenuation);
-	UGameplayStatics::PlaySoundAtLocation(
-		World, Sound, InLocation, FRotator::ZeroRotator,
-		FMath::Max(0.f, Entry.Volume * InVolumeScale), PickPitch(Entry, InPitchScale),
-		0.f, Atten);
+	FAudioDevice::FCreateComponentParams Params(World);
+	Params.SetLocation(InLocation);
+	Params.AttenuationSettings = Atten;
+	Params.bAutoDestroy = true;
+	if (UAudioComponent* Comp = FAudioDevice::CreateComponent(Sound, Params))
+	{
+		Comp->SetVolumeMultiplier(FMath::Max(0.f, Entry.Volume * InVolumeScale));
+		Comp->SetPitchMultiplier(PickPitch(Entry, InPitchScale));
+		Comp->SoundClassOverride = GetSoundClass(EYosypVolumeChannel::Sfx);
+		Comp->Play();
+	}
 }
 
 UAudioComponent* UYosypAudioSettings::SyncLoop(AActor* InOwner, UAudioComponent* InExisting, FName InKey, bool bInShouldPlay)
@@ -136,6 +176,7 @@ UAudioComponent* UYosypAudioSettings::SyncLoop(AActor* InOwner, UAudioComponent*
 	Component->AttenuationSettings = Atten;
 	Component->bAllowSpatialization = Atten != nullptr;
 	Component->SetVolumeMultiplier(FMath::Max(0.f, Entry.Volume));
+	Component->SoundClassOverride = GetSoundClass(EYosypVolumeChannel::Sfx);
 	if (!Component->IsPlaying())
 	{
 		Component->Play();
