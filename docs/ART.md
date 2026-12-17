@@ -47,7 +47,7 @@
 
 **Yosyp Art → Characters → «+»**: `Key` (як у таблиці вище; код читає `Police`, `Vendor.<VendorId>` і `Client.<ClientId>`/`Client`), `Mesh` — Skeletal Mesh,
 `HandProp` — предмет у правій руці (кістка `hand_r`, півот у хваті, вісь Z уздовж предмета), `FaceSlot` — слот обличчя (`HairSlot` — слот вусів і брів із параметром `Soot`, клієнти)
-з векторним параметром `FaceTint` (ним показується стан), анімації `Idle/Walk/Run/Attack/Stunned/Suspicious/Hit` (поліція; `Hit` — удар, що ще не оглушив), `Idle/Talk/Angry` (продавець), `Idle/Talk/Angry/Attack/Hit/Hopak` + «синька» (на лавці й `WallSitDown/WallSit/WallLieDown/WallSleep/WallGetUp` біля стіни) і перцівка `Boil/FireBreath/PanicRun/Dunk/Walk` (клієнт; `Hit` — реакція на удар Йосипа, без нього береться `Stunned`; `Angry` — цикл, поки лізе битися)
+з векторним параметром `FaceTint` (ним показується стан), анімації `Idle/Walk/Run/Attack/Stunned/Suspicious/Hit` (поліція; `Hit` — удар, що ще не оглушив), `Idle/Talk/Angry` (продавець), `Idle/Talk/Angry/Attack/Hit/Hopak/RedEyes` + «синька» (на лавці й `WallSitDown/WallSit/WallLieDown/WallSleep/WallGetUp` біля стіни) і перцівка `Boil/FireBreath/PanicRun/Dunk/Walk` (клієнт; `Hit` — реакція на удар Йосипа, без нього береться `Stunned`; `Angry` — цикл, поки лізе битися)
 і `WalkAnimSpeed/RunAnimSpeed` — швидкість (см/с), під яку зроблено цикли (play rate у грі = швидкість / це значення).
 Запис у Characters має пріоритет над Art з тим самим ключем; поки модель не імпортована, діє Art або заглушка.
 
@@ -66,6 +66,14 @@
 
 Четвертий — Колян-тракторист, клієнт: `Art/Characters/Kolyan/README.md`, `scripts/import_kolyan_ue5.py`, рядок
 `+Characters=(Key="Client.Kolyan",…)`. Поводиться як Михайло, лише з газовим ключем замість ціпка.
+
+П'ятий — Степан, водій маршрутки, клієнт: `Art/Characters/Stepan/README.md`, `scripts/import_stepan_ue5.py`, рядок
+`+Characters=(Key="Client.Stepan",…)`. Барсетка замість ціпка; від хрінівки грає `RedEyesAnim` — очі вирячуються (кістки
+`eye_l/eye_r`), білки червоніють (параметр `EyeRed` матеріалу обличчя), течуть сльози; без `RedEyesAnim` — червоні кулі-заглушки.
+
+Гопак (горілка з салом) у будь-якого клієнта: над головою злітають кольорові ноти, клієнт вигукує («Гоп! Гоп! Гоп!»…) і рум'яніє;
+анімований пилить з-під ніг, коли викинута чи високо піднята нога тупає вниз, і кільцем — на приземленні після стрибка;
+заглушка — на кожному приземленні. Поза гопака (присядка, тупцювання, стрибок-розніжка; 5 с) — `Art/Characters/Shared/hopak_anims.py`, спільна для Михайла, Коляна й Степана.
 
 ### Баба Параска на карті (для того, хто веде карту)
 Постав актор **`YosypVendor`** за прилавок ринку (точка актора — на підлозі, перед — уздовж +X, тобто обличчям до покупця;

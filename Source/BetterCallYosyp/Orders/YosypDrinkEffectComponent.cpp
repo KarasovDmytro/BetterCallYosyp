@@ -15,6 +15,14 @@ namespace YosypDrinkEffect
 	const FLinearColor Smoke(0.55f, 0.55f, 0.6f);
 	const FLinearColor Fire(1.f, 0.45f, 0.05f);
 	const FLinearColor Red(0.95f, 0.05f, 0.05f);
+	const FLinearColor Dust(0.62f, 0.54f, 0.40f);
+	/** Кольори нот гопака: червоний, жовтий, синій, зелений. */
+	const FLinearColor NoteColors[] = {FLinearColor(0.85f, 0.08f, 0.06f), FLinearColor(1.f, 0.78f, 0.08f),
+		FLinearColor(0.08f, 0.28f, 0.9f), FLinearColor(0.1f, 0.55f, 0.15f)};
+	/** Нова нота гопака кожні стільки секунд. */
+	constexpr float NoteInterval = 0.4f;
+	/** Частота підскоків заглушки під час гопака (рад/с у |sin|). */
+	constexpr float StubHopakRate = 9.f;
 }
 
 UYosypDrinkEffectComponent::UYosypDrinkEffectComponent()
@@ -43,10 +51,10 @@ FText UYosypDrinkEffectComponent::GetLabel() const
 
 float UYosypDrinkEffectComponent::GetHeadHeight() const
 {
-	return 180.f;
+	return HeadHeight;
 }
 
-UStaticMeshComponent* UYosypDrinkEffectComponent::MakeShape(const FLinearColor& Color, float Scale)
+UStaticMeshComponent* UYosypDrinkEffectComponent::MakeShape(const FLinearColor& Color, float Scale, UStaticMesh* ShapeMesh)
 {
 	AActor* Owner = GetOwner();
 	if (!SphereMesh)
@@ -55,7 +63,7 @@ UStaticMeshComponent* UYosypDrinkEffectComponent::MakeShape(const FLinearColor& 
 		ShapeMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	}
 	UStaticMeshComponent* Shape = NewObject<UStaticMeshComponent>(Owner);
-	Shape->SetStaticMesh(SphereMesh);
+	Shape->SetStaticMesh(ShapeMesh ? ShapeMesh : SphereMesh.Get());
 	Shape->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Shape->SetCastShadow(false);
 	Shape->SetupAttachment(Owner->GetRootComponent());
@@ -73,18 +81,33 @@ UStaticMeshComponent* UYosypDrinkEffectComponent::MakeShape(const FLinearColor& 
 	return Shape;
 }
 
-void UYosypDrinkEffectComponent::SpawnParticle(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color,
-	float Life, float StartScale, float EndScale)
+UYosypDrinkEffectComponent::FParticle& UYosypDrinkEffectComponent::SpawnParticle(const FVector& LocalPos, const FVector& LocalVelocity,
+	const FLinearColor& Color, float Life, float StartScale, float EndScale, bool bNote)
 {
-	FParticle* Free = Particles.FindByPredicate([](const FParticle& P) { return P.Age >= P.Life; });
+	// Вільна частинка того самого виду (нота з паличкою чи кулька).
+	FParticle* Free = Particles.FindByPredicate([bNote](const FParticle& P) { return P.Age >= P.Life && (P.Stem != nullptr) == bNote; });
 	if (!Free)
 	{
 		Free = &Particles.AddDefaulted_GetRef();
 		Free->Mesh = MakeShape(Color, StartScale);
+		if (bNote)
+		{
+			if (!CylinderMesh)
+			{
+				CylinderMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+			}
+			Free->Stem = MakeShape(Color, StartScale, CylinderMesh);
+		}
 	}
-	else if (UMaterialInstanceDynamic* Material = Cast<UMaterialInstanceDynamic>(Free->Mesh->GetMaterial(0)))
+	else
 	{
-		Material->SetVectorParameterValue(TEXT("Color"), Color);
+		for (UStaticMeshComponent* Part : {Free->Mesh.Get(), Free->Stem.Get()})
+		{
+			if (UMaterialInstanceDynamic* Material = Part ? Cast<UMaterialInstanceDynamic>(Part->GetMaterial(0)) : nullptr)
+			{
+				Material->SetVectorParameterValue(TEXT("Color"), Color);
+			}
+		}
 	}
 	Free->Velocity = LocalVelocity;
 	Free->Age = 0.f;
@@ -92,8 +115,27 @@ void UYosypDrinkEffectComponent::SpawnParticle(const FVector& LocalPos, const FV
 	Free->StartScale = StartScale;
 	Free->EndScale = EndScale;
 	Free->Mesh->SetRelativeLocation(LocalPos);
-	Free->Mesh->SetRelativeScale3D(FVector(StartScale));
+	Free->Mesh->SetRelativeScale3D(bNote ? FVector(StartScale * 0.6f, StartScale * 1.1f, StartScale * 0.8f) : FVector(StartScale));
 	Free->Mesh->SetVisibility(true);
+	if (Free->Stem)
+	{
+		Free->Stem->SetVisibility(true);
+		PlaceStem(*Free);
+	}
+	return *Free;
+}
+
+void UYosypDrinkEffectComponent::SpawnNote(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float Size)
+{
+	SpawnParticle(LocalPos, LocalVelocity, Color, Life, Size, Size * 0.7f, true);
+}
+
+void UYosypDrinkEffectComponent::PlaceStem(const FParticle& Particle)
+{
+	// Голівка — сплюснута куля (діаметр 100 см × масштаб), паличка — тонкий циліндр (висота 100 см × масштаб) праворуч угору.
+	const float Size = Particle.Mesh->GetRelativeScale3D().Y / 1.1f;
+	Particle.Stem->SetRelativeScale3D(FVector(Size * 0.12f, Size * 0.12f, Size * 1.7f));
+	Particle.Stem->SetRelativeLocation(Particle.Mesh->GetRelativeLocation() + FVector(0.f, 45.f * Size, 85.f * Size));
 }
 
 void UYosypDrinkEffectComponent::ClearShapes()
@@ -107,6 +149,8 @@ void UYosypDrinkEffectComponent::ClearShapes()
 	}
 	Shapes.Reset();
 	Particles.Reset();
+	HopakLandings = 0;
+	NoteAccumulator = 0.f;
 	if (USceneComponent* BodyComponent = Body.Get())
 	{
 		BodyComponent->SetRelativeLocation(BodyLocation);
@@ -140,6 +184,10 @@ void UYosypDrinkEffectComponent::Play(EYosypDrinkEffect InEffect, int32 InQualit
 		}
 		break;
 	case EYosypDrinkEffect::RedEyes:
+		if (!bShowStubEyes)
+		{
+			break; // анімований клієнт вирячує власні очі
+		}
 		// Два великих червоних ока спереду (+X).
 		MakeShape(YosypDrinkEffect::Red, 0.22f)->SetRelativeLocation(FVector(32.f, -12.f, Head - 25.f));
 		MakeShape(YosypDrinkEffect::Red, 0.22f)->SetRelativeLocation(FVector(32.f, 12.f, Head - 25.f));
@@ -188,6 +236,16 @@ int32 UYosypDrinkEffectComponent::GetVisibleParticles() const
 	return Count;
 }
 
+int32 UYosypDrinkEffectComponent::GetVisibleNotes() const
+{
+	int32 Count = 0;
+	for (const FParticle& Particle : Particles)
+	{
+		Count += Particle.Stem && Particle.Age < Particle.Life ? 1 : 0;
+	}
+	return Count;
+}
+
 void UYosypDrinkEffectComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -224,6 +282,32 @@ void UYosypDrinkEffectComponent::TickComponent(float DeltaTime, ELevelTick TickT
 		}
 	}
 
+	if (Effect == EYosypDrinkEffect::Hopak)
+	{
+		// Кольорові ноти злітають над головою й погойдуються вбік.
+		NoteAccumulator += DeltaTime;
+		while (NoteAccumulator >= YosypDrinkEffect::NoteInterval)
+		{
+			NoteAccumulator -= YosypDrinkEffect::NoteInterval;
+			const FLinearColor& Color = YosypDrinkEffect::NoteColors[FMath::RandRange(0, UE_ARRAY_COUNT(YosypDrinkEffect::NoteColors) - 1)];
+			SpawnNote(FVector(FMath::FRandRange(-10.f, 10.f), FMath::FRandRange(-30.f, 30.f), Head + 15.f),
+				FVector(FMath::FRandRange(-10.f, 10.f), FMath::FRandRange(-35.f, 35.f), FMath::FRandRange(55.f, 80.f)), Color, 1.6f, 0.09f);
+		}
+		// Заглушка приземляється двічі за період |sin| — щоразу з-під неї летить пил.
+		if (Body.IsValid())
+		{
+			const int32 Landings = FMath::FloorToInt(Elapsed * YosypDrinkEffect::StubHopakRate / PI);
+			for (; HopakLandings < Landings; ++HopakLandings)
+			{
+				for (int32 Index = 0; Index < 4; ++Index)
+				{
+					const FVector Out = FRotator(0.f, Index * 90.f + FMath::FRandRange(-20.f, 20.f), 0.f).Vector();
+					SpawnParticle(Out * 30.f + FVector(0.f, 0.f, 4.f), Out * 90.f + FVector(0.f, 0.f, 25.f), YosypDrinkEffect::Dust, 0.7f, 0.08f, 0.22f);
+				}
+			}
+		}
+	}
+
 	// Рухаємо живі.
 	for (FParticle& Particle : Particles)
 	{
@@ -235,17 +319,30 @@ void UYosypDrinkEffectComponent::TickComponent(float DeltaTime, ELevelTick TickT
 		if (Particle.Age >= Particle.Life)
 		{
 			Particle.Mesh->SetVisibility(false);
+			if (Particle.Stem)
+			{
+				Particle.Stem->SetVisibility(false);
+			}
 			continue;
 		}
 		const float Alpha = Particle.Age / Particle.Life;
 		Particle.Mesh->SetRelativeLocation(Particle.Mesh->GetRelativeLocation() + Particle.Velocity * DeltaTime);
-		Particle.Mesh->SetRelativeScale3D(FVector(FMath::Lerp(Particle.StartScale, Particle.EndScale, Alpha)));
+		const float Size = FMath::Lerp(Particle.StartScale, Particle.EndScale, Alpha);
+		if (Particle.Stem)
+		{
+			Particle.Mesh->SetRelativeScale3D(FVector(Size * 0.6f, Size * 1.1f, Size * 0.8f));
+			PlaceStem(Particle);
+		}
+		else
+		{
+			Particle.Mesh->SetRelativeScale3D(FVector(Size));
+		}
 	}
 
 	// Гопак: підстрибує й крутиться.
 	if (USceneComponent* BodyComponent = Body.Get())
 	{
-		const float Jump = FMath::Abs(FMath::Sin(Elapsed * 9.f)) * 35.f;
+		const float Jump = FMath::Abs(FMath::Sin(Elapsed * YosypDrinkEffect::StubHopakRate)) * 35.f;
 		BodyComponent->SetRelativeLocation(BodyLocation + FVector(0.f, 0.f, Jump));
 		BodyComponent->SetRelativeRotation(BodyRotation + FRotator(0.f, Elapsed * 360.f, 0.f));
 	}

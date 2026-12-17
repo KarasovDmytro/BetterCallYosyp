@@ -68,8 +68,8 @@ bool FYosypClientCharacterTest::RunTest(const FString& Parameters)
 	const TArray<FYosypCharacterArtEntry> SavedCharacters = Settings->Characters;
 	const float SavedHour = Time->GetHour();
 
-	// Справжні налаштування проєкту: імпортовані персонажі клієнтів підхоплюються (дід Михайло, Колян).
-	for (const TCHAR* RealId : {TEXT("Mykhailo"), TEXT("Kolyan")})
+	// Справжні налаштування проєкту: імпортовані персонажі клієнтів підхоплюються (дід Михайло, Колян, Степан).
+	for (const TCHAR* RealId : {TEXT("Mykhailo"), TEXT("Kolyan"), TEXT("Stepan")})
 	{
 		AYosypClient* Real = YosypClientCharacterTest::SpawnCharacterClient(World, Player->GetActorLocation() + FVector(0.f, 0.f, -60000.f), RealId);
 		if (TestNotNull(TEXT("Real client"), Real))
@@ -524,6 +524,99 @@ bool FYosypClientPertsivkaTest::RunTest(const FString& Parameters)
 		Barrel->Destroy();
 	}
 	Time->SetHour(SavedHour);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClientDrinkFxTest, "BetterCallYosyp.Orders.ClientDrinkFx",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// Гопак (горілка з салом): над головою злітають ноти, клієнт вигукує й рум'яніє; заглушка ще й пилить, коли приземляється.
+// Хрінівка у Степана: анімація RedEyes («очі на лоба»), білки червоніють (EyeRed), течуть сльози, без куль-заглушок.
+bool FYosypClientDrinkFxTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = YosypClientCharacterTest::GetClientCharacterTestWorld();
+	APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+	if (!TestNotNull(TEXT("Game world"), World) || !TestNotNull(TEXT("Player pawn"), Player))
+	{
+		return false;
+	}
+	const FVector Base = Player->GetActorLocation() + FVector(0.f, 0.f, -70000.f);
+	auto TickBoth = [](AYosypClient* Client, float Seconds)
+	{
+		for (float Elapsed = 0.f; Elapsed < Seconds; Elapsed += 0.05f)
+		{
+			Client->GetDrinkEffect()->TickComponent(0.05f, LEVELTICK_All, nullptr);
+			Client->Tick(0.05f);
+		}
+	};
+
+	// Заглушка (Валера не має персонажа): підскакує, пилить і пускає ноти.
+	AYosypClient* Stub = YosypClientCharacterTest::SpawnCharacterClient(World, Base, TEXT("Valera"));
+	if (TestNotNull(TEXT("Stub client"), Stub))
+	{
+		Stub->GetDrinkEffect()->Play(EYosypDrinkEffect::Hopak, 0);
+		TickBoth(Stub, 1.1f);
+		const UYosypDrinkEffectComponent* Effect = Stub->GetDrinkEffect();
+		TestTrue(TEXT("Stub hopak: notes fly"), Effect->GetVisibleNotes() >= 2);
+		TestTrue(TEXT("Stub hopak: dust on landing"), Effect->GetVisibleParticles() > Effect->GetVisibleNotes());
+		TestFalse(TEXT("Stub hopak: shouts"), Stub->GetSpeech().IsEmpty());
+		Stub->GetDrinkEffect()->Stop();
+		TestTrue(TEXT("Stub hopak over: silent"), Stub->GetSpeech().IsEmpty());
+		Stub->Destroy();
+	}
+
+	// Анімований дід Михайло: гопак анімацією, рум'янець, вигуки по черзі, ноти над його справжньою головою.
+	AYosypClient* Dancer = YosypClientCharacterTest::SpawnCharacterClient(World, Base + FVector(400.f, 0.f, 0.f), TEXT("Mykhailo"));
+	if (TestNotNull(TEXT("Mykhailo"), Dancer) && Dancer->HasCharacter())
+	{
+		Dancer->GetDrinkEffect()->Play(EYosypDrinkEffect::Hopak, 0);
+		TickBoth(Dancer, 0.1f);
+		TestEqual(TEXT("Dances the hopak"), Dancer->GetCurrentAnim(), EYosypClientAnim::Hopak);
+		TestTrue(TEXT("Blushes while dancing"), Dancer->GetFaceTint().G < 0.9f && Dancer->GetFaceTint().R > 0.9f);
+		const FString FirstLine = Dancer->GetSpeech().ToString();
+		TestFalse(TEXT("Shouts while dancing"), FirstLine.IsEmpty());
+		TickBoth(Dancer, 1.7f);
+		TestNotEqual(TEXT("Next shout"), Dancer->GetSpeech().ToString(), FirstLine);
+		TestTrue(TEXT("Notes over the head"), Dancer->GetDrinkEffect()->GetVisibleNotes() >= 2);
+		Dancer->GetDrinkEffect()->Stop();
+		TickBoth(Dancer, 0.1f);
+		TestTrue(TEXT("Hopak over: normal face"), Dancer->GetFaceTint().Equals(FLinearColor::White));
+	}
+	else
+	{
+		AddWarning(TEXT("Mykhailo is not imported: animated hopak skipped"));
+	}
+	if (Dancer)
+	{
+		Dancer->Destroy();
+	}
+
+	// Степан і хрінівка.
+	AYosypClient* Stepan = YosypClientCharacterTest::SpawnCharacterClient(World, Base + FVector(800.f, 0.f, 0.f), TEXT("Stepan"));
+	if (TestNotNull(TEXT("Stepan"), Stepan) && Stepan->HasCharacter())
+	{
+		USkeletalMeshComponent* Body = Stepan->FindComponentByClass<USkeletalMeshComponent>();
+		TestTrue(TEXT("Stepan has eye bones"), Body && Body->GetBoneIndex(TEXT("eye_l")) != INDEX_NONE && Body->GetBoneIndex(TEXT("eye_r")) != INDEX_NONE);
+		Stepan->GetDrinkEffect()->Play(EYosypDrinkEffect::RedEyes, 0);
+		TickBoth(Stepan, 0.1f);
+		TestEqual(TEXT("Khrinivka: eyes pop out"), Stepan->GetCurrentAnim(), EYosypClientAnim::RedEyes);
+		TestFalse(TEXT("Khrinivka: says it"), Stepan->GetSpeech().IsEmpty());
+		TickBoth(Stepan, 0.6f);
+		TestEqual(TEXT("Eye whites fully red"), Stepan->GetEyeRedAmount(), 1.f);
+		TestTrue(TEXT("Tears run"), Stepan->GetDrinkEffect()->GetVisibleParticles() > 0);
+		TickBoth(Stepan, Stepan->GetDrinkEffect()->GetDuration());
+		TestFalse(TEXT("Effect over"), Stepan->GetDrinkEffect()->IsPlaying());
+		TestEqual(TEXT("Eyes back to normal"), Stepan->GetEyeRedAmount(), 0.f);
+		TestEqual(TEXT("Back to idle"), Stepan->GetCurrentAnim(), EYosypClientAnim::Idle);
+	}
+	else
+	{
+		AddWarning(TEXT("Stepan is not imported: khrinivka skipped"));
+	}
+	if (Stepan)
+	{
+		Stepan->Destroy();
+	}
 	return true;
 }
 
