@@ -285,6 +285,70 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClientGroundRestTest, "BetterCallYosyp.Orders.ClientGroundRest",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// Колян (RestSpot=Ground у Data/Clients.csv) лавок не визнає: навіть з лавкою за спиною й без стіни сідає просто на землю,
+// куняє, лягає й спить там же; каже свої репліки, а не дідові.
+bool FYosypClientGroundRestTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = YosypClientCharacterTest::GetClientCharacterTestWorld();
+	APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+	UYosypTimeSubsystem* Time = World ? UYosypTimeSubsystem::Get(World) : nullptr;
+	if (!TestNotNull(TEXT("Game world"), World) || !TestNotNull(TEXT("Player pawn"), Player) || !TestNotNull(TEXT("Time"), Time))
+	{
+		return false;
+	}
+	const float SavedHour = Time->GetHour();
+	Time->SetHour(19.f); // вечір — період Коляна
+	const FVector Home = Player->GetActorLocation() + FVector(0.f, 0.f, -70000.f);
+	AStaticMeshActor* Bench = World->SpawnActor<AStaticMeshActor>(Home + FVector(-150.f, 0.f, 22.5f), FRotator::ZeroRotator);
+	if (Bench)
+	{
+		Bench->SetMobility(EComponentMobility::Movable);
+		Bench->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		Bench->SetActorScale3D(FVector(0.5f, 2.f, 0.45f));
+		Bench->GetStaticMeshComponent()->SetCollisionResponseToAllChannels(ECR_Block);
+	}
+	AYosypClient* Client = YosypClientCharacterTest::SpawnCharacterClient(World, Home, TEXT("Kolyan"));
+	if (!TestNotNull(TEXT("Client"), Client) || !Client->HasCharacter())
+	{
+		AddWarning(TEXT("Kolyan is not imported: ground rest skipped"));
+	}
+	else if (TestTrue(TEXT("Samohon starts the sequence"), Client->StartDrunkSequence()))
+	{
+		auto RunUntil = [Client](EYosypDrunkPhase Phase, float MaxSeconds)
+		{
+			for (float Elapsed = 0.f; Elapsed < MaxSeconds && Client->GetDrunkPhase() != Phase; Elapsed += 0.1f)
+			{
+				Client->Tick(0.1f);
+			}
+			return Client->GetDrunkPhase() == Phase;
+		};
+		const FString Line = Client->GetSpeech().ToString();
+		TestFalse(TEXT("Not grandpa's line"), Line.Contains(TEXT("внучку")));
+		TestTrue(TEXT("Kolyan's own line"), Line.Contains(TEXT("трактор")));
+		TestTrue(TEXT("Ignores the bench, rests on the ground"), Client->IsSittingByWall());
+		TestTrue(TEXT("Sits right where he stood"), FVector::Dist2D(Client->GetBenchSitPoint(), Home - FVector(50.f, 0.f, 0.f)) < 1.f);
+		TestTrue(TEXT("Says he'll have a rest"), RunUntil(EYosypDrunkPhase::ToBench, 10.f) && Client->GetSpeech().ToString().Contains(TEXT("перепочину")));
+		TestTrue(TEXT("Sits down on the ground"), RunUntil(EYosypDrunkPhase::SitDown, 5.f) && Client->GetCurrentAnim() == EYosypClientAnim::WallSitDown);
+		TestTrue(TEXT("Dozes on the ground"), RunUntil(EYosypDrunkPhase::Sit, 5.f) && Client->GetCurrentAnim() == EYosypClientAnim::WallSit);
+		TestTrue(TEXT("Sleeps on the ground"), RunUntil(EYosypDrunkPhase::Sleep, 30.f) && Client->GetCurrentAnim() == EYosypClientAnim::WallSleep);
+		TestTrue(TEXT("Gets up and goes home"), RunUntil(EYosypDrunkPhase::None, 420.f));
+		TestTrue(TEXT("Home"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
+	}
+	if (Client)
+	{
+		Client->Destroy();
+	}
+	if (Bench)
+	{
+		Bench->Destroy();
+	}
+	Time->SetHour(SavedHour);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClientMapSpotsTest, "BetterCallYosyp.Orders.ClientMapSpots",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
@@ -324,7 +388,7 @@ bool FYosypClientMapSpotsTest::RunTest(const FString& Parameters)
 		const FVector Home = Client->GetActorLocation();
 		if (FCString::Strcmp(Case.Id, TEXT("Kolyan")) == 0 && TestTrue(TEXT("Kolyan gets drunk"), Client->StartDrunkSequence()))
 		{
-			TestTrue(TEXT("Kolyan rests by a wall"), Client->IsSittingByWall());
+			TestTrue(TEXT("Kolyan rests on the ground"), Client->IsSittingByWall());
 			Client->StopDrunkSequence();
 		}
 		if (TestTrue(FString::Printf(TEXT("%s takes pertsivka"), Case.Id), Client->StartFireSequence()))

@@ -470,6 +470,8 @@ private:
 	bool FindBench();
 	/** Знайти стіну поруч зі своїм місцем (з місцем уздовж неї, щоб лягти); заповнює SitPoint, StandPoint, SeatYaw. */
 	bool FindWall();
+	/** Сісти на землю там, де стоїть (стопи над точкою актора, обличчям за RestYaw). */
+	void SetupGroundRest();
 	/** Анімація етапу на лавці або (bWallSeat) її варіант біля стіни. */
 	EYosypClientAnim SeatAnim(EYosypClientAnim BenchAnim) const;
 	void SetDrunkPhase(EYosypDrunkPhase Phase);
