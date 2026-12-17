@@ -57,6 +57,13 @@ HIDE_PREFIX = ("District_Market_Post_", "District_Market_StallWest", "District_M
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
+def disable_collision(actor, comp):
+    comp.set_collision_profile_name("NoCollision")
+    comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    comp.set_editor_property("can_ever_affect_navigation", False)
+    actor.set_actor_enable_collision(False)
+
+
 def place(label, model, x, y, yaw, collision):
     mesh = unreal.load_asset("/Game/Models/%s/SM_%s" % (model, model))
     if not mesh:
@@ -67,7 +74,7 @@ def place(label, model, x, y, yaw, collision):
     comp = actor.static_mesh_component
     comp.set_static_mesh(mesh)
     if not collision:
-        comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        disable_collision(actor, comp)
 
 
 def main():
