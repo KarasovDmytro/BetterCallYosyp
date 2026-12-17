@@ -11,6 +11,7 @@
 #include "Components/AudioComponent.h"
 #include "Components/Slider.h"
 #include "Core/YosypAudioSettings.h"
+#include "World/YosypPrologueSubsystem.h"
 #include "Core/YosypUserSettings.h"
 #include "Core/YosypVolumeSubsystem.h"
 #include "Engine/Engine.h"
@@ -48,6 +49,7 @@ namespace YosypSettingsTest
 		float Music = UYosypUserSettings::GetVolume(EYosypVolumeChannel::Music);
 		float Sfx = UYosypUserSettings::GetVolume(EYosypVolumeChannel::Sfx);
 		float Ambience = UYosypUserSettings::GetVolume(EYosypVolumeChannel::Ambience);
+		float Voice = UYosypUserSettings::GetVolume(EYosypVolumeChannel::Voice);
 		float Mouse = UYosypUserSettings::GetMouseSensitivity();
 
 		void Restore() const
@@ -55,6 +57,7 @@ namespace YosypSettingsTest
 			UYosypUserSettings::SetVolume(EYosypVolumeChannel::Music, Music);
 			UYosypUserSettings::SetVolume(EYosypVolumeChannel::Sfx, Sfx);
 			UYosypUserSettings::SetVolume(EYosypVolumeChannel::Ambience, Ambience);
+			UYosypUserSettings::SetVolume(EYosypVolumeChannel::Voice, Voice);
 			UYosypUserSettings::SetMouseSensitivity(Mouse);
 			UYosypUserSettings::Save();
 		}
@@ -107,16 +110,19 @@ bool FYosypUserSettingsTest::RunTest(const FString& Parameters)
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Music, 0.25f);
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Sfx, 0.6f);
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Ambience, 0.1f);
+	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Voice, 0.45f);
 	UYosypUserSettings::SetMouseSensitivity(1.75f);
 	UYosypUserSettings::Save();
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Music, 0.9f);
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Sfx, 0.9f);
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Ambience, 0.9f);
+	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Voice, 0.9f);
 	UYosypUserSettings::SetMouseSensitivity(0.5f);
 	Settings->LoadSettings(/*bForceReload*/ true);
 	TestEqual(TEXT("Music volume persisted"), UYosypUserSettings::GetVolume(EYosypVolumeChannel::Music), 0.25f, 0.001f);
 	TestEqual(TEXT("Sfx volume persisted"), UYosypUserSettings::GetVolume(EYosypVolumeChannel::Sfx), 0.6f, 0.001f);
 	TestEqual(TEXT("Ambience volume persisted"), UYosypUserSettings::GetVolume(EYosypVolumeChannel::Ambience), 0.1f, 0.001f);
+	TestEqual(TEXT("Voice volume persisted"), UYosypUserSettings::GetVolume(EYosypVolumeChannel::Voice), 0.45f, 0.001f);
 	TestEqual(TEXT("Mouse sensitivity persisted"), UYosypUserSettings::GetMouseSensitivity(), 1.75f, 0.001f);
 
 	Before.Restore();
@@ -131,12 +137,22 @@ bool FYosypVolumeChannelsTest::RunTest(const FString& Parameters)
 	USoundClass* Music = UYosypAudioSettings::GetSoundClass(EYosypVolumeChannel::Music);
 	USoundClass* Sfx = UYosypAudioSettings::GetSoundClass(EYosypVolumeChannel::Sfx);
 	USoundClass* Ambience = UYosypAudioSettings::GetSoundClass(EYosypVolumeChannel::Ambience);
+	USoundClass* Voice = UYosypAudioSettings::GetSoundClass(EYosypVolumeChannel::Voice);
 	if (!TestNotNull(TEXT("Music sound class"), Music) || !TestNotNull(TEXT("Sfx sound class"), Sfx)
-		|| !TestNotNull(TEXT("Ambience sound class"), Ambience) || !TestNotNull(TEXT("Volume mix"), UYosypAudioSettings::GetVolumeMix()))
+		|| !TestNotNull(TEXT("Ambience sound class"), Ambience) || !TestNotNull(TEXT("Voice sound class"), Voice)
+		|| !TestNotNull(TEXT("Volume mix"), UYosypAudioSettings::GetVolumeMix()))
 	{
 		return false;
 	}
-	TestTrue(TEXT("Channels use different classes"), Music != Sfx && Sfx != Ambience && Music != Ambience);
+	const TSet<USoundClass*> Classes = { Music, Sfx, Ambience, Voice };
+	TestEqual(TEXT("Channels use different classes"), Classes.Num(), 4);
+
+	// Кожна картка прологу озвучена.
+	for (int32 Card = 0; Card < 4; ++Card)
+	{
+		TestNotNull(*FString::Printf(TEXT("Voice for prologue card %d"), Card),
+			UYosypAudioSettings::Resolve(UYosypPrologueSubsystem::GetIntroVoiceKey(Card)));
+	}
 
 	UWorld* World = YosypSettingsTest::GetGameWorld();
 	if (!TestNotNull(TEXT("Game world"), World) || !TestNotNull(TEXT("Volume subsystem"), UYosypVolumeSubsystem::Get(World)))
@@ -193,11 +209,11 @@ bool FYosypSettingsMenuTest::RunTest(const FString& Parameters)
 	}
 	const YosypSettingsTest::FSavedValues Before;
 
-	for (int32 Index = 0; Index < 4; ++Index)
+	for (int32 Index = 0; Index < 5; ++Index)
 	{
 		TestNotNull(*FString::Printf(TEXT("Settings slider %d"), Index), Widget->GetSettingsSlider(Index));
 	}
-	if (!Widget->GetSettingsSlider(3))
+	if (!Widget->GetSettingsSlider(4))
 	{
 		return false;
 	}
@@ -206,6 +222,7 @@ bool FYosypSettingsMenuTest::RunTest(const FString& Parameters)
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Music, 0.3f);
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Sfx, 0.55f);
 	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Ambience, 0.8f);
+	UYosypUserSettings::SetVolume(EYosypVolumeChannel::Voice, 0.65f);
 	UYosypUserSettings::SetMouseSensitivity(2.f);
 	if (Player->IsPauseMenuOpen())
 	{
@@ -222,7 +239,8 @@ bool FYosypSettingsMenuTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Music slider"), Widget->GetSettingsSlider(0)->GetValue(), 0.3f, 0.001f);
 	TestEqual(TEXT("Sfx slider"), Widget->GetSettingsSlider(1)->GetValue(), 0.55f, 0.001f);
 	TestEqual(TEXT("Ambience slider"), Widget->GetSettingsSlider(2)->GetValue(), 0.8f, 0.001f);
-	TestEqual(TEXT("Mouse slider"), Widget->GetSettingsSlider(3)->GetValue(), 2.f, 0.001f);
+	TestEqual(TEXT("Voice slider"), Widget->GetSettingsSlider(3)->GetValue(), 0.65f, 0.001f);
+	TestEqual(TEXT("Mouse slider"), Widget->GetSettingsSlider(4)->GetValue(), 2.f, 0.001f);
 	Player->ChoosePauseOption(1);
 	TestTrue(TEXT("Menu digits do nothing inside settings"), Player->GetPauseMenuMessage().IsEmpty());
 	Player->TogglePauseMenu(); // Esc у налаштуваннях — назад до меню, пауза лишається

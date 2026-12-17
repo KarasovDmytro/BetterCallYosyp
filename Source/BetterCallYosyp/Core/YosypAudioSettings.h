@@ -96,6 +96,9 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
 	TSoftObjectPtr<USoundClass> AmbienceSoundClass;
 
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
+	TSoftObjectPtr<USoundClass> VoiceSoundClass;
+
 	/** Мікс, у якому гучність каналу перевизначає його клас. */
 	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
 	TSoftObjectPtr<USoundMix> VolumeMix;
@@ -113,6 +116,9 @@ public:
 
 	/** Програти 2D-звук (інтерфейс, кроки, помах). */
 	static void Play2D(const UObject* InWorldContext, FName InKey, float InVolumeScale = 1.f, float InPitchScale = 1.f);
+
+	/** Озвучена репліка (канал «Голоси»), 2D. Повертає компонент, щоб репліку можна було обірвати; nullptr — звуку немає. */
+	static UAudioComponent* PlayVoice(const UObject* InWorldContext, FName InKey);
 
 	/** Програти 3D-звук у точці світу. */
 	static void PlayAtLocation(const UObject* InWorldContext, FName InKey, const FVector& InLocation,
