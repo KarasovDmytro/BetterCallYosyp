@@ -1,0 +1,9 @@
+# TreePoplar — струнка сільська тополя з багатоярусною low-poly кроною.
+# Z-up, метри, півот (0,0,0) по центру основи стовбура.
+trunk = cyl(0.14, 2.35, segs=8, at=(0, 0, 1.175)) | mat("bark_dark", color=(0.36, 0.26, 0.17), roughness=0.95) | flat()
+crown = [
+  icosphere(0.66, subdiv=1) | scale(0.95, 0.95, 1.45) | move(0, 0, 2.20),
+  icosphere(0.70, subdiv=1) | scale(0.90, 0.90, 1.55) | move(0, 0, 3.15),
+  icosphere(0.55, subdiv=1) | scale(0.85, 0.85, 1.65) | move(0, 0, 4.10),
+  icosphere(0.36, subdiv=1) | scale(0.80, 0.80, 1.50) | move(0, 0, 4.85)
+] | mat("poplar_green", color=(0.28, 0.50, 0.22), roughness=0.88) | flat()

@@ -24,13 +24,24 @@ public:
 	virtual void Interact_Implementation(APawn* Interactor) override;
 
 	bool IsScraped() const { return bScraped; }
+	bool IsUsingArt() const { return bUsingArt; }
+
+	/** Поставити пляму в конкретній точці й орієнтації (+X — від стіни). */
+	static AYosypMoldPatch* SpawnAt(UWorld* World, const FVector& Location, const FRotator& Rotation);
 
 	/** Поставити пляму на найближчу стіну біля точки (пошук променями в чотири боки). */
 	static AYosypMoldPatch* SpawnOnWallNear(UWorld* World, const FVector& Origin, const AActor* Ignore);
 
+protected:
+	virtual void BeginPlay() override;
+
 private:
+	void ApplyArt();
+
 	UPROPERTY(VisibleAnywhere, Category = "Yosyp")
 	TObjectPtr<UStaticMeshComponent> Mesh;
 
 	bool bScraped = false;
+	bool bUsingArt = false;
+	bool bArtApplied = false;
 };

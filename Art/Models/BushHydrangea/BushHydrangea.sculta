@@ -1,0 +1,11 @@
+# BushHydrangea — кущ квітучої гортензії / спіреї з кремовим цвітом (Стиль Б).
+# Z-up, метри, півот (0,0,0) по центру основи.
+bush = [
+  icosphere(0.46, subdiv=1, at=(0, 0, 0.45)),
+  icosphere(0.36, subdiv=1, at=(-0.33, 0.20, 0.36)),
+  icosphere(0.36, subdiv=1, at=(0.35, -0.17, 0.38))
+] | mat("orchard_green", color=(0.30, 0.54, 0.22), roughness=0.86) | flat()
+
+hydrangeas = [
+  icosphere(0.15, subdiv=1, at=(0.28 * cos(i * 1.25), 0.24 * sin(i * 1.25), 0.78 + 0.08 * (i % 2))) for i in range(5)
+] | mat("cream_bloom", color=(0.98, 0.94, 0.80), roughness=0.65) | flat()

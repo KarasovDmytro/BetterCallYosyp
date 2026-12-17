@@ -2,6 +2,7 @@
 
 #include "BetterCallYosyp.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/YosypArtSettings.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
@@ -33,6 +34,30 @@ AYosypMoldPatch::AYosypMoldPatch()
 	Mesh->SetCollisionProfileName(TEXT("BlockAll"));
 }
 
+void AYosypMoldPatch::BeginPlay()
+{
+	Super::BeginPlay();
+	ApplyArt();
+}
+
+void AYosypMoldPatch::ApplyArt()
+{
+	if (bArtApplied)
+	{
+		return;
+	}
+	bArtApplied = true;
+	bool bTint = false;
+	bUsingArt = UYosypArtSettings::Apply(Mesh, { TEXT("MoldPatch") }, bTint);
+	if (!bUsingArt)
+	{
+		if (UMaterialInstanceDynamic* Material = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.18f, 0.32f, 0.12f));
+		}
+	}
+}
+
 FText AYosypMoldPatch::GetInteractionPrompt_Implementation(APawn* Interactor) const
 {
 	return LOCTEXT("Scrape", "Запліснявіла стіна: [E] нашкребти");
@@ -56,11 +81,27 @@ void AYosypMoldPatch::Interact_Implementation(APawn* Interactor)
 	{
 		Prologue->ShowMessage(LOCTEXT("Scraped", "Йосип нашкріб зі стіни щось живе. Хай буде дріжджами."));
 	}
-	// Шкребок лишає чисту смугу — пляма блідне.
-	if (UMaterialInstanceDynamic* Material = Mesh->CreateAndSetMaterialInstanceDynamic(0))
+	// Пляма повністю зникає зі стіни після зішкрібання (актор прибирається підсистемою наступного дня).
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+	Mesh->SetVisibility(false, true);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
+
+AYosypMoldPatch* AYosypMoldPatch::SpawnAt(UWorld* World, const FVector& Location, const FRotator& Rotation)
+{
+	if (!World)
 	{
-		Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.35f, 0.33f, 0.28f));
+		return nullptr;
 	}
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AYosypMoldPatch* Patch = World->SpawnActor<AYosypMoldPatch>(Location, Rotation, SpawnParams);
+	if (Patch)
+	{
+		Patch->ApplyArt();
+	}
+	return Patch;
 }
 
 AYosypMoldPatch* AYosypMoldPatch::SpawnOnWallNear(UWorld* World, const FVector& Origin, const AActor* Ignore)
@@ -84,19 +125,9 @@ AYosypMoldPatch* AYosypMoldPatch::SpawnOnWallNear(UWorld* World, const FVector& 
 		}
 	}
 	// Немає стіни поруч — пляма просто стоїть поруч з апаратом.
-	const FVector Location = bFound ? Best.ImpactPoint + Best.ImpactNormal * 2.f : Start + FVector(-150.f, 0.f, 0.f);
+	const FVector Location = bFound ? Best.ImpactPoint + Best.ImpactNormal * 1.f : Start + FVector(-150.f, 0.f, 0.f);
 	const FRotator Rotation = bFound ? Best.ImpactNormal.Rotation() : FRotator::ZeroRotator;
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AYosypMoldPatch* Patch = World->SpawnActor<AYosypMoldPatch>(Location, Rotation, SpawnParams);
-	if (Patch)
-	{
-		if (UMaterialInstanceDynamic* Material = Patch->Mesh->CreateAndSetMaterialInstanceDynamic(0))
-		{
-			Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.18f, 0.32f, 0.12f));
-		}
-	}
-	return Patch;
+	return SpawnAt(World, Location, Rotation);
 }
 
 #undef LOCTEXT_NAMESPACE

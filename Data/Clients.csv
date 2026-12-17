@@ -1,9 +1,9 @@
 Name,DisplayName,Budget,Favorite,Temper,Period,MinReputation,Schedule,RestSpot,DrunkSpeech,RestSpeech
-Mykhailo,Дід Михайло,Low,VodkaWithSalo,Calm,Morning,0,вранці,Bench,,
-Stepan,Степан,Medium,Khrinivka,Calm,Evening,10,ввечері між рейсами,Bench,,
-Valera,Валера,Medium,Pertsivka,HotTempered,Evening,25,після зміни,Bench,,
-Dimon,Дімон,Low,HoneyPepper,Calm,Night,10,вночі,Bench,,
-Nina,Тітка Ніна,Low,Khrinivka,Calm,Day,0,вдень,Bench,,
+Mykhailo,Дід Михайло,Low,VodkaWithSalo,Calm,Morning,0,вранці,Bench,"Фух, щось мені, внучку, поганенько стало…",
+Stepan,Степан,Medium,Khrinivka,Calm,Evening,10,ввечері між рейсами,Bench,"Ох… маршрутка в очах двоїться… ні, троїться…","Посиджу на зупинці, рейс почекаю…"
+Valera,Валера,Medium,Pertsivka,HotTempered,Evening,25,після зміни,Bench,Ух… після зміни аж по голові дало…,"Піду присяду, бо ноги не тримають…"
+Dimon,Дімон,Low,HoneyPepper,Calm,Night,10,вночі,Bench,Ого… це тобі не енергетик… мене штормить…,"Покимарю хвилинку, а тоді на пари…"
+Nina,Тітка Ніна,Low,Khrinivka,Calm,Day,0,вдень,Bench,"Ой, лишенько… голова обертом пішла…","Прилягу на прилавку, поки ніхто не бачить…"
 Kolyan,Колян,High,VodkaWithSalo,HotTempered,Evening,40,ввечері,Ground,"Ух… шось мене розвезло, як трактор у багнюці…","Фух… піду я перепочину"
-Halyna,Галина Петрівна,Medium,Samohon,Calm,Day,0,вдень,Bench,,
-Arkadiy,Аркадій Семенович,High,HoneyPepper,Calm,Night,60,вночі,Bench,,
+Halyna,Галина Петрівна,Medium,Samohon,Calm,Day,0,вдень,Bench,"Ой, щось мені млосно стало…",Піду я присяду…
+Arkadiy,Аркадій Семенович,High,HoneyPepper,Calm,Night,60,вночі,Bench,"Пардон… здається, я перебрав…","Мушу десь присісти, вибачте…"

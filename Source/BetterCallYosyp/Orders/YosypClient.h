@@ -68,6 +68,16 @@ enum class EYosypClientAnim : uint8
 	CounterLieDown,
 	CounterSleep,
 	CounterGetUp,
+	/** Медова з перцем: «чайник» — червоніє, надуває щоки, затискає вуха, поки з них б'є пара, підстрибує й видихає
+	 *  (EarSmokeAnim, раз на весь ефект). */
+	EarSmoke,
+	/** «Синька» з перечіпуванням (лише з Trip*Anim): задкуючи, чіпляється п'ятою за виступ позаду (TripMinStep…TripMaxStep),
+	 *  махає руками й гепається на нього, сидить і куняє, лягає на спину й спить, підводиться. */
+	TripFall,
+	TripSit,
+	TripLieDown,
+	TripSleep,
+	TripGetUp,
 	Count UMETA(Hidden)
 };
 
@@ -246,6 +256,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
 	bool IsSittingByWall() const { return bWallSeat; }
 
+	/** Біля стіни (не Колян із RestSpot=Ground) не лягає: куняє й спить сидячи, спиною до стіни. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	bool IsSleepingSitting() const { return bSleepSitting; }
+
 	/** Куди сяде (таз над лавкою) — для тестів. */
 	FVector GetBenchSitPoint() const { return SitPoint; }
 
@@ -278,8 +292,18 @@ public:
 	/** Через скільки секунд від початку хрінівки чхає (SneezeTime). */
 	float GetSneezeTime() const { return SneezeTime; }
 
+	/** Медова з перцем: скільки клубків пари вже вилетіло з вух і чи видихнув хмарку (для тестів). */
+	int32 GetKettleSteamPuffs() const { return KettleSteamPuffs; }
+	bool HasKettleExhaled() const { return bKettleExhaled; }
+	float GetKettleJetStart() const { return KettleJetStart; }
+	float GetKettleExhaleTime() const { return KettleExhaleTime; }
+
 	/** «Синька»: чи вилазить на високий прилавок (а не на лавку чи під стіну). */
 	bool IsCounterSeat() const { return bCounterSeat; }
+
+	/** «Синька»: чи перечепиться через виступ позаду (Trip*Anim) і яка його висота, см. */
+	bool IsTripSeat() const { return bTripSeat; }
+	float GetTripLedgeHeight() const { return TripLedgeHeight; }
 
 	/** Скільки разів вогонь цього клієнта відкинув Йосипа (для тестів). */
 	int32 GetPlayerKnockbacks() const { return PlayerKnockbacks; }
@@ -347,10 +371,6 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0.01"))
 	float BlueRampSeconds = 1.5f;
 
-	/** Наскільки (0…1) синіє одразу, як випив; сівши на лавку — повністю. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0", ClampMax = "1"))
-	float WoozyBlueAmount = 0.45f;
-
 	/** Як далеко за спиною шукати лавку чи прилавок, см (Степанові до лавки на зупинці ~3 м, Ніні до прилавка ~4.6 м). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
 	float BenchSearchDistance = 500.f;
@@ -361,6 +381,10 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
 	float BenchMaxHeight = 70.f;
+
+	/** Скільки місця на сидінні до стіни над ним, щоб сісти, см (менше — цоколь під стіною, а не лавка). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float BenchMinDepth = 25.f;
 
 	/** Висота верху прилавка, на який вилазить персонаж із Counter*Anim, см. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
@@ -377,9 +401,21 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "1"))
 	float DrunkWalkSpeed = 45.f;
 
+	/** Як швидко розвертається до стіни чи прилавка й спиною до них, градусів за секунду. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "1"))
+	float DrunkTurnSpeed = 200.f;
+
 	/** Скільки секунд сидить і куняє, перш ніж лягти. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
 	float SitSeconds = 6.f;
+
+	/** Швидкість дрімоти (WallSit), коли спить сидячи під стіною: менше 1 — дихає повільніше, ніж куняючи. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0.05"))
+	float SittingSleepRate = 0.55f;
+
+	/** На скільки см ближче до краю прилавка сідає (ніж 22 см на лавці): ноги звисають перед скатертиною, а не крізь неї. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0", ClampMax = "15"))
+	float CounterEdgeGap = 7.f;
 
 	/** Домовленості з анімаціями (Art/Characters/Shared/drunk_sleep_anims.py: SEAT, STEP), см. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
@@ -409,6 +445,32 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
 	float WallSitGap = 40.f;
+
+	/** Виступ позаду, через який перечіпляється персонаж із Trip*Anim (бордюр, підлога зупинки): висота, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float TripMinStep = 4.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float TripMaxStep = 30.f;
+
+	/** Скільки рівного місця за краєм виступу треба, щоб лягти на спину, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float TripLieRoom = 110.f;
+
+	/** Домовленості з анімаціями Trip* (drunk_sleep_anims.py: LEDGE, TRIP_EDGE): висота виступу й де край відносно
+	 *  точки актора, коли чіпляє його п'ятою, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float AnimTripLedgeHeight = 8.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float TripHeelGap = 10.f;
+
+	/** Що каже, коли перечепився й гепнувся, і коли сидить на виступі. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	FText TripSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	FText TripSitSpeech;
 
 	/** Перцівка: що каже, коли закипає; коли голова горить; мокрий. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
@@ -459,6 +521,27 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Khrinivka", meta = (ClampMin = "0", ClampMax = "180"))
 	float SneezeHalfAngle = 50.f;
+
+	/** Медова з перцем («чайник», лише з EarSmokeAnim): що каже, поки закипає; поки з вух свистить пара; коли видихає. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle")
+	FText KettleHeatSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle")
+	FText KettleWhistleSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle")
+	FText KettleExhaleSpeech;
+
+	/** Коли з вух б'є пара і коли видихає хмарку, с від початку ефекту — ті самі кадри, що в анімаціях EarSmoke
+	 *  (Art/Characters/Shared/kettle_anims.py: JET_START, JET_END, EXHALE). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle", meta = (ClampMin = "0"))
+	float KettleJetStart = 1.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle", meta = (ClampMin = "0"))
+	float KettleJetEnd = 4.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle", meta = (ClampMin = "0"))
+	float KettleExhaleTime = 4.7f;
 
 	/** Колір «самовара» (параметр HeatTint) і закіптюженого обличчя, поки голова горить. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
@@ -552,9 +635,14 @@ private:
 	bool FindWall();
 	/** Сісти на землю там, де стоїть (стопи над точкою актора, обличчям за RestYaw). */
 	void SetupGroundRest();
+	/** Знайти виступ за спиною ближче за MaxDistance, з рівним місцем за ним, щоб лягти; заповнює SitPoint, StandPoint,
+	 *  BenchSeatOffset, TripLedgeHeight. */
+	bool FindTripLedge(float MaxDistance);
 	/** Хрінівка: чхнути — бризки з носа, Йосипа в конусі відкидає, а очі йому застилають сльози. */
 	void Sneeze();
-	/** Анімація етапу на лавці або її варіант біля стіни (bWallSeat) чи на прилавку (bCounterSeat). */
+	/** Медова з перцем у клієнта з EarSmokeAnim: HeatLevel, пара з вух, хмарка з рота. */
+	void TickKettle(float DeltaSeconds);
+	/** Анімація етапу на лавці або її варіант біля стіни (bWallSeat), на прилавку (bCounterSeat) чи на виступі (bTripSeat). */
 	EYosypClientAnim SeatAnim(EYosypClientAnim BenchAnim) const;
 	void SetDrunkPhase(EYosypDrunkPhase Phase);
 	void TickDrunk(float DeltaSeconds);
@@ -570,11 +658,11 @@ private:
 	void TickFire(float DeltaSeconds);
 	void AbortFire();
 	/** Крок до точки з обходом стін (сфера по WorldStatic); bBlocked — нікуди не пройти. true — дійшов. */
-	bool RunToward(const FVector& Target, float Speed, float DeltaSeconds, bool& bBlocked);
+	bool RunToward(const FVector& Target, float Speed, float DeltaSeconds, bool& bBlocked, const AActor* IgnoreActor = nullptr);
 	/** Нова випадкова точка для бігу наосліп (у межах PanicLeash від свого місця). */
 	void PickPanicTarget();
 	/** Чи пройде клієнт по прямій (сфера на висоті колін по WorldStatic). */
-	bool IsPathFree(const FVector& From, const FVector& To) const;
+	bool IsPathFree(const FVector& From, const FVector& To, const AActor* IgnoreActor = nullptr) const;
 	/** Найближча вода в межах WaterSearchRadius; заповнює WaterActor і WaterStandPoint. */
 	bool FindWater();
 	/** Наступна точка шляху до колодязя (NavMesh або напряму). */
@@ -606,6 +694,11 @@ private:
 	bool bBenchFound = false;
 	bool bWallSeat = false;
 	bool bCounterSeat = false;
+	bool bTripSeat = false;
+	bool bSleepSitting = false;
+	/** До прилавка йде обличчям уперед (WalkAnim), а не задкує. */
+	bool bWalkToSeat = false;
+	float TripLedgeHeight = 0.f;
 	/** Куди дивиться, сидячи біля стіни (спиною до неї). */
 	float SeatYaw = 0.f;
 	FVector HomeLocation = FVector::ZeroVector;
@@ -640,6 +733,11 @@ private:
 	float TearAccumulator = 0.f;
 	bool bSneezed = false;
 	int32 SneezeHits = 0;
+	/** «Чайник»: пара з вух (лічильник для тестів), чи вже видихнув, чи це він зараз тримає HeatLevel. */
+	float KettleAccumulator = 0.f;
+	int32 KettleSteamPuffs = 0;
+	bool bKettleExhaled = false;
+	bool bKettleHeat = false;
 	/** Гопак: чи викинута зараз ліва / права нога (пил — коли тупає назад). */
 	bool bHopakKick[2] = {false, false};
 	/** Гопак: обидві ноги високо над землею (стрибок-розніжка) — на приземленні пил кільцем. */
@@ -650,6 +748,7 @@ private:
 	FVector RunTarget = FVector::ZeroVector;
 	FVector WaterStandPoint = FVector::ZeroVector;
 	FVector WaterCenter = FVector::ZeroVector;
+	float WaterStandRadius = 0.f;
 	TWeakObjectPtr<AActor> WaterActor;
 	/** Шлях до колодязя (точки NavMesh; без нього — одна точка) і поточна точка. */
 	TArray<FVector> WaterPath;

@@ -268,7 +268,7 @@ void UYosypDrinkEffectComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	while (EmitAccumulator >= EmitInterval)
 	{
 		EmitAccumulator -= EmitInterval;
-		if (Effect == EYosypDrinkEffect::EarSmoke)
+		if (Effect == EYosypDrinkEffect::EarSmoke && bShowStubSmoke)
 		{
 			for (const float Side : { -1.f, 1.f })
 			{

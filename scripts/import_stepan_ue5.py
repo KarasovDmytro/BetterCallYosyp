@@ -4,7 +4,7 @@ Source files (produced by Art/Characters/Stepan/bake_rig_export_fbx.py):
   Art/Characters/Stepan/SK_Stepan.fbx         mesh + UE5 Mannequin-named skeleton (root + 22 bones + cap + eye_l/eye_r), 175 cm
   Art/Characters/Stepan/T_Stepan_BaseColor.png  1024x1024 baked atlas
   Art/Characters/Stepan/SM_Stepan_Bag.glb    man-bag (barsetka), pivot at the grip, Z along the forearm (hand prop on hand_r)
-  Art/Characters/Stepan/A_Stepan_<Name>.fbx   animations (skeleton only, in place): Idle, Talk, Angry, Attack, Hit, Hopak, RedEyes (khrinivka); samohon: Woozy, SitDown, Sit, LieDown, Sleep, GetUp, Shuffle; pertsivka: Boil, FireBreath, PanicRun, Dunk, Walk; by a wall: WallSitDown, WallSit, WallLieDown, WallSleep, WallGetUp
+  Art/Characters/Stepan/A_Stepan_<Name>.fbx   animations (skeleton only, in place): Idle, Talk, Angry, Attack, Hit, Hopak, RedEyes (khrinivka); samohon: Woozy, SitDown, Sit, LieDown, Sleep, GetUp, Shuffle; pertsivka: Boil, FireBreath, PanicRun, Dunk, Walk; by a wall: WallSitDown, WallSit, WallLieDown, WallSleep, WallGetUp; tripped over a ledge: TripFall, TripSit, TripLieDown, TripSleep, TripGetUp
 
 Creates or refreshes:
   /Game/Characters/Stepan/SK_Stepan             Skeletal Mesh (+ SK_Stepan_Skeleton, SK_Stepan_PhysicsAsset)
@@ -46,7 +46,8 @@ FBX = os.path.join(src_dir, "SK_%s.fbx" % NAME)
 PNG = os.path.join(src_dir, "T_%s_BaseColor.png" % NAME)
 BAG = os.path.join(src_dir, "SM_%s_Bag.glb" % NAME)
 ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak", "RedEyes", "Woozy", "SitDown", "Sit", "LieDown", "Sleep", "GetUp", "Shuffle",
-         "Boil", "FireBreath", "PanicRun", "Dunk", "Walk", "WallSitDown", "WallSit", "WallLieDown", "WallSleep", "WallGetUp")
+         "Boil", "FireBreath", "PanicRun", "Dunk", "Walk", "WallSitDown", "WallSit", "WallLieDown", "WallSleep", "WallGetUp",
+         "TripFall", "TripSit", "TripLieDown", "TripSleep", "TripGetUp")
 ANIM_FILES = [os.path.join(src_dir, "A_%s_%s.fbx" % (NAME, a)) for a in ANIMS]
 
 

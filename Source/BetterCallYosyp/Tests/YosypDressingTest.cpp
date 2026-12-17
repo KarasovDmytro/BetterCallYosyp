@@ -1,4 +1,4 @@
-// Автотест моделей ринку, зупинки й лавки на карті (scripts/place_dressing.py): моделі стоять, кубики під ними сховані,
+// Автотест моделей ринку, зупинки, лавки й магазину пляшок на карті (scripts/place_dressing.py): моделі стоять, кубики під ними сховані,
 // але з колізією (по ній ходять і по ній дід Михайло знаходить лавку), а дід після самогону лягає на лавку-колоду.
 // Запуск: ./scripts/run-tests.sh
 
@@ -63,6 +63,7 @@ bool FYosypDressingTest::RunTest(const FString& Parameters)
 		{TEXT("Dressing_BusStop"), TEXT("SM_BusStop")},
 		{TEXT("Dressing_BusStop_Sign"), TEXT("SM_BusStopSign")},
 		{TEXT("Dressing_BusStop_Bench"), TEXT("SM_StopBench")},
+		{TEXT("Dressing_Shop_Bottles"), TEXT("SM_ShopBottles")},
 	};
 	for (const TPair<const TCHAR*, const TCHAR*>& Model : Models)
 	{
@@ -72,7 +73,8 @@ bool FYosypDressingTest::RunTest(const FString& Parameters)
 	}
 
 	// Кубики сховані, але колізія лишилась.
-	for (const TCHAR* Label : {TEXT("Market_Counter"), TEXT("District_Market_FenceNorth"), TEXT("District_BusStop_Back"), TEXT("Bench")})
+	for (const TCHAR* Label : {TEXT("Market_Counter"), TEXT("District_Market_FenceNorth"), TEXT("District_BusStop_Back"), TEXT("Bench"),
+		TEXT("Shop_Consumables_Counter"), TEXT("District_ShopConsumables_Building")})
 	{
 		const AStaticMeshActor* Actor = FindByLabel(World, Label);
 		const UStaticMeshComponent* Comp = Actor ? Actor->GetStaticMeshComponent() : nullptr;

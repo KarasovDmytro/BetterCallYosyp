@@ -2,7 +2,9 @@
 // гопак — пил з-під ніг, коли викинута чи високо піднята нога тупає вниз, і кільцем — на приземленні після стрибка
 // (ноти й вигуки — UYosypDrinkEffectComponent і GetSpeech);
 // хрінівка — білки очей червоніють (параметр EyeRed матеріалу обличчя), сльози б'ють фонтанчиками з кісток
-// eye_l/eye_r, а на SneezeTime клієнт чхає (Sneeze): бризки з носа, Йосипа в конусі відкидає й застилає йому очі сльозами.
+// eye_l/eye_r, а на SneezeTime клієнт чхає (Sneeze): бризки з носа, Йосипа в конусі відкидає й застилає йому очі сльозами;
+// медова з перцем — «чайник» (TickKettle): обличчя червоніє від шиї до маківки (HeatLevel), з вух свистить пара, потім
+// клієнт видихає хмарку.
 
 #include "Orders/YosypClient.h"
 
@@ -30,6 +32,80 @@ namespace YosypClientDrinkFx
 	const FLinearColor Spray(0.85f, 0.93f, 1.f);
 	/** Сльози й бризки падають дугою, см/с². */
 	constexpr float DropGravity = 520.f;
+	/** «Чайник»: зріст, до якого прив'язана GetCharacterScale (YosypClientFire::ReferenceHeight), см. */
+	constexpr float KettleReferenceHeight = 165.f;
+	/** Як часто з кожного вуха вилітає клубок пари, с; пара легша за повітря — злітає вгору, см/с². */
+	constexpr float SteamInterval = 0.03f;
+	constexpr float SteamLift = -90.f;
+	const FLinearColor Steam(0.93f, 0.95f, 1.f);
+	/** Червоне піднімається від шиї до маківки за стільки секунд від початку; після видиху спадає за стільки. */
+	constexpr float KettleHeatRiseStart = 0.3f;
+	constexpr float KettleHeatFadeSeconds = 1.0f;
+}
+
+void AYosypClient::TickKettle(float DeltaSeconds)
+{
+	using namespace YosypClientDrinkFx;
+	const bool bKettle = bHasCharacter && DrinkEffect->GetEffect() == EYosypDrinkEffect::EarSmoke && HasAnim(EYosypClientAnim::EarSmoke)
+		&& FirePhase == EYosypFirePhase::None;
+	if (!bKettle)
+	{
+		if (bKettleHeat)
+		{
+			bKettleHeat = false;
+			if (FirePhase == EYosypFirePhase::None)
+			{
+				HeatLevel = -1000.f;
+			}
+		}
+		KettleAccumulator = 0.f;
+		bKettleExhaled = false;
+		return;
+	}
+	const float Elapsed = DrinkEffect->GetElapsed();
+	const float Scale = GetCharacterScale();
+	const float Height = Scale * KettleReferenceHeight;
+	// «Термометр», як у перцівки: червоне піднімається від шиї до маківки, тримається, після видиху спадає.
+	bKettleHeat = true;
+	const float Rise = FMath::SmoothStep(KettleHeatRiseStart, KettleJetStart, Elapsed);
+	const float Fade = FMath::SmoothStep(KettleExhaleTime, KettleExhaleTime + KettleHeatFadeSeconds, Elapsed);
+	const float Level = Rise * (1.f - Fade);
+	HeatLevel = Level > 0.01f ? FMath::Lerp(Height * 0.8f, Height + 5.f, Level) : -1000.f;
+
+	const FVector Head = GetLocalHead();
+	if (Elapsed >= KettleJetStart && Elapsed < KettleJetEnd)
+	{
+		// Свистить, як чайник: з обох вух б'ють струмені пари вбік і вгору.
+		KettleAccumulator += DeltaSeconds;
+		int32 Bursts = 0;
+		while (KettleAccumulator >= SteamInterval && Bursts++ < 8)
+		{
+			KettleAccumulator -= SteamInterval;
+			for (const float Side : {-1.f, 1.f})
+			{
+				const FVector Ear = Head + FVector(-1.f, Side * 11.f, 11.f) * Scale;
+				DrinkEffect->SpawnPuff(Ear, FVector(FMath::FRandRange(-25.f, 25.f), Side * FMath::FRandRange(380.f, 520.f), FMath::FRandRange(40.f, 110.f)),
+					Steam, FMath::FRandRange(0.35f, 0.55f), 0.03f, 0.17f, SteamLift);
+				++KettleSteamPuffs;
+			}
+		}
+	}
+	else
+	{
+		KettleAccumulator = 0.f;
+	}
+	if (!bKettleExhaled && Elapsed >= KettleExhaleTime)
+	{
+		// «Фу-у-ух!»: велика хмарка пари з рота вперед.
+		bKettleExhaled = true;
+		const FVector Mouth = Head + FVector(13.f, 0.f, 4.f) * Scale;
+		for (int32 Index = 0; Index < 14; ++Index)
+		{
+			const FRotator Spread(FMath::FRandRange(-20.f, 10.f), FMath::FRandRange(-25.f, 25.f), 0.f);
+			DrinkEffect->SpawnPuff(Mouth, Spread.Vector() * FMath::FRandRange(140.f, 260.f), Steam, FMath::FRandRange(1.0f, 1.4f), 0.07f,
+				FMath::FRandRange(0.35f, 0.5f), SteamLift * 0.4f);
+		}
+	}
 }
 
 void AYosypClient::TickDrinkFx(float DeltaSeconds)
@@ -104,6 +180,8 @@ void AYosypClient::TickDrinkFx(float DeltaSeconds)
 			}
 		}
 	}
+
+	TickKettle(DeltaSeconds);
 
 	// Хрінівка (лише в клієнта з анімацією RedEyes — у нього є кістки очей).
 	if (!bHasCharacter || Effect != EYosypDrinkEffect::RedEyes || !HasAnim(EYosypClientAnim::RedEyes))
