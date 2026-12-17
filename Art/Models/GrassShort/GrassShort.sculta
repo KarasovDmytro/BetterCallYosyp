@@ -1,0 +1,7 @@
+# GrassShort — низенька непомітна травичка (6–11 см): широкий пласкуватий пучок тонких травинок у кольорах землі.
+# Для об'ємної трави (AYosypGrassField), що лише трохи «піднімає» текстуру біля гравця. Z-up, метри, півот по центру дна.
+def blade(i, h, lean) = cone(0.009, 0.0, h, segs=3) | scale(1, 0.35, 1) | move(0, 0, h / 2) | rot(lean, 0, 0) | rot(0, 0, 360 * rand(i, 3)) | move(0.14 * (rand(i, 1) - 0.5), 0.14 * (rand(i, 2) - 0.5), 0)
+blades_dark = [blade(i, 0.06 + 0.04 * rand(i, 4), 15 + 25 * rand(i, 5)) for i in range(9)]
+  | mat("short_dark", color=(0.36, 0.50, 0.20), roughness=0.9) | flat()
+blades_light = [blade(i + 30, 0.07 + 0.04 * rand(i, 6), 15 + 25 * rand(i, 7)) for i in range(8)]
+  | mat("short_light", color=(0.47, 0.58, 0.24), roughness=0.9) | flat()
