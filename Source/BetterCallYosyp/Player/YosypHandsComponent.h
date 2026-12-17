@@ -13,6 +13,7 @@ class UStaticMeshComponent;
  * Вибраний у хотбарі предмет видно внизу праворуч: він похитується при ходьбі й робить випад на ЛКМ.
  * Удар: камера смикається вперед, HUD малює дугу-розмах (GetSwingAlpha), а при влучанні — червоний хрестик
  * у прицілі (GetHitMarkerAlpha). Коли Йосипа б'ють, камера смикається, а HUD показує червону віньєтку (GetHurtAlpha).
+ * Чих від хрінівки застилає очі сльозами (GetTearsAlpha): камера розмита й хитається, HUD малює краплі.
  * Модель рук (арт «Hands») необов'язкова: якщо її додадуть, вона з'явиться під камерою сама.
  */
 UCLASS(ClassGroup = (Yosyp), meta = (BlueprintSpawnableComponent))
@@ -33,6 +34,12 @@ public:
 
 	/** 0..1 — наскільки видно червону віньєтку (свіжий удар або мало здоров'я). */
 	float GetHurtAlpha() const;
+
+	/** Клієнт чхнув хрінівкою в обличчя: Seconds секунд очі застилають сльози (HUD — краплі, камера — розмиття й хитання). */
+	void PlayTears(float Seconds);
+
+	/** 0..1 — наскільки сльози застилають очі. */
+	float GetTearsAlpha() const;
 
 	/** 0..1 — наскільки видно дугу-розмах удару (одразу після ЛКМ). */
 	float GetSwingAlpha() const;
@@ -90,6 +97,8 @@ private:
 	float HurtTime = -1000.f;
 	float HurtStrength = 0.f;
 	float HurtRollSign = 1.f;
+	float TearsTime = -1000.f;
+	float TearsSeconds = 0.f;
 	float BobTime = 0.f;
 	/** 0 — руки сховані під екраном, 1 — підняті. Права піднімається з предметом або в ударі, ліва — лише в ударі. */
 	float RightRaise = 0.f;

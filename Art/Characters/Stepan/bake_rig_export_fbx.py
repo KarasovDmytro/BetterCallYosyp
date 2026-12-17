@@ -485,6 +485,17 @@ bpy.context.scene.unit_settings.scale_length = 1.0 / U
 print("CM dims", tuple(round(v, 1) for v in obj.dimensions), "head bone", tuple(round(v, 1) for v in arm_data.bones["head"].head_local))
 assert abs(obj.dimensions.z - HEIGHT * U) < 2.0, "Після переходу на сантиметри висота не %.0f: %.1f" % (HEIGHT * U, obj.dimensions.z)
 
+# ------------------------------------------------------------------ 5d. маска очей у кольорі вершин (хрінівка)
+# R = 1 на всіх вершинах очей (білок, райдужка, зіниця), решта 0: матеріал обличчя в UE червонить за нею все око (EyeRed).
+_eye_mask = set(_eye_v)  # зібрано до злиття слотів матеріалів (розділ 5c бере ті самі індекси)
+for _a in list(obj.data.color_attributes):
+    obj.data.color_attributes.remove(_a)
+_ca = obj.data.color_attributes.new("EyeMask", "BYTE_COLOR", "POINT")
+for _i, _d in enumerate(_ca.data):
+    _d.color = (1.0, 0.0, 0.0, 1.0) if _i in _eye_mask else (0.0, 0.0, 0.0, 1.0)
+obj.data.color_attributes.active_color = _ca
+print("EYEMASK", len(_eye_mask), "vertices")
+
 # ------------------------------------------------------------------ 6. експорт FBX для UE5
 for o in bpy.data.objects:
     o.select_set(o in (obj, rig))
@@ -495,7 +506,7 @@ wanted = dict(
     path_mode="COPY", embed_textures=True, mesh_smooth_type="FACE",
     apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL", global_scale=1.0,
     axis_forward="-Z", axis_up="Y", primary_bone_axis="Y", secondary_bone_axis="X",
-    use_mesh_modifiers=True, use_tspace=True,
+    use_mesh_modifiers=True, use_tspace=True, colors_type="LINEAR",
 )
 props = set(bpy.ops.export_scene.fbx.get_rna_type().properties.keys())
 kwargs = {k: v for k, v in wanted.items() if k in props}

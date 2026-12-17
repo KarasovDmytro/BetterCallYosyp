@@ -59,8 +59,18 @@ enum class EYosypClientAnim : uint8
 	WallLieDown,
 	WallSleep,
 	WallGetUp,
-	/** Хрінівка: «очі на лоба» — вирячує очі, хапається за лоба (RedEyesAnim, цикл, поки триває ефект). */
+	/** Хрінівка: «очі на лоба» — вирячує очі, сльози, набирає повітря й чхає (RedEyesAnim, раз на весь ефект). */
 	RedEyes,
+	/** «Синька» на високому прилавку (CounterMinHeight…CounterMaxHeight, лише з Counter*Anim): вилазить і сідає на край,
+	 *  куняє, лягає вздовж прилавка, спить, злазить. */
+	CounterSitDown,
+	CounterSit,
+	CounterLieDown,
+	CounterSleep,
+	CounterGetUp,
+	/** Медова з перцем: «чайник» — червоніє, надуває щоки, затискає вуха, поки з них б'є пара, підстрибує й видихає
+	 *  (EarSmokeAnim, раз на весь ефект). */
+	EarSmoke,
 	Count UMETA(Hidden)
 };
 
@@ -262,6 +272,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
 	float GetEyeRedAmount() const { return EyeRedAmount; }
 
+	/** Скільки разів чих від хрінівки влучив у Йосипа (для тестів). */
+	int32 GetSneezeHits() const { return SneezeHits; }
+
+	/** Чи вже чхнув у цій хрінівці. */
+	bool HasSneezed() const { return bSneezed; }
+
+	/** Через скільки секунд від початку хрінівки чхає (SneezeTime). */
+	float GetSneezeTime() const { return SneezeTime; }
+
+	/** Медова з перцем: скільки клубків пари вже вилетіло з вух і чи видихнув хмарку (для тестів). */
+	int32 GetKettleSteamPuffs() const { return KettleSteamPuffs; }
+	bool HasKettleExhaled() const { return bKettleExhaled; }
+	float GetKettleJetStart() const { return KettleJetStart; }
+	float GetKettleExhaleTime() const { return KettleExhaleTime; }
+
+	/** «Синька»: чи вилазить на високий прилавок (а не на лавку чи під стіну). */
+	bool IsCounterSeat() const { return bCounterSeat; }
+
 	/** Скільки разів вогонь цього клієнта відкинув Йосипа (для тестів). */
 	int32 GetPlayerKnockbacks() const { return PlayerKnockbacks; }
 
@@ -332,9 +360,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0", ClampMax = "1"))
 	float WoozyBlueAmount = 0.45f;
 
-	/** Як далеко за спиною шукати лавку, см. */
+	/** Як далеко за спиною шукати лавку чи прилавок, см (Степанові до лавки на зупинці ~3 м, Ніні до прилавка ~4.6 м). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
-	float BenchSearchDistance = 250.f;
+	float BenchSearchDistance = 500.f;
 
 	/** Висота сидіння лавки над підлогою, см. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
@@ -342,6 +370,17 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
 	float BenchMaxHeight = 70.f;
+
+	/** Висота верху прилавка, на який вилазить персонаж із Counter*Anim, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float CounterMinHeight = 75.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float CounterMaxHeight = 115.f;
+
+	/** Висота прилавка в анімаціях Counter* (drunk_sleep_anims.py: COUNTER), см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float AnimCounterHeight = 100.f;
 
 	/** Швидкість, з якою задкує до лавки й вертається, см/с. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "1"))
@@ -405,9 +444,51 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Hopak", meta = (ClampMin = "1"))
 	float HopakKickDistance = 30.f;
 
-	/** Хрінівка: що каже, поки очі на лобі. */
+	/** Хрінівка: що каже, поки очі на лобі; набираючи повітря перед чихом; коли чхає. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Khrinivka")
 	FText RedEyesSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Khrinivka")
+	FText SneezeWindupSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Khrinivka")
+	FText SneezeSpeech;
+
+	/** Через скільки секунд від початку хрінівки чхає — кадр чиху в анімаціях RedEyes
+	 *  (Art/Characters/Shared/khrin_anims.py: SNEEZE_AT). Набирати повітря починає на SneezeWindupSeconds раніше. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Khrinivka", meta = (ClampMin = "0"))
+	float SneezeTime = 4.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Khrinivka", meta = (ClampMin = "0"))
+	float SneezeWindupSeconds = 1.f;
+
+	/** Чих: дальність (см) і половина кута конуса (°), у якому Йосипа відкидає й застилає очі сльозами. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Khrinivka", meta = (ClampMin = "0"))
+	float SneezeRange = 300.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Khrinivka", meta = (ClampMin = "0", ClampMax = "180"))
+	float SneezeHalfAngle = 50.f;
+
+	/** Медова з перцем («чайник», лише з EarSmokeAnim): що каже, поки закипає; поки з вух свистить пара; коли видихає. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle")
+	FText KettleHeatSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle")
+	FText KettleWhistleSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle")
+	FText KettleExhaleSpeech;
+
+	/** Коли з вух б'є пара і коли видихає хмарку, с від початку ефекту — ті самі кадри, що в анімаціях EarSmoke
+	 *  (Art/Characters/Shared/kettle_anims.py: JET_START, JET_END, EXHALE). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle", meta = (ClampMin = "0"))
+	float KettleJetStart = 1.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle", meta = (ClampMin = "0"))
+	float KettleJetEnd = 4.6f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Kettle", meta = (ClampMin = "0"))
+	float KettleExhaleTime = 4.7f;
 
 	/** Колір «самовара» (параметр HeatTint) і закіптюженого обличчя, поки голова горить. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
@@ -501,7 +582,11 @@ private:
 	bool FindWall();
 	/** Сісти на землю там, де стоїть (стопи над точкою актора, обличчям за RestYaw). */
 	void SetupGroundRest();
-	/** Анімація етапу на лавці або (bWallSeat) її варіант біля стіни. */
+	/** Хрінівка: чхнути — бризки з носа, Йосипа в конусі відкидає, а очі йому застилають сльози. */
+	void Sneeze();
+	/** Медова з перцем у клієнта з EarSmokeAnim: HeatLevel, пара з вух, хмарка з рота. */
+	void TickKettle(float DeltaSeconds);
+	/** Анімація етапу на лавці або її варіант біля стіни (bWallSeat) чи на прилавку (bCounterSeat). */
 	EYosypClientAnim SeatAnim(EYosypClientAnim BenchAnim) const;
 	void SetDrunkPhase(EYosypDrunkPhase Phase);
 	void TickDrunk(float DeltaSeconds);
@@ -552,6 +637,7 @@ private:
 	float BlueAmount = 0.f;
 	bool bBenchFound = false;
 	bool bWallSeat = false;
+	bool bCounterSeat = false;
 	/** Куди дивиться, сидячи біля стіни (спиною до неї). */
 	float SeatYaw = 0.f;
 	FVector HomeLocation = FVector::ZeroVector;
@@ -584,6 +670,13 @@ private:
 	float HeatLevel = -1000.f;
 	float EyeRedAmount = 0.f;
 	float TearAccumulator = 0.f;
+	bool bSneezed = false;
+	int32 SneezeHits = 0;
+	/** «Чайник»: пара з вух (лічильник для тестів), чи вже видихнув, чи це він зараз тримає HeatLevel. */
+	float KettleAccumulator = 0.f;
+	int32 KettleSteamPuffs = 0;
+	bool bKettleExhaled = false;
+	bool bKettleHeat = false;
 	/** Гопак: чи викинута зараз ліва / права нога (пил — коли тупає назад). */
 	bool bHopakKick[2] = {false, false};
 	/** Гопак: обидві ноги високо над землею (стрибок-розніжка) — на приземленні пил кільцем. */

@@ -43,11 +43,15 @@ public:
 	 *  й пускає частинки сам (SpawnPuff). */
 	void SetShowStubFire(bool bShow) { bShowStubFire = bShow; }
 
+	/** Сірі кульки «диму з вух» заглушки. Анімований клієнт з EarSmokeAnim пускає пару з вух сам (SpawnPuff). */
+	void SetShowStubSmoke(bool bShow) { bShowStubSmoke = bShow; }
+
 	/** Частинка-кулька в просторі актора (летить зі швидкістю, міняє розмір від Start до End за Life с).
-	 *  Рухається, лише поки грає якийсь ефект. */
-	void SpawnPuff(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float StartScale, float EndScale)
+	 *  Рухається, лише поки грає якийсь ефект. Gravity (см/с²) тягне вниз — краплі летять дугою. */
+	void SpawnPuff(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float StartScale, float EndScale,
+		float Gravity = 0.f)
 	{
-		SpawnParticle(LocalPos, LocalVelocity, Color, Life, StartScale, EndScale);
+		SpawnParticle(LocalPos, LocalVelocity, Color, Life, StartScale, EndScale).Gravity = Gravity;
 	}
 
 	/** Синя куля-«голова» самогону над заглушкою. Анімований клієнт синіє обличчям, тож кулю вимикає. */
@@ -101,6 +105,7 @@ private:
 		/** Паличка ноти (лише в нот); рухається разом із Mesh. */
 		TObjectPtr<UStaticMeshComponent> Stem;
 		FVector Velocity = FVector::ZeroVector;
+		float Gravity = 0.f;
 		float Age = 0.f;
 		float Life = 0.f;
 		float StartScale = 0.f;
@@ -124,6 +129,7 @@ private:
 	int32 HopakLandings = 0;
 	float NoteAccumulator = 0.f;
 	bool bShowStubFire = true;
+	bool bShowStubSmoke = true;
 	/** PlayUntilStopped: не зупинятися через DrinkEffectSeconds. */
 	bool bUntilStopped = false;
 	int32 Quality = 0;

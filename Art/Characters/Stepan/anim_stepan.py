@@ -11,7 +11,7 @@ A_Stepan_<Name>.fbx поруч із SK_Stepan.fbx. Усі на місці, бе�
   Attack  — удар барсеткою згори (раз);
   Hit     — отримав удар (раз): голова назад, руки розлетілися;
   Hopak   — ефект горілки з салом (цикл, 5 с): присядка з викиданням ніг, тупцювання, стрибок-розніжка (Shared/hopak_anims.py);
-  RedEyes — ефект хрінівки (цикл): «очі на лоба» — кістки eye_l/eye_r вирячуються, ліва долоня на лобі, похитується.
+  RedEyes — хрінівка (Shared/khrin_anims.py, 6 с, раз): очі на лоба (eye_l/eye_r), ліва долоня на лобі, сльози, «Апчхи!».
   Woozy, SitDown, Sit, LieDown, Sleep, GetUp, Wall* — «синька» від самогону: Shared/drunk_sleep_anims.py.
   Boil, FireBreath, PanicRun, Dunk, Walk — перцівка: Shared/fire_anims.py.
 
@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import drunk_sleep_anims as drunk  # noqa: E402  («синька» від самогону)
 import fire_anims as fire  # noqa: E402  (перцівка)
 import hopak_anims as hopak  # noqa: E402  (гопак)
+import khrin_anims as khrin  # noqa: E402  (хрінівка: очі на лоба, сльози, «Апчхи!»)
 
 FPS = 30
 
@@ -39,7 +40,6 @@ ANIMS = {
     "Attack":  dict(frames=30, loop=False),
     "Hit":     dict(frames=36, loop=False),
     "Hopak":   dict(frames=hopak.FRAMES, loop=True),
-    "RedEyes": dict(frames=60, loop=True),
 }
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -354,7 +354,8 @@ def _right_stand(p, t, fwd):
 
 DRUNK = drunk.Char(k=1.06, butt=0.085, lie_z=0.55, prop_len=BAG_LEN, right_stand=_right_stand, arm_out=0.07)
 
-POSES = dict(Idle=pose_idle, Talk=pose_talk, Angry=pose_angry, Hopak=pose_hopak, RedEyes=pose_red_eyes)
+POSES = dict(Idle=pose_idle, Talk=pose_talk, Angry=pose_angry, Hopak=pose_hopak)
+KHRIN = khrin.Char(k=1.0, stand=lambda p: pose_idle(p, 0.0), gesture=pose_red_eyes)
 ONCE = dict(Attack=pose_attack, Hit=pose_hit)
 
 
@@ -379,6 +380,7 @@ def build(rig):
         actions[name] = act
     drunk.build_into(p, DRUNK, "A_Stepan_", actions, p.key)
     fire.build_into(p, DRUNK, "A_Stepan_", actions, p.key)
+    khrin.build_into(p, KHRIN, "A_Stepan_", actions, p.key)
     # перевірка: де низ барсетки в Idle (над підлогою, вище коліна)
     p.clear()
     legs_stand(p, 0.0)
@@ -403,7 +405,8 @@ def export(rig, actions, out_dir, fbx_kwargs):
     files = []
     for name, act in actions.items():
         rig.animation_data.action = act
-        frames = (ANIMS.get(name) or drunk.ANIMS.get(name) or fire.ANIMS[name])["frames"]
+        frames = (ANIMS.get(name) or drunk.ANIMS.get(name) or drunk.COUNTER_ANIMS.get(name) or khrin.ANIMS.get(name)
+                  or fire.ANIMS[name])["frames"]
         sc.frame_start, sc.frame_end = 1, frames + 1
         path = os.path.join(out_dir, "A_Stepan_%s.fbx" % name)
         kw = dict(fbx_kwargs)

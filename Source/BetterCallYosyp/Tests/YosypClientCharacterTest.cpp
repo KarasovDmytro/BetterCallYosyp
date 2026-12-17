@@ -18,7 +18,10 @@
 #include "GameFramework/Pawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Orders/YosypClient.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Orders/YosypDrinkEffectComponent.h"
+#include "Player/YosypHandsComponent.h"
 #include "Police/YosypPolice.h"
 #include "UObject/UnrealType.h"
 #include "World/YosypTimeSubsystem.h"
@@ -69,7 +72,7 @@ bool FYosypClientCharacterTest::RunTest(const FString& Parameters)
 	const float SavedHour = Time->GetHour();
 
 	// Справжні налаштування проєкту: імпортовані персонажі клієнтів підхоплюються (дід Михайло, Колян, Степан).
-	for (const TCHAR* RealId : {TEXT("Mykhailo"), TEXT("Kolyan"), TEXT("Stepan")})
+	for (const TCHAR* RealId : {TEXT("Mykhailo"), TEXT("Kolyan"), TEXT("Stepan"), TEXT("Nina"), TEXT("Dimon")})
 	{
 		AYosypClient* Real = YosypClientCharacterTest::SpawnCharacterClient(World, Player->GetActorLocation() + FVector(0.f, 0.f, -60000.f), RealId);
 		if (TestNotNull(TEXT("Real client"), Real))
@@ -285,6 +288,85 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClientDrunkCounterTest, "BetterCallYosyp.Orders.ClientDrunkCounter",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// «Синька» на прилавку: тітка Ніна (з анімаціями Counter*) задкує до прилавка 100 см за спиною, вилазить на нього, спить і злазить;
+// дід Михайло без Counter* прилавка не бере.
+bool FYosypClientDrunkCounterTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = YosypClientCharacterTest::GetClientCharacterTestWorld();
+	APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+	UYosypTimeSubsystem* Time = World ? UYosypTimeSubsystem::Get(World) : nullptr;
+	if (!TestNotNull(TEXT("Game world"), World) || !TestNotNull(TEXT("Player pawn"), Player) || !TestNotNull(TEXT("Time"), Time))
+	{
+		return false;
+	}
+	const float SavedHour = Time->GetHour();
+	// Далеко внизу: клієнт дивиться по +X, прилавок 90 см углиб, 280 см уздовж, 100 см заввишки; передній край — 300 см позаду.
+	const FVector Home = Player->GetActorLocation() + FVector(0.f, 0.f, -60000.f);
+	AStaticMeshActor* Counter = World->SpawnActor<AStaticMeshActor>(Home + FVector(-345.f, 0.f, 50.f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("Counter"), Counter))
+	{
+		return false;
+	}
+	Counter->SetMobility(EComponentMobility::Movable);
+	Counter->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Counter->SetActorScale3D(FVector(0.9f, 2.8f, 1.f));
+	Counter->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Counter->GetStaticMeshComponent()->SetCollisionResponseToAllChannels(ECR_Block);
+
+	Time->SetHour(8.f);
+	AYosypClient* Grandpa = YosypClientCharacterTest::SpawnCharacterClient(World, Home, TEXT("Mykhailo"));
+	if (Grandpa && Grandpa->HasCharacter() && TestTrue(TEXT("Mykhailo gets drunk"), Grandpa->StartDrunkSequence()))
+	{
+		TestFalse(TEXT("Mykhailo does not climb counters"), Grandpa->HasBench() || Grandpa->IsCounterSeat());
+		Grandpa->StopDrunkSequence();
+	}
+	if (Grandpa)
+	{
+		Grandpa->Destroy();
+	}
+
+	Time->SetHour(13.f);
+	AYosypClient* Client = YosypClientCharacterTest::SpawnCharacterClient(World, Home, TEXT("Nina"));
+	if (!TestNotNull(TEXT("Client"), Client) || !Client->HasCharacter())
+	{
+		AddWarning(TEXT("Nina is not imported: drunk counter sequence skipped"));
+	}
+	else if (TestTrue(TEXT("Samohon starts the sequence"), Client->StartDrunkSequence()))
+	{
+		auto RunUntil = [Client](EYosypDrunkPhase Phase, float MaxSeconds)
+		{
+			for (float Elapsed = 0.f; Elapsed < MaxSeconds && Client->GetDrunkPhase() != Phase; Elapsed += 0.1f)
+			{
+				Client->Tick(0.1f);
+			}
+			return Client->GetDrunkPhase() == Phase;
+		};
+		TestTrue(TEXT("Counter found behind"), Client->HasBench() && Client->IsCounterSeat());
+		const FVector Sit = Client->GetBenchSitPoint();
+		TestTrue(TEXT("Sits over the counter edge"), FMath::Abs(Sit.X - (Home.X - 322.f)) <= 15.f);
+		TestTrue(TEXT("Backs up to the counter"), RunUntil(EYosypDrunkPhase::SitDown, 25.f));
+		TestEqual(TEXT("Climbs onto the counter"), Client->GetCurrentAnim(), EYosypClientAnim::CounterSitDown);
+		TestTrue(TEXT("Sits on the counter"), RunUntil(EYosypDrunkPhase::Sit, 5.f) && Client->GetCurrentAnim() == EYosypClientAnim::CounterSit);
+		Client->Tick(2.f);
+		const FLinearColor Tint = Client->GetFaceTint();
+		TestTrue(TEXT("Blue on the counter"), Tint.B > Tint.R + 0.6f);
+		TestTrue(TEXT("Sleeps on the counter"), RunUntil(EYosypDrunkPhase::Sleep, 30.f) && Client->GetCurrentAnim() == EYosypClientAnim::CounterSleep);
+		TestTrue(TEXT("Climbs down"), RunUntil(EYosypDrunkPhase::GetUp, 400.f) && Client->GetCurrentAnim() == EYosypClientAnim::CounterGetUp);
+		TestTrue(TEXT("Walks back"), RunUntil(EYosypDrunkPhase::None, 30.f));
+		TestTrue(TEXT("Back on her spot"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
+	}
+	if (Client)
+	{
+		Client->Destroy();
+	}
+	Counter->Destroy();
+	Time->SetHour(SavedHour);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClientGroundRestTest, "BetterCallYosyp.Orders.ClientGroundRest",
 	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
 
@@ -364,6 +446,36 @@ bool FYosypClientMapSpotsTest::RunTest(const FString& Parameters)
 	}
 	const float SavedHour = Time->GetHour();
 	struct FCase { const TCHAR* Id; float Hour; };
+	// Степан лягає на лавку в зупинці за спиною (~3 м), Ніна вилазить на прилавок ятки за спиною (~4.6 м).
+	for (const FCase& Case : { FCase{ TEXT("Stepan"), 19.f }, FCase{ TEXT("Nina"), 13.f } })
+	{
+		AYosypClient* Client = nullptr;
+		for (TActorIterator<AYosypClient> It(World); It; ++It)
+		{
+			if (It->GetClientId() == Case.Id)
+			{
+				Client = *It;
+			}
+		}
+		if (!Client || !Client->HasCharacter())
+		{
+			AddWarning(FString::Printf(TEXT("Client %s with a character is not on the map: skipped"), Case.Id));
+			continue;
+		}
+		Time->SetHour(Case.Hour);
+		Client->Tick(0.1f);
+		if (!TestTrue(FString::Printf(TEXT("%s is present"), Case.Id), Client->IsPresent())
+			|| !TestTrue(FString::Printf(TEXT("%s gets drunk"), Case.Id), Client->StartDrunkSequence()))
+		{
+			continue;
+		}
+		const bool bNina = FCString::Strcmp(Case.Id, TEXT("Nina")) == 0;
+		const float Distance = FVector::Dist2D(Client->GetBenchSitPoint(), Client->GetActorLocation());
+		TestTrue(FString::Printf(TEXT("%s finds a place to sleep behind"), Case.Id), Client->HasBench() && !Client->IsSittingByWall());
+		TestEqual(FString::Printf(TEXT("%s: bench or counter"), Case.Id), Client->IsCounterSeat(), bNina);
+		TestTrue(FString::Printf(TEXT("%s: the spot is 2.5-5 m behind (%.0f cm)"), Case.Id, Distance), Distance > 250.f && Distance < 500.f);
+		Client->StopDrunkSequence();
+	}
 	for (const FCase& Case : { FCase{ TEXT("Mykhailo"), 8.f }, FCase{ TEXT("Kolyan"), 19.f } })
 	{
 		AYosypClient* Client = nullptr;
@@ -591,31 +703,115 @@ bool FYosypClientDrinkFxTest::RunTest(const FString& Parameters)
 		Dancer->Destroy();
 	}
 
-	// Степан і хрінівка.
-	AYosypClient* Stepan = YosypClientCharacterTest::SpawnCharacterClient(World, Base + FVector(800.f, 0.f, 0.f), TEXT("Stepan"));
-	if (TestNotNull(TEXT("Stepan"), Stepan) && Stepan->HasCharacter())
+	// Хрінівка в клієнтів з кістками очей: очі на лоба, сльози, «а-а-а…» і «Апчхи!».
+	float Offset = 800.f;
+	for (const TCHAR* EyesId : {TEXT("Stepan"), TEXT("Nina"), TEXT("Mykhailo"), TEXT("Kolyan"), TEXT("Dimon")})
 	{
-		USkeletalMeshComponent* Body = Stepan->FindComponentByClass<USkeletalMeshComponent>();
-		TestTrue(TEXT("Stepan has eye bones"), Body && Body->GetBoneIndex(TEXT("eye_l")) != INDEX_NONE && Body->GetBoneIndex(TEXT("eye_r")) != INDEX_NONE);
-		Stepan->GetDrinkEffect()->Play(EYosypDrinkEffect::RedEyes, 0);
-		TickBoth(Stepan, 0.1f);
-		TestEqual(TEXT("Khrinivka: eyes pop out"), Stepan->GetCurrentAnim(), EYosypClientAnim::RedEyes);
-		TestFalse(TEXT("Khrinivka: says it"), Stepan->GetSpeech().IsEmpty());
-		TickBoth(Stepan, 0.6f);
-		TestEqual(TEXT("Eye whites fully red"), Stepan->GetEyeRedAmount(), 1.f);
-		TestTrue(TEXT("Tears run"), Stepan->GetDrinkEffect()->GetVisibleParticles() > 0);
-		TickBoth(Stepan, Stepan->GetDrinkEffect()->GetDuration());
-		TestFalse(TEXT("Effect over"), Stepan->GetDrinkEffect()->IsPlaying());
-		TestEqual(TEXT("Eyes back to normal"), Stepan->GetEyeRedAmount(), 0.f);
-		TestEqual(TEXT("Back to idle"), Stepan->GetCurrentAnim(), EYosypClientAnim::Idle);
+		AYosypClient* Drinker = YosypClientCharacterTest::SpawnCharacterClient(World, Base + FVector(Offset, 0.f, 0.f), EyesId);
+		Offset += 300.f;
+		if (TestNotNull(EyesId, Drinker) && Drinker->HasCharacter())
+		{
+			USkeletalMeshComponent* Body = Drinker->FindComponentByClass<USkeletalMeshComponent>();
+			TestTrue(FString::Printf(TEXT("%s has eye bones"), EyesId), Body && Body->GetBoneIndex(TEXT("eye_l")) != INDEX_NONE && Body->GetBoneIndex(TEXT("eye_r")) != INDEX_NONE);
+			// маска очей (червоне все око на EyeRed) — у кольорі вершин
+			TestTrue(FString::Printf(TEXT("%s has the eye mask in vertex colors"), EyesId), Body && Body->GetSkeletalMeshAsset() && Body->GetSkeletalMeshAsset()->GetHasVertexColors());
+			Drinker->GetDrinkEffect()->Play(EYosypDrinkEffect::RedEyes, 0);
+			TickBoth(Drinker, 0.1f);
+			TestEqual(FString::Printf(TEXT("%s: eyes pop out"), EyesId), Drinker->GetCurrentAnim(), EYosypClientAnim::RedEyes);
+			TestFalse(FString::Printf(TEXT("%s: says it"), EyesId), Drinker->GetSpeech().IsEmpty());
+			TickBoth(Drinker, 0.6f);
+			TestEqual(FString::Printf(TEXT("%s: eye whites fully red"), EyesId), Drinker->GetEyeRedAmount(), 1.f);
+			TestTrue(FString::Printf(TEXT("%s: tears run"), EyesId), Drinker->GetDrinkEffect()->GetVisibleParticles() > 0);
+			const FString PopLine = Drinker->GetSpeech().ToString();
+			TickBoth(Drinker, Drinker->GetSneezeTime() - 0.5f - 0.7f);
+			const FString WindupLine = Drinker->GetSpeech().ToString();
+			TestTrue(FString::Printf(TEXT("%s: takes a breath before sneezing"), EyesId), WindupLine != PopLine && !Drinker->HasSneezed());
+			TickBoth(Drinker, 0.7f);
+			TestTrue(FString::Printf(TEXT("%s: sneezes"), EyesId), Drinker->HasSneezed() && Drinker->GetSpeech().ToString() != WindupLine);
+			TestEqual(FString::Printf(TEXT("%s: nobody in front"), EyesId), Drinker->GetSneezeHits(), 0);
+			TickBoth(Drinker, Drinker->GetDrinkEffect()->GetDuration());
+			TestFalse(FString::Printf(TEXT("%s: effect over"), EyesId), Drinker->GetDrinkEffect()->IsPlaying());
+			TestEqual(FString::Printf(TEXT("%s: eyes back to normal"), EyesId), Drinker->GetEyeRedAmount(), 0.f);
+			TestEqual(FString::Printf(TEXT("%s: back to idle"), EyesId), Drinker->GetCurrentAnim(), EYosypClientAnim::Idle);
+		}
+		else
+		{
+			AddWarning(FString::Printf(TEXT("%s is not imported: khrinivka skipped"), EyesId));
+		}
+		if (Drinker)
+		{
+			Drinker->Destroy();
+		}
+	}
+
+	// Медова з перцем у Дімона: «чайник» — червоніє (HeatLevel), з вух б'є пара, свистить, видихає хмарку, без сірих куль.
+	AYosypClient* Kettle = YosypClientCharacterTest::SpawnCharacterClient(World, Base + FVector(Offset, 0.f, 0.f), TEXT("Dimon"));
+	if (TestNotNull(TEXT("Dimon"), Kettle) && Kettle->HasCharacter())
+	{
+		Kettle->GetDrinkEffect()->Play(EYosypDrinkEffect::EarSmoke, 0);
+		TickBoth(Kettle, 0.1f);
+		TestEqual(TEXT("Kettle animation"), Kettle->GetCurrentAnim(), EYosypClientAnim::EarSmoke);
+		const FString HeatLine = Kettle->GetSpeech().ToString();
+		TestFalse(TEXT("Kettle: says it burns"), HeatLine.IsEmpty());
+		TestEqual(TEXT("Kettle: no stub smoke yet"), Kettle->GetDrinkEffect()->GetVisibleParticles(), 0);
+		const USkeletalMeshComponent* KettleBody = Kettle->FindComponentByClass<USkeletalMeshComponent>();
+		const float Height = KettleBody && KettleBody->GetSkeletalMeshAsset() ? KettleBody->GetSkeletalMeshAsset()->GetImportedBounds().BoxExtent.Z * 2.f : 178.f;
+		TickBoth(Kettle, Kettle->GetKettleJetStart() + 0.4f);
+		TestTrue(TEXT("Kettle: face red up to the crown"), Kettle->GetHeatLevel() > Height);
+		TestTrue(TEXT("Kettle: steam from the ears"), Kettle->GetKettleSteamPuffs() > 20 && Kettle->GetDrinkEffect()->GetVisibleParticles() > 10);
+		TestNotEqual(TEXT("Kettle: whistles"), Kettle->GetSpeech().ToString(), HeatLine);
+		TestFalse(TEXT("Kettle: not exhaled yet"), Kettle->HasKettleExhaled());
+		TickBoth(Kettle, Kettle->GetKettleExhaleTime() - Kettle->GetKettleJetStart());
+		TestTrue(TEXT("Kettle: exhales a cloud"), Kettle->HasKettleExhaled());
+		TickBoth(Kettle, Kettle->GetDrinkEffect()->GetDuration());
+		TestFalse(TEXT("Kettle: effect over"), Kettle->GetDrinkEffect()->IsPlaying());
+		TestTrue(TEXT("Kettle: face normal again"), Kettle->GetHeatLevel() < 0.f);
+		TestEqual(TEXT("Kettle: back to idle"), Kettle->GetCurrentAnim(), EYosypClientAnim::Idle);
 	}
 	else
 	{
-		AddWarning(TEXT("Stepan is not imported: khrinivka skipped"));
+		AddWarning(TEXT("Dimon is not imported: kettle skipped"));
 	}
-	if (Stepan)
+	if (Kettle)
 	{
-		Stepan->Destroy();
+		Kettle->Destroy();
+	}
+
+	// Чих у Йосипа: Степан за 1.5 м перед гравцем дивиться на нього — Йосипа відкидає, очі застилають сльози.
+	ACharacter* PlayerCharacter = Cast<ACharacter>(Player);
+	UYosypHandsComponent* Hands = Player->FindComponentByClass<UYosypHandsComponent>();
+	const FVector PlayerHome = Player->GetActorLocation();
+	const float HalfHeight = PlayerCharacter ? PlayerCharacter->GetSimpleCollisionHalfHeight() : 90.f;
+	AYosypClient* Sneezer = YosypClientCharacterTest::SpawnCharacterClient(World, PlayerHome - FVector(150.f, 0.f, HalfHeight), TEXT("Stepan"));
+	if (TestNotNull(TEXT("Sneezer"), Sneezer) && Sneezer->HasCharacter() && TestNotNull(TEXT("Hands"), Hands))
+	{
+		Sneezer->GetDrinkEffect()->Play(EYosypDrinkEffect::RedEyes, 0);
+		TickBoth(Sneezer, Sneezer->GetSneezeTime() + 0.1f);
+		TestEqual(TEXT("Sneeze hits Yosyp"), Sneezer->GetSneezeHits(), 1);
+		Hands->TickComponent(0.2f, LEVELTICK_All, nullptr);
+		TestTrue(TEXT("Yosyp's eyes fill with tears"), Hands->GetTearsAlpha() > 0.5f);
+		const bool bLaunched = PlayerCharacter
+			&& (PlayerCharacter->GetCharacterMovement()->PendingLaunchVelocity.X > 100.f || PlayerCharacter->GetVelocity().X > 100.f);
+		TestTrue(TEXT("Yosyp is knocked back"), bLaunched);
+	}
+	else
+	{
+		AddWarning(TEXT("Stepan is not imported: sneeze at Yosyp skipped"));
+	}
+	if (Sneezer)
+	{
+		Sneezer->Destroy();
+	}
+	if (PlayerCharacter)
+	{
+		PlayerCharacter->GetCharacterMovement()->StopMovementImmediately();
+		PlayerCharacter->GetCharacterMovement()->PendingLaunchVelocity = FVector::ZeroVector;
+	}
+	Player->SetActorLocation(PlayerHome);
+	if (Hands)
+	{
+		Hands->PlayTears(0.5f);
+		Hands->TickComponent(1.f, LEVELTICK_All, nullptr);
 	}
 	return true;
 }

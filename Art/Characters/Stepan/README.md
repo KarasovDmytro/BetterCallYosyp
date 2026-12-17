@@ -62,20 +62,24 @@ npx -y sculta-3d eval --strict --scene --out SM_Stepan_Bag.glb < Stepan_Bag.scul
 | `A_Stepan_Attack` | 30, раз | удар барсеткою згори |
 | `A_Stepan_Hit` | 36, раз | отримав удар: голова назад, руки розлетілися |
 | `A_Stepan_Hopak` | 150, цикл | горілка з салом (`Shared/hopak_anims.py`): присядка з викиданням ніг і розкинутими руками, тупцювання з барсеткою над головою, розгін і стрибок-розніжка, приземлення в присядку |
-| `A_Stepan_RedEyes` | 60, цикл | хрінівка: очі вирячені й пульсують (масштаб кісток `eye_*`), ліва долоня на лобі, голова відкинута, похитується |
+| `A_Stepan_RedEyes` | 180, раз (6 с) | хрінівка (`Shared/khrin_anims.py`): очі вискакують і пульсують (масштаб кісток `eye_*`), ліва долоня на лобі; на 3.6 с набирає повітря («а-а-а…»), на 4.6 с — «Апчхи!»: голова смикається вперед, кашкет злітає |
 | `A_Stepan_Woozy/SitDown/Sit/LieDown/Sleep/GetUp/Shuffle` | — | «синька» від самогону на лавці (`Shared/drunk_sleep_anims.py`) |
 | `A_Stepan_WallSitDown/WallSit/WallLieDown/WallSleep/WallGetUp` | — | «синька» біля стіни, якщо лавки немає |
+
+На карті за спиною Степана (~3 м) — зупинка з лавкою: після самогону він задкує туди й спить на лавці (пошук лавки — до 500 см позаду).
 | `A_Stepan_Boil/FireBreath/PanicRun/Dunk/Walk` | — | перцівка (`Shared/fire_anims.py`); кістка `cap` для кашкета, слот `M_Stepan_Hair` для вусів |
 
 ## У грі
 - **Імпорт:** `scripts/import_stepan_ue5.py`. Редактор має бути закритий: запускай через `UnrealEditor-Cmd -run=pythonscript`, без `-AllowCommandletRendering`, бо з ним комендлет компілює всі шейдери рушія. Інший варіант — Tools → Execute Python Script у відкритому редакторі.
-- **Матеріал обличчя:** окрім `FaceTint`, `HeatLevel` і `HeatTint`, має параметр `EyeRed` (0…1). Білки (світлі безбарвні пікселі атласу) змішуються з червоним.
+- **Матеріал обличчя:** окрім `FaceTint`, `HeatLevel` і `HeatTint`, має параметр `EyeRed` (0…1). Усе око (білок, райдужка, зіниця) червоніє: маска — червоний канал кольору вершин, який `bake_rig_export_fbx.py` (розділ 5d) ставить у 1 на вершинах очей; імпорт бере колір вершин (`VertexColorImportOption.REPLACE`).
 - **Підключення:** рядок `+Characters=(Key="Client.Stepan",…)` у `Config/DefaultGame.ini`, з `RedEyesAnim`. Карту чіпати не треба: кожен `YosypClient` з `ClientId = Stepan` стає Степаном.
-- **Хрінівка:** `AYosypClient` грає `RedEyes`, поки триває ефект (`DrinkEffectSeconds`). При цьому:
+- **Хрінівка:** `AYosypClient` грає `RedEyes` один раз, поки триває ефект (`DrinkEffectSeconds`). При цьому:
   - `EyeRed` за пів секунди доходить до 1, а наприкінці спадає;
-  - з кісток очей течуть сльози;
-  - над головою — «Ох… аж очі на лоба полізли!»;
+  - сльози б'ють двома фонтанчиками, а перед чихом лише капають;
+  - над головою — «Ох… аж очі на лоба полізли!», потім «А… а-а… а-а-а…» і «А-А-АПЧХИ-И-И!» (`SneezeTime`);
+  - чих (`AYosypClient::Sneeze`) — бризки з носа; якщо Йосип попереду ближче за `SneezeRange` у конусі `SneezeHalfAngle`, його відкидає (`KhrinivkaKnockback`) і на `KhrinivkaTearsSeconds` очі застилають сльози (`UYosypHandsComponent::PlayTears`: розмиття камери, краплі на HUD);
   - червоні кулі-заглушки не показуються.
 - **Автотести:**
   - `BetterCallYosyp.Orders.ClientCharacter` перевіряє, що Степан підхоплюється.
-  - `BetterCallYosyp.Orders.ClientDrinkFx` перевіряє кістки очей, `RedEyes`, `EyeRed`, сльози, а також ефекти гопака.
+  - `BetterCallYosyp.Orders.ClientDrinkFx` перевіряє кістки очей, маску в кольорі вершин, `RedEyes`, `EyeRed`, сльози, чих і влучання чихом у Йосипа, а також ефекти гопака.
+  - `BetterCallYosyp.Orders.ClientMapSpots` перевіряє, що на справжній карті Степан знаходить лавку зупинки.

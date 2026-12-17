@@ -110,6 +110,7 @@ UYosypDrinkEffectComponent::FParticle& UYosypDrinkEffectComponent::SpawnParticle
 		}
 	}
 	Free->Velocity = LocalVelocity;
+	Free->Gravity = 0.f;
 	Free->Age = 0.f;
 	Free->Life = Life;
 	Free->StartScale = StartScale;
@@ -267,7 +268,7 @@ void UYosypDrinkEffectComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	while (EmitAccumulator >= EmitInterval)
 	{
 		EmitAccumulator -= EmitInterval;
-		if (Effect == EYosypDrinkEffect::EarSmoke)
+		if (Effect == EYosypDrinkEffect::EarSmoke && bShowStubSmoke)
 		{
 			for (const float Side : { -1.f, 1.f })
 			{
@@ -326,6 +327,7 @@ void UYosypDrinkEffectComponent::TickComponent(float DeltaTime, ELevelTick TickT
 			continue;
 		}
 		const float Alpha = Particle.Age / Particle.Life;
+		Particle.Velocity.Z -= Particle.Gravity * DeltaTime;
 		Particle.Mesh->SetRelativeLocation(Particle.Mesh->GetRelativeLocation() + Particle.Velocity * DeltaTime);
 		const float Size = FMath::Lerp(Particle.StartScale, Particle.EndScale, Alpha);
 		if (Particle.Stem)
