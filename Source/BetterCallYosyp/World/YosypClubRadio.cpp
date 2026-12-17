@@ -44,6 +44,7 @@ void AYosypClubRadio::BeginPlay()
 	SilenceReplacedAmbient();
 	LoadPlaylist();
 	const UYosypAudioSettings* Settings = GetDefault<UYosypAudioSettings>();
+	Audio->SoundClassOverride = UYosypAudioSettings::GetSoundClass(EYosypVolumeChannel::Music);
 	if (!bSettingsFromAmbient)
 	{
 		Audio->SetVolumeMultiplier(Settings->ClubRadioVolume);

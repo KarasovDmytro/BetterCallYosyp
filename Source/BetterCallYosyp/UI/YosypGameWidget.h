@@ -10,6 +10,7 @@ class UButton;
 class UCanvasPanel;
 class UHorizontalBox;
 class UProgressBar;
+class USlider;
 class UTextBlock;
 class UUniformGridPanel;
 class UVerticalBox;
@@ -51,6 +52,9 @@ public:
 	bool IsSummaryShown() const;
 	FText GetPhoneTitle() const;
 
+	/** Для тестів: повзунки налаштувань у меню паузи — музика, звуки, фон, чутливість миші (nullptr поза діапазоном). */
+	USlider* GetSettingsSlider(int32 Index) const;
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -65,6 +69,12 @@ private:
 	void BuildInventory();
 	void BuildBargain();
 	void BuildPause();
+	/** Картка «Налаштування» поруч із меню паузи: гучність музики, звуків і фону, чутливість миші. */
+	UBorder* BuildSettingsCard();
+	/** Повзунок налаштування з підписом і значенням; OutValue — текст значення праворуч. */
+	USlider* AddSettingsSlider(UVerticalBox* Column, const FText& Label, float Min, float Max, float Step, TObjectPtr<UTextBlock>& OutValue);
+	/** Підтягнути повзунки до збережених налаштувань. */
+	void SyncSettingsSliders();
 	void BuildSummary();
 	void BuildPrologue();
 	void BuildToasts();
@@ -104,6 +114,12 @@ private:
 	UFUNCTION() void OnPauseQuit();
 	UFUNCTION() void OnPauseSkipPrologue();
 	UFUNCTION() void OnSummaryContinue();
+	UFUNCTION() void OnMusicVolumeChanged(float Value);
+	UFUNCTION() void OnSfxVolumeChanged(float Value);
+	UFUNCTION() void OnAmbienceVolumeChanged(float Value);
+	UFUNCTION() void OnMouseSensitivityChanged(float Value);
+	/** Повзунок відпущено — записати налаштування на диск. */
+	UFUNCTION() void OnSettingsSliderReleased();
 
 	UPROPERTY() TObjectPtr<UCanvasPanel> RootCanvas;
 
@@ -155,6 +171,16 @@ private:
 	UPROPERTY() TObjectPtr<UButton> PauseLoadButton;
 	UPROPERTY() TObjectPtr<UTextBlock> PauseNewGameLabel;
 	UPROPERTY() TObjectPtr<UButton> PauseSkipButton;
+	UPROPERTY() TObjectPtr<USlider> MusicSlider;
+	UPROPERTY() TObjectPtr<USlider> SfxSlider;
+	UPROPERTY() TObjectPtr<USlider> AmbienceSlider;
+	UPROPERTY() TObjectPtr<USlider> MouseSlider;
+	UPROPERTY() TObjectPtr<UTextBlock> MusicValue;
+	UPROPERTY() TObjectPtr<UTextBlock> SfxValue;
+	UPROPERTY() TObjectPtr<UTextBlock> AmbienceValue;
+	UPROPERTY() TObjectPtr<UTextBlock> MouseValue;
+	/** Пауза була відкрита минулого оновлення: на відкритті повзунки синхронізуються, на закритті налаштування зберігаються. */
+	bool bPauseWasShown = false;
 
 	// Підсумок дня
 	UPROPERTY() TObjectPtr<UBorder> SummaryOverlay;

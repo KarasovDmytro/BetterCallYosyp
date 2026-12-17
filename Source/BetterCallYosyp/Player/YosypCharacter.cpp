@@ -2,6 +2,7 @@
 
 #include "BetterCallYosyp.h"
 #include "Camera/CameraComponent.h"
+#include "Core/YosypUserSettings.h"
 #include "Player/YosypCombatFeedbackSubsystem.h"
 #include "Player/YosypHandsComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -247,8 +248,10 @@ void AYosypCharacter::Move(const FInputActionValue& Value)
 void AYosypCharacter::Look(const FInputActionValue& Value)
 {
 	const FVector2D Axis = Value.Get<FVector2D>();
-	AddControllerYawInput(Axis.X * LookSensitivity);
-	AddControllerPitchInput(-Axis.Y * LookSensitivity);
+	// LookSensitivity — базова (дизайнер), множник — з налаштувань гравця (меню паузи).
+	const float Sensitivity = LookSensitivity * UYosypUserSettings::GetMouseSensitivity();
+	AddControllerYawInput(Axis.X * Sensitivity);
+	AddControllerPitchInput(-Axis.Y * Sensitivity);
 }
 
 void AYosypCharacter::StartSprint()

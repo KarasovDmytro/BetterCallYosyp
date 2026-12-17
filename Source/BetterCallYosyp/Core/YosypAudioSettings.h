@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/YosypUserSettings.h"
 #include "Engine/DeveloperSettings.h"
 #include "YosypAudioSettings.generated.h"
 
@@ -8,6 +9,8 @@ class AActor;
 class UAudioComponent;
 class USoundAttenuation;
 class USoundBase;
+class USoundClass;
+class USoundMix;
 
 /** Запис звуку в налаштуваннях гри: ассет, гучність, розкид висоти та затухання. */
 USTRUCT(BlueprintType)
@@ -82,6 +85,25 @@ public:
 	/** Затухання радіо, якщо на карті немає звуку, який воно замінює. */
 	UPROPERTY(EditAnywhere, Config, Category = "Audio|Club Radio")
 	TSoftObjectPtr<USoundAttenuation> ClubRadioAttenuation;
+
+	/** Класи звуку каналів гучності (UYosypVolumeSubsystem, повзунки в меню паузи). Створює scripts/import_audio.py. */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
+	TSoftObjectPtr<USoundClass> MusicSoundClass;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
+	TSoftObjectPtr<USoundClass> SfxSoundClass;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
+	TSoftObjectPtr<USoundClass> AmbienceSoundClass;
+
+	/** Мікс, у якому гучність каналу перевизначає його клас. */
+	UPROPERTY(EditAnywhere, Config, Category = "Audio|Volume")
+	TSoftObjectPtr<USoundMix> VolumeMix;
+
+	/** Клас звуку каналу (nullptr, якщо не налаштовано чи не імпортовано). */
+	static USoundClass* GetSoundClass(EYosypVolumeChannel InChannel);
+
+	static USoundMix* GetVolumeMix();
 
 	/** Завантажити ассет звуку (nullptr, якщо шлях порожній чи пакет ще не імпортовано). */
 	static USoundBase* LoadSound(const TSoftObjectPtr<USoundBase>& InSound);

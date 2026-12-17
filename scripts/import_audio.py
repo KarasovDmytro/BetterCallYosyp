@@ -103,9 +103,33 @@ def create_attenuations():
     return created
 
 
+MIX_PATH = "/Game/Audio/Mix"
+SOUND_CLASSES = ("SC_YosypMusic", "SC_YosypSfx", "SC_YosypAmbience")
+VOLUME_MIX = "SM_YosypVolume"
+
+
+def create_sound_classes():
+    """Classes of the volume channels (music / sounds / ambience) and the mix the pause-menu sliders drive.
+
+    The game sets each sound's class on its audio component (UYosypVolumeSubsystem), so the sound waves stay untouched.
+    """
+    created = 0
+    for name, cls, factory in [(n, unreal.SoundClass, unreal.SoundClassFactory) for n in SOUND_CLASSES] + [
+            (VOLUME_MIX, unreal.SoundMix, unreal.SoundMixFactory)]:
+        path = "%s/%s" % (MIX_PATH, name)
+        if assets.does_asset_exist(path):
+            continue
+        if not asset_tools.create_asset(name, MIX_PATH, cls, factory()):
+            fail("cannot create " + path)
+        assets.save_asset(path, only_if_is_dirty=False)
+        created += 1
+    return created
+
+
 def main():
     imported, loops = import_wavs()
     attens = create_attenuations()
+    create_sound_classes()
     unreal.log("import_audio: imported=%d loops=%d attenuations=%d" % (imported, loops, attens))
 
 
