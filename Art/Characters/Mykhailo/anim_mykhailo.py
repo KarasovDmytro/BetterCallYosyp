@@ -9,7 +9,7 @@ A_Mykhailo_<Name>.fbx поруч із SK_Mykhailo.fbx. Усі на місці, �
   Angry  — агресія (цикл): погрожує піднятим ціпком, ліва рука в боки, голова вперед;
   Attack — удар ціпком згори (раз), починається й закінчується позою Angry;
   Hit    — отримав удар від Йосипа (раз): голова назад, похитнувся, знову Angry;
-  Hopak  — ефект горілки з салом (цикл): присядка з викиданням ніг, ціпок над головою.
+  Hopak  — ефект горілки з салом (цикл, 5 с): присядка з викиданням ніг, тупцювання, стрибок-розніжка (Shared/hopak_anims.py).
   Woozy, SitDown, Sit, LieDown, Sleep, GetUp — «синька» від самогону: Shared/drunk_sleep_anims.py.
 
 Руки й ноги ставляться через aim()/leg_ik(): кістка повертається так, щоб її кінець дивився на точку (метри, простір
@@ -25,6 +25,7 @@ from mathutils import Quaternion, Vector
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Shared"))
 import drunk_sleep_anims as drunk  # noqa: E402  (Woozy, SitDown, Sit, LieDown, Sleep, GetUp — «синька» від самогону)
 import fire_anims as fire  # noqa: E402  (Boil, FireBreath, PanicRun, Dunk, Walk — перцівка)
+import hopak_anims as hopak  # noqa: E402  (гопак)
 
 FPS = 30
 
@@ -34,7 +35,7 @@ ANIMS = {
     "Angry":  dict(frames=48, loop=True),
     "Attack": dict(frames=30, loop=False),
     "Hit":    dict(frames=36, loop=False),
-    "Hopak":  dict(frames=32, loop=True),
+    "Hopak":  dict(frames=hopak.FRAMES, loop=True),
 }
 
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
@@ -297,27 +298,7 @@ def pose_hit(p, frame):
 
 
 def pose_hopak(p, t):
-    """Присядка: таз низько, ноги по черзі викидаються вперед (носок угору), ціпок над головою, ліва рука в боки."""
-    a = 2 * math.pi * t
-    kl = max(0.0, math.sin(a)) ** 0.8
-    kr = max(0.0, -math.sin(a)) ** 0.8
-    drop = 0.20 + 0.025 * math.cos(2 * a)
-    p.move("pelvis", (0, 0, -drop))
-    p.rot("spine_01", [(X, -4.0), (Z, 7.0 * math.sin(a))])
-    p.rot("spine_02", [(X, -2.0)])
-    p.rot("neck_01", [(X, 2.0)])
-    p.rot("head", [(X, -4.0 + 5.0 * math.sin(2 * a)), (Z, -6.0 * math.sin(a))])
-    for sd, s, k in (("l", 1, kl), ("r", -1, kr)):
-        squat = Vector((s * 0.150, -0.050, 0.085))
-        kick = Vector((s * 0.140, -0.540, 0.300))
-        ankle = squat.lerp(kick, k)
-        toe_flat = ankle + Vector((0, -0.105, -0.050))
-        toe_up = ankle + Vector((0, -0.100, 0.060))
-        p.leg_ik(sd, ankle, (s * 0.5, -1.0, 0.2), toe_flat.lerp(toe_up, k))
-    sway = math.sin(2 * a)
-    p.arm("_r", (-0.300, -0.020, 1.480 - drop), (-0.260 + 0.050 * sway, -0.060, 1.720 - drop), (-0.255 + 0.060 * sway, -0.070, 1.820 - drop))
-    e, w, h = L_HIP
-    p.arm("_l", (e[0], e[1], e[2] - drop), (w[0], w[1], w[2] - drop), (h[0], h[1], h[2] - drop))
+    hopak.pose(p, t, 1.65 / 1.75)
 
 
 def _right_stand(p, t, fwd):

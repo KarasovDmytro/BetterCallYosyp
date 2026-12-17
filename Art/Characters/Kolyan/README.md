@@ -51,7 +51,7 @@ npx -y sculta-3d eval --strict --scene --out SM_Kolyan_Wrench.glb < Kolyan_Wrenc
 | `A_Kolyan_Angry` | 48, цикл | лізе битися: ключ піднятий на Йосипа й трясеться, лівий кулак уперед |
 | `A_Kolyan_Attack` | 30, раз | удар ключем згори |
 | `A_Kolyan_Hit` | 36, раз | отримав удар: голова назад, руки розлетілися |
-| `A_Kolyan_Hopak` | 32, цикл | горілка з салом: присядка з викиданням ніг, ключ над головою |
+| `A_Kolyan_Hopak` | 150, цикл | горілка з салом (`Shared/hopak_anims.py`, k = 1.85/1.75): присядка з викиданням ніг, тупцювання з ключем над головою, розгін, стрибок-розніжка, приземлення |
 | `A_Kolyan_Woozy/SitDown/Sit/LieDown/Sleep/GetUp` | — | «синька» від самогону, як у Михайла (`Shared/drunk_sleep_anims.py`) |
 | `A_Kolyan_WallSitDown/WallSit/WallLieDown/WallSleep/WallGetUp` | — | «синька» на землі: Колян лавок не визнає (`RestSpot=Ground` у `Data/Clients.csv`) — сідає біля стіни, а без неї просто на землю |
 | `A_Kolyan_Boil/FireBreath/PanicRun/Dunk/Walk` | — | перцівка, як у Михайла (`Shared/fire_anims.py`); кістка `cap` для кепки, слот `M_Kolyan_Hair` для вусів |

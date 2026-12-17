@@ -59,6 +59,8 @@ enum class EYosypClientAnim : uint8
 	WallLieDown,
 	WallSleep,
 	WallGetUp,
+	/** Хрінівка: «очі на лоба» — вирячує очі, хапається за лоба (RedEyesAnim, цикл, поки триває ефект). */
+	RedEyes,
 	Count UMETA(Hidden)
 };
 
@@ -256,6 +258,10 @@ public:
 	/** Межа червоного на обличчі, см від ступнів (параметр HeatLevel; дуже мале — не червоніє). */
 	float GetHeatLevel() const { return HeatLevel; }
 
+	/** 0…1: наскільки почервоніли білки очей від хрінівки (параметр EyeRed матеріалу обличчя). */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	float GetEyeRedAmount() const { return EyeRedAmount; }
+
 	/** Скільки разів вогонь цього клієнта відкинув Йосипа (для тестів). */
 	int32 GetPlayerKnockbacks() const { return PlayerKnockbacks; }
 
@@ -384,6 +390,25 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
 	FText WetSpeech;
 
+	/** Гопак: рум'янець на обличчі (FaceTint), поки танцює. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Hopak")
+	FLinearColor HopakFaceTint = FLinearColor(1.f, 0.7f, 0.64f);
+
+	/** Вигуки під час гопака — по черзі, кожні HopakSpeechSeconds. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Hopak")
+	TArray<FText> HopakSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Hopak", meta = (ClampMin = "0.2"))
+	float HopakSpeechSeconds = 1.6f;
+
+	/** Нога вважається викинутою, коли стопа далі за стільки см попереду таза (пил — коли нога тупає назад). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Hopak", meta = (ClampMin = "1"))
+	float HopakKickDistance = 30.f;
+
+	/** Хрінівка: що каже, поки очі на лобі. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Khrinivka")
+	FText RedEyesSpeech;
+
 	/** Колір «самовара» (параметр HeatTint) і закіптюженого обличчя, поки голова горить. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
 	FLinearColor HeatTint = FLinearColor(1.f, 0.32f, 0.08f);
@@ -462,6 +487,10 @@ private:
 	void PlayOneShot(EYosypClientAnim Anim);
 	bool PlayClientAnim(EYosypClientAnim Anim, bool bLoop, float PlayRate = 1.f);
 	void UpdateFaceTint();
+
+	/** Ефекти напоїв анімованого клієнта поза сценами (YosypClientDrinkFx.cpp): гопак — пил з-під ніг;
+	 *  хрінівка — червоніють білки (EyeRed), течуть сльози. */
+	void TickDrinkFx(float DeltaSeconds);
 	void UpdateFacing(float DeltaSeconds);
 	bool IsTalkingWithPlayer() const;
 	bool HasAnim(EYosypClientAnim Anim) const;
@@ -553,6 +582,12 @@ private:
 	float FxAccumulator = 0.f;
 	float SootAmount = 0.f;
 	float HeatLevel = -1000.f;
+	float EyeRedAmount = 0.f;
+	float TearAccumulator = 0.f;
+	/** Гопак: чи викинута зараз ліва / права нога (пил — коли тупає назад). */
+	bool bHopakKick[2] = {false, false};
+	/** Гопак: обидві ноги високо над землею (стрибок-розніжка) — на приземленні пил кільцем. */
+	bool bHopakJump = false;
 	bool bWashed = false;
 	bool bBreathBurned = false;
 	int32 PlayerKnockbacks = 0;
