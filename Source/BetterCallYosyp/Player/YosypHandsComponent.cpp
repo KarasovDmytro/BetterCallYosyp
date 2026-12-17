@@ -98,19 +98,19 @@ void UYosypHandsComponent::HandleHealthChanged(int32 NewHealth, int32 Delta)
 
 float UYosypHandsComponent::GetSwingAlpha() const
 {
-	const float Elapsed = GetWorld() ? GetWorld()->GetTimeSeconds() - PunchStartTime : 1000.f;
+	const float Elapsed = GetWorld() ? float(GetWorld()->GetTimeSeconds() - PunchStartTime) : 1000.f;
 	return Elapsed >= 0.f && Elapsed < 0.22f ? 1.f - Elapsed / 0.22f : 0.f;
 }
 
 float UYosypHandsComponent::GetHitMarkerAlpha() const
 {
-	const float Elapsed = GetWorld() ? GetWorld()->GetTimeSeconds() - PunchStartTime : 1000.f;
+	const float Elapsed = GetWorld() ? float(GetWorld()->GetTimeSeconds() - PunchStartTime) : 1000.f;
 	return bPunchHit && Elapsed >= 0.f && Elapsed < 0.3f ? 1.f - Elapsed / 0.3f : 0.f;
 }
 
 float UYosypHandsComponent::GetPunchPhase() const
 {
-	const float Elapsed = GetWorld() ? GetWorld()->GetTimeSeconds() - PunchStartTime : 1000.f;
+	const float Elapsed = GetWorld() ? float(GetWorld()->GetTimeSeconds() - PunchStartTime) : 1000.f;
 	if (Elapsed < 0.f || Elapsed > YosypHands::PunchOutSeconds + YosypHands::PunchBackSeconds)
 	{
 		return 0.f;
@@ -124,7 +124,7 @@ float UYosypHandsComponent::GetPunchPhase() const
 
 float UYosypHandsComponent::GetHurtAlpha() const
 {
-	const float Elapsed = GetWorld() ? GetWorld()->GetTimeSeconds() - HurtTime : 1000.f;
+	const float Elapsed = GetWorld() ? float(GetWorld()->GetTimeSeconds() - HurtTime) : 1000.f;
 	const float Fresh = Elapsed < YosypHands::HurtSeconds ? HurtStrength * (1.f - Elapsed / YosypHands::HurtSeconds) : 0.f;
 	float LowHealth = 0.f;
 	if (const UYosypHealthComponent* Health = GetOwner() ? GetOwner()->FindComponentByClass<UYosypHealthComponent>() : nullptr)
@@ -142,13 +142,13 @@ float UYosypHandsComponent::GetHurtAlpha() const
 
 void UYosypHandsComponent::PlayTears(float Seconds)
 {
-	TearsTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	TearsTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	TearsSeconds = FMath::Max(0.5f, Seconds);
 }
 
 float UYosypHandsComponent::GetTearsAlpha() const
 {
-	const float Elapsed = GetWorld() ? GetWorld()->GetTimeSeconds() - TearsTime : 1000.f;
+	const float Elapsed = GetWorld() ? float(GetWorld()->GetTimeSeconds() - TearsTime) : 1000.f;
 	if (Elapsed < 0.f || Elapsed >= TearsSeconds)
 	{
 		return 0.f;

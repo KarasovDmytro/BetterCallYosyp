@@ -563,6 +563,11 @@ bool FYosypClientMapSpotsTest::RunTest(const FString& Parameters)
 			// свій колодязь стоїть за 4–8 м від місця клієнта
 			TestTrue(FString::Printf(TEXT("%s runs to its well"), Case.Id), Water && Water->ActorHasTag(TEXT("YosypWater"))
 				&& FVector::Dist2D(Water->GetActorLocation(), Home) < 900.f && Client->GetFirePhase() == EYosypFirePhase::ToWater);
+			for (float Elapsed = 0.f; Elapsed < 10.f && Client->GetFirePhase() == EYosypFirePhase::ToWater; Elapsed += 0.05f)
+			{
+				Client->Tick(0.05f);
+			}
+			TestEqual(FString::Printf(TEXT("%s reaches well and dunks smoothly"), Case.Id), Client->GetFirePhase(), EYosypFirePhase::Dunk);
 			Client->StopFireSequence();
 		}
 		TestTrue(FString::Printf(TEXT("%s back home"), Case.Id), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);

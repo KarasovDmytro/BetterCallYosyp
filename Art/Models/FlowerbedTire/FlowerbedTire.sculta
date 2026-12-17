@@ -1,0 +1,6 @@
+# FlowerbedTire — класична білена шина-клумба з квітами (Стиль Б).
+# Z-up, метри, півот (0,0,0) по центру дна.
+tire_white = torus(0.46, 0.14, segs=16, rings=8) | move(0, 0, 0.14) | mat("tire_white", color=(0.92, 0.91, 0.88), roughness=0.88) | flat()
+tire_soil = cyl(0.38, 0.16, segs=12, at=(0, 0, 0.08)) | mat("soil", color=(0.32, 0.24, 0.16), roughness=0.98) | flat()
+stems = [cyl(0.018, 0.36, segs=5, at=(0.18 * cos(i * 1.25), 0.18 * sin(i * 1.25), 0.26)) for i in range(5)] | mat("leaf_green", color=(0.30, 0.54, 0.22), roughness=0.86) | flat()
+blooms = [icosphere(0.13, subdiv=1, at=(0.18 * cos(i * 1.25), 0.18 * sin(i * 1.25), 0.44)) for i in range(5)] | mat("daisy_coral", color=(0.94, 0.38, 0.32), roughness=0.65) | flat()

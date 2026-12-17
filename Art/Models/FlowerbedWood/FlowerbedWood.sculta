@@ -1,0 +1,26 @@
+# FlowerbedWood — грядка з кілочками, соняшниками й чорнобривцями (Стиль А).
+# Z-up, метри, півот (0,0,0) по центру дна.
+bed_soil = box(2.2, 0.90, 0.12, at=(0, 0, 0.06)) | mat("soil", color=(0.32, 0.24, 0.16), roughness=0.98) | flat()
+bed_stakes = (
+  [cyl(0.045, 0.24, segs=6, at=(-1.1 + 0.22 * i, -0.45, 0.12)) for i in range(11)] +
+  [cyl(0.045, 0.24, segs=6, at=(-1.1 + 0.22 * i, 0.45, 0.12)) for i in range(11)] +
+  [cyl(0.045, 0.24, segs=6, at=(-1.1, -0.45 + 0.225 * i, 0.12)) for i in range(5)] +
+  [cyl(0.045, 0.24, segs=6, at=(1.1, -0.45 + 0.225 * i, 0.12)) for i in range(5)]
+) | mat("bark", color=(0.38, 0.27, 0.18), roughness=0.95) | flat()
+
+stems = (
+  [cyl(0.025, 1.35 + 0.18 * i, segs=6, at=(0.55 + 0.26 * (i % 2), -0.14 + 0.24 * (i // 2), 0.72)) for i in range(3)] +
+  [cyl(0.020, 0.35, segs=6, at=(-0.82 + 0.28 * i, -0.10 + 0.20 * (i % 2), 0.24)) for i in range(5)]
+) | mat("leaf_fresh", color=(0.24, 0.52, 0.20), roughness=0.86) | flat()
+
+sunflower_petals = [
+  cyl(0.18, 0.03, segs=10, axis=y) | rot(-15, 0, 0) | move(0.55 + 0.26 * (i % 2), -0.14 + 0.24 * (i // 2), 1.38 + 0.16 * i) for i in range(3)
+] | mat("sunflower_yellow", color=(0.98, 0.78, 0.10), roughness=0.6) | flat()
+
+sunflower_centers = [
+  cyl(0.09, 0.045, segs=8, axis=y) | rot(-15, 0, 0) | move(0.55 + 0.26 * (i % 2), -0.16 + 0.24 * (i // 2), 1.38 + 0.16 * i) for i in range(3)
+] | mat("bark", color=(0.38, 0.27, 0.18), roughness=0.95) | flat()
+
+marigolds = [
+  icosphere(0.13, subdiv=1, at=(-0.82 + 0.28 * i, -0.10 + 0.20 * (i % 2), 0.42)) for i in range(5)
+] | mat("marigold_orange", color=(0.96, 0.46, 0.10), roughness=0.65) | flat()

@@ -246,12 +246,12 @@ def sunflower_cluster(prefix, x, y, folder="Greybox/Nature/Sunflowers"):
         cylinder("%s_Center%d" % (prefix, idx), (x + dx, y + dy - 6.0, h), 9.0, 6.0, mat=MI_WOOD, folder=folder, collision=False, roll=80.0)
 
 
-def point_light(label, loc, intensity, radius_cm, color_rgb, folder="Lighting/District"):
+def point_light(label, loc, intensity, radius_cm, color_rgb, folder="Lighting/District", falloff_exponent=2.0):
     light = spawn(unreal.PointLight, loc, label=label, folder=folder)
     comp = light.light_component
     comp.set_mobility(unreal.ComponentMobility.MOVABLE)
     comp.set_editor_property("use_inverse_squared_falloff", False)
-    comp.set_editor_property("light_falloff_exponent", 2.0)
+    comp.set_editor_property("light_falloff_exponent", falloff_exponent)
     comp.set_intensity_units(unreal.LightUnits.UNITLESS)
     comp.set_intensity(intensity)
     comp.set_attenuation_radius(radius_cm)
@@ -789,14 +789,14 @@ def build_lighting(existing):
 
     # Interior lights + ceiling bulbs for the 3 property buildings (plus cellar stairwell).
     interior_specs = (
-        ("ShackInterior", "ShackCeiling", (1000.0, 0.0, 245.0), (1000.0, 0.0, 278.0), (22.0, 22.0, 10.0), 1.25, 380.0, (1.0, 0.78, 0.48)),
-        ("BasementInterior", "BasementCeiling", (2600.0, 750.0, -40.0), (2600.0, 750.0, -25.0), (22.0, 22.0, 10.0), 1.6, 380.0, (0.95, 0.90, 0.78)),
-        ("BasementStairs", "BasementStairsBulb", (2120.0, 750.0, -35.0), (2120.0, 750.0, 205.0), (18.0, 18.0, 8.0), 1.1, 340.0, (1.0, 0.85, 0.62)),
-        ("BarnInterior", "BarnCeiling", (2600.0, 1600.0, 295.0), (2600.0, 1600.0, 326.0), (24.0, 24.0, 12.0), 1.8, 480.0, (1.0, 0.82, 0.52)),
+        ("ShackInterior", "ShackCeiling", (1000.0, 0.0, 245.0), (1000.0, 0.0, 278.0), (22.0, 22.0, 10.0), 2.5, 580.0, (1.0, 0.82, 0.56), 1.45),
+        ("BasementInterior", "BasementCeiling", (2600.0, 750.0, -40.0), (2600.0, 750.0, -25.0), (22.0, 22.0, 10.0), 1.6, 380.0, (0.95, 0.90, 0.78), 2.0),
+        ("BasementStairs", "BasementStairsBulb", (2120.0, 750.0, -35.0), (2120.0, 750.0, 205.0), (18.0, 18.0, 8.0), 1.1, 340.0, (1.0, 0.85, 0.62), 2.0),
+        ("BarnInterior", "BarnCeiling", (2600.0, 1600.0, 295.0), (2600.0, 1600.0, 326.0), (24.0, 24.0, 12.0), 1.8, 480.0, (1.0, 0.82, 0.52), 2.0),
     )
-    for light_name, bulb_name, light_loc, bulb_loc, bulb_size, intensity, radius, color in interior_specs:
+    for light_name, bulb_name, light_loc, bulb_loc, bulb_size, intensity, radius, color, falloff in interior_specs:
         block("District_Lamp_" + bulb_name, bulb_loc, bulb_size, mat=MI_LAMP_GLOW, folder="Lighting/Interiors", collision=False)
-        lights.append(point_light("District_Light_" + light_name, light_loc, intensity, radius, color, folder="Lighting/Interiors"))
+        lights.append(point_light("District_Light_" + light_name, light_loc, intensity, radius, color, folder="Lighting/Interiors", falloff_exponent=falloff))
 
     return len(lights)
 

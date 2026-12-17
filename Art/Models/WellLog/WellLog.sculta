@@ -1,0 +1,57 @@
+# Варіант 1: Дерев'яний зруб під ґонтовим дашком (сумісний з анімацією пірнання: R~0.45 м, край Z=0.80 м, вода Z=0.72 м)
+# Кам'яна вимостка на землі
+apron = cyl(0.82, 0.05, segs=12, z0=0) | mat("stone_apron", color=(0.56, 0.54, 0.50), roughness=0.95) | flat()
+
+# Зруб із брусів-колод: зовнішній габарит 0.90 x 0.90 м (R=0.45), верх Z=0.80, внутрішня шахта 0.66 x 0.66 м
+_rows = [box(0.90, 0.12, 0.12, at=(0, -0.39, 0.09 + 0.13 * k)) | add(box(0.90, 0.12, 0.12, at=(0, 0.39, 0.09 + 0.13 * k))) | add(box(0.12, 0.90, 0.12, at=(-0.39, 0, 0.155 + 0.13 * k))) | add(box(0.12, 0.90, 0.12, at=(0.39, 0, 0.155 + 0.13 * k))) for k in range(5)]
+_cap = box(0.92, 0.92, 0.08, at=(0, 0, 0.76)) | cut(box(0.68, 0.68, 0.20, at=(0, 0, 0.76)))
+curb = box(0.90, 0.90, 0.74, at=(0, 0, 0.37)) | cut(box(0.68, 0.68, 0.80, at=(0, 0, 0.42))) | add(_rows) | add(_cap)
+  | mat("log_oak", color=(0.46, 0.32, 0.20), roughness=0.9) | flat()
+
+# Зрізи колод по кутах зрубу
+_ends_y = [box(0.11, 0.015, 0.10, at=(-0.39, -0.455, 0.155 + 0.13 * k)) | add(box(0.11, 0.015, 0.10, at=(0.39, -0.455, 0.155 + 0.13 * k))) | add(box(0.11, 0.015, 0.10, at=(-0.39, 0.455, 0.155 + 0.13 * k))) | add(box(0.11, 0.015, 0.10, at=(0.39, 0.455, 0.155 + 0.13 * k))) for k in range(5)]
+_ends_x = [box(0.015, 0.11, 0.10, at=(-0.455, -0.39, 0.09 + 0.13 * k)) | add(box(0.015, 0.11, 0.10, at=(0.455, -0.39, 0.09 + 0.13 * k))) | add(box(0.015, 0.11, 0.10, at=(-0.455, 0.39, 0.09 + 0.13 * k))) | add(box(0.015, 0.11, 0.10, at=(0.455, 0.39, 0.09 + 0.13 * k))) for k in range(5)]
+log_ends = _ends_y + _ends_x
+  | mat("log_cut", color=(0.76, 0.62, 0.42), roughness=0.85) | flat()
+
+# Внутрішня шахта і вода на Z=0.72 м
+shaft = box(0.68, 0.68, 0.68, at=(0, 0, 0.34)) | mat("well_dark", color=(0.08, 0.09, 0.10), roughness=1.0) | flat()
+water = box(0.67, 0.67, 0.04, at=(0, 0, 0.70)) | mat("well_water", color=(0.18, 0.46, 0.64), roughness=0.12) | flat()
+
+# Несучі стовпи з розкосами (по Y=±0.58, підхід спереду/ззаду по X вільний)
+posts = [box(0.12, 0.12, 2.02, at=(0, sy * 0.58, 1.01)) for sy in [-1, 1]] | add([box(0.09, 0.09, 0.42) | rot(sy * 42, 0, 0) | move(0, sy * 0.48, 1.84) for sy in [-1, 1]])
+  | mat("timber_dark", color=(0.35, 0.24, 0.15), roughness=0.9) | flat()
+
+# Підставка під відро збоку (Z=0.45, не заважає пірнанню, відсунута від стовпа)
+shelf = box(0.32, 0.30, 0.05, at=(0, -0.75, 0.46)) | add(box(0.08, 0.26, 0.06, at=(0, -0.71, 0.41)))
+  | mat("timber_dark", color=(0.35, 0.24, 0.15), roughness=0.9) | flat()
+
+# Високий ворот на Z=1.74 м (вільний простір над водою)
+crank = cyl(0.085, 0.92, segs=12, axis=y, at=(0, 0, 1.74)) | mat("windlass_wood", color=(0.56, 0.42, 0.26), roughness=0.85) | flat()
+rope = [cyl(0.092, 0.03, segs=12, axis=y, at=(0, -0.22 + 0.032 * k, 1.74)) for k in range(12)] | mat("rope_hemp", color=(0.72, 0.63, 0.44), roughness=1.0) | flat()
+crank_iron = cyl(0.018, 0.26, segs=8, axis=y, at=(0, 0.63, 1.74))
+  | add(box(0.025, 0.03, 0.22, at=(0, 0.74, 1.64)))
+  | add(cyl(0.02, 0.16, segs=8, axis=y, at=(0, 0.81, 1.54)))
+  | mat("iron_forged", color=(0.20, 0.21, 0.23), roughness=0.45, metallic=0.8) | flat()
+
+# Цинкове відро на боковій підставці + дужка
+bucket = cone(0.11, 0.14, 0.24, segs=12, at=(0, -0.77, 0.605)) | cut(cone(0.098, 0.128, 0.24, segs=12, at=(0, -0.77, 0.625)))
+  | mat("zinc_bucket", color=(0.64, 0.67, 0.70), roughness=0.4, metallic=0.8) | flat()
+bucket_bail = arc_tube(center=(0, 0, 0), rx=0.135, rz=0.12, start=0, end=180, r=0.008) | rot(0, 0, 90) | move(0, -0.77, 0.72)
+  | mat("iron_forged", color=(0.20, 0.21, 0.23), roughness=0.45, metallic=0.8) | flat()
+
+# Крутий двосхилий ґонтовий дашок (гребінь уздовж Y, звисає по X; карниз Z=2.00 м, _drop точний без зазору)
+_H = 2.00
+_hw = 0.52
+_rh = 0.52
+_ov = 0.16
+_drop = _ov * _rh / _hw
+_sl = sqrt((_hw + _ov) * (_hw + _ov) + (_rh + _drop) * (_rh + _drop))
+_a = atan2(_rh, _hw) * 180 / pi
+_ly = 1.44
+def shingle_slope(s) = [box(_sl, _ly, 0.05, at=(0, 0, 0.025))] | add([box(0.24, _ly + 0.02, 0.022, at=(-s * (_sl / 2 - 0.14 - 0.19 * k), 0, 0.052)) for k in range(5)])
+  | rot(0, s * _a, 0) | move(s * (_hw + _ov) / 2, 0, _H + (_rh - _drop) / 2)
+roof = [shingle_slope(1), shingle_slope(-1)] | mat("shingle_wood", color=(0.36, 0.27, 0.20), roughness=0.95) | flat()
+gables = [extrude2d([(-_hw, 0), (_hw, 0), (0, _rh)], 0, 0.06) | rot(90, 0, 0) | move(0, gy, _H) for gy in [-0.55, 0.61]]
+  | mat("log_oak", color=(0.46, 0.32, 0.20), roughness=0.9) | flat()
+ridge = box(0.14, _ly + 0.06, 0.08, at=(0, 0, _H + _rh + 0.04)) | mat("timber_dark", color=(0.35, 0.24, 0.15), roughness=0.9) | flat()

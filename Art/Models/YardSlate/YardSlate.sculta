@@ -1,0 +1,169 @@
+# YardSlate — східний стелс-двір (господарський шиферний двір із житловою біленою хатинкою 3А).
+# 11 × 11 м, Z-up, метри, півот (0,0,0) по центру дна на рівні землі.
+path = [
+  box(1.9, 2.2, 0.02, at=(-2.5, -4.6, 0.012)),
+  box(3.8, 1.8, 0.02) | rot(0, 0, -14) | move(-0.2, -3.9, 0.012),
+  box(1.9, 7.6, 0.02) | rot(0, 0, -10) | move(1.7, 0.5, 0.012),
+  box(1.9, 2.2, 0.02, at=(2.5, 4.6, 0.012))
+] | mat("concrete_worn", color=(0.64, 0.62, 0.58), roughness=0.95) | flat()
+
+plinth = [
+  box(0.24, 11.1, 0.26, at=(-5.5, 0, 0.13)),
+  box(0.24, 11.1, 0.26, at=(5.5, 0, 0.13)),
+  box(1.95, 0.24, 0.26, at=(-4.55, -5.5, 0.13)),
+  box(6.95, 0.24, 0.26, at=(2.05, -5.5, 0.13)),
+  box(6.95, 0.24, 0.26, at=(-2.05, 5.5, 0.13)),
+  box(1.95, 0.24, 0.26, at=(4.55, 5.5, 0.13))
+] | mat("concrete_base", color=(0.56, 0.55, 0.53), roughness=0.96) | flat()
+
+slate_panels = [
+  box(0.10, 11.0, 2.34, at=(-5.5, 0, 1.43)),
+  box(0.10, 11.0, 2.34, at=(5.5, 0, 1.43)),
+  box(1.90, 0.10, 2.34, at=(-4.55, -5.5, 1.43)),
+  box(6.90, 0.10, 2.34, at=(2.05, -5.5, 1.43)),
+  box(6.90, 0.10, 2.34, at=(-2.05, 5.5, 1.43)),
+  box(1.90, 0.10, 2.34, at=(4.55, 5.5, 1.43))
+] | mat("slate_sheet", color=(0.48, 0.50, 0.52), roughness=0.88) | flat()
+
+slate_ribs = (
+  [cyl(0.045, 2.34, segs=6, at=(-5.5, -5.2 + 0.34 * i, 1.43)) for i in range(31)] +
+  [cyl(0.045, 2.34, segs=6, at=(5.5, -5.2 + 0.34 * i, 1.43)) for i in range(31)] +
+  [cyl(0.045, 2.34, segs=6, at=(-1.15 + 0.34 * i, -5.5, 1.43)) for i in range(19)] +
+  [cyl(0.045, 2.34, segs=6, at=(-5.2 + 0.34 * i, 5.5, 1.43)) for i in range(19)]
+) | mat("slate_rib", color=(0.40, 0.42, 0.45), roughness=0.90) | flat()
+
+steel_posts = (
+  [box(0.16, 0.16, 2.72, at=(-5.5, -5.5 + 2.2 * i, 1.36)) for i in range(6)] +
+  [box(0.16, 0.16, 2.72, at=(5.5, -5.5 + 2.2 * i, 1.36)) for i in range(6)] +
+  [box(0.16, 0.16, 2.72, at=(x, -5.5, 1.36)) for x in [-3.6, -1.4, 0.9, 3.2]] +
+  [box(0.16, 0.16, 2.72, at=(x, 5.5, 1.36)) for x in [-3.2, -0.9, 1.4, 3.6]]
+) | mat("steel_dark", color=(0.24, 0.27, 0.30), metallic=0.6, roughness=0.55) | flat()
+
+gates = [
+  box(1.02, 0.05, 2.15, at=(0.51, 0, 1.12)) | rot(0, 0, -108) | move(-3.55, -5.45, 0),
+  box(1.02, 0.05, 2.15, at=(-0.51, 0, 1.12)) | rot(0, 0, 102) | move(-1.45, -5.45, 0),
+  box(1.02, 0.05, 2.15, at=(0.51, 0, 1.12)) | rot(0, 0, 105) | move(1.45, 5.45, 0),
+  box(1.02, 0.05, 2.15, at=(-0.51, 0, 1.12)) | rot(0, 0, -110) | move(3.55, 5.45, 0)
+] | mat("gate_blue", color=(0.26, 0.50, 0.68), metallic=0.25, roughness=0.65) | flat()
+
+mailbox = box(0.28, 0.14, 0.36, at=(-1.12, -5.68, 1.45)) | mat("gate_blue", color=(0.26, 0.50, 0.68), metallic=0.25, roughness=0.65) | flat()
+
+# --- Житлова білена хатинка 3А (X in [-4.6, -0.8], Y in [-2.8, +1.8], H_wall=2.60м) ---
+_hx = -2.7
+_hy = -0.5
+_hw = 1.9
+_hl = 2.3
+_H = 2.60
+_rh = 1.25
+_ov = 0.35
+_span = _hw + _ov
+_drop = _ov * _rh / _hw
+_a = atan2(_rh, _hw) * 180 / pi
+_sw = sqrt(_span * _span + (_rh + _drop) * (_rh + _drop))
+_rz_mid = _H + (_rh - _drop) / 2 + 0.05
+
+house_walls = box(3.80, 4.60, _H, at=(_hx, _hy, _H / 2)) | mat("whitewash_clean", color=(0.90, 0.88, 0.82), roughness=0.90) | flat()
+house_gables = [
+  extrude2d([(-_hw, 0), (_hw, 0), (0, _rh)], 0, 0.18) | rot(90, 0, 0) | move(_hx, gy, _H - 0.02)
+  for gy in [_hy - _hl + 0.18, _hy + _hl]
+] | mat("whitewash_clean", color=(0.90, 0.88, 0.82), roughness=0.90) | flat()
+
+house_pryzba = box(3.96, 4.76, 0.42, at=(_hx, _hy, 0.21)) | mat("pryzba_blue", color=(0.26, 0.50, 0.68), roughness=0.82) | flat()
+
+house_roof = (
+  [box(_sw, 5.24, 0.12) | rot(0, _a, 0) | move(_hx + _span / 2, _hy, _rz_mid)] +
+  [box(_sw, 5.24, 0.12) | rot(0, -_a, 0) | move(_hx - _span / 2, _hy, _rz_mid)] +
+  [cyl(0.11, 5.28, segs=8, axis=y, at=(_hx, _hy, _H + _rh + 0.04))]
+) | mat("slate_sheet", color=(0.48, 0.50, 0.52), roughness=0.88) | flat()
+
+chimney = (
+  [box(0.46, 0.46, 1.35, at=(-3.35, 0.35, 3.65))] +
+  [box(0.56, 0.56, 0.08, at=(-3.35, 0.35, 4.35))]
+) | mat("brick_chimney", color=(0.66, 0.34, 0.24), roughness=0.92) | flat()
+
+antenna = (
+  [cyl(0.032, 1.55, segs=8, at=(-2.7, -1.8, 4.45))] +
+  [cyl(0.022, 0.96, segs=8, axis=x, at=(-2.7, -1.8, 4.98))] +
+  [cyl(0.018, 0.62, segs=8, axis=y, at=(ax, -1.8, 4.98)) for ax in [-3.15, -2.70, -2.25]]
+) | mat("steel_dark", color=(0.24, 0.27, 0.30), metallic=0.6, roughness=0.55) | flat()
+
+def hollow_win(w, h) = (
+  [box(w + 0.14, 0.08, 0.07, at=(0, 0, h / 2 + 0.035))] +
+  [box(w + 0.14, 0.08, 0.07, at=(0, 0, -h / 2 - 0.035))] +
+  [box(0.07, 0.08, h + 0.14, at=(-w / 2 - 0.035, 0, 0))] +
+  [box(0.07, 0.08, h + 0.14, at=(w / 2 + 0.035, 0, 0))] +
+  [box(w + 0.24, 0.14, 0.06, at=(0, -0.02, -h / 2 - 0.08))] +
+  [box(0.05, 0.09, h + 0.04, at=(0, -0.015, 0))] +
+  [box(w + 0.04, 0.09, 0.05, at=(0, -0.015, 0.10))]
+)
+win_frames = (
+  [hollow_win(0.84, 0.92) | rot(0, 0, 90) | move(-0.78, wy, 1.48) for wy in [-1.75, 0.85]] +
+  [hollow_win(0.86, 0.92) | move(-2.70, -2.82, 1.48)]
+) | mat("wood_frame", color=(0.56, 0.40, 0.24), roughness=0.88) | flat()
+
+win_glass = (
+  [box(0.02, 0.84, 0.92, at=(-0.78, wy, 1.48)) for wy in [-1.75, 0.85]] +
+  [box(0.86, 0.02, 0.92, at=(-2.70, -2.82, 1.48))]
+) | mat("window_warm", color=(0.98, 0.84, 0.48), emissive=(0.98, 0.80, 0.42), emissive_strength=1.2, roughness=0.25) | flat()
+
+shutters = (
+  [box(0.04, 0.36, 0.92, at=(-0.77, -1.75 + dy, 1.48)) for dy in [-0.66, 0.66]] +
+  [box(0.04, 0.36, 0.92, at=(-0.77, 0.85 + dy, 1.48)) for dy in [-0.66, 0.66]] +
+  [box(0.38, 0.04, 0.92, at=(-2.70 + dx, -2.83, 1.48)) for dx in [-0.68, 0.68]]
+) | mat("shutter_blue", color=(0.26, 0.50, 0.68), roughness=0.80) | flat()
+
+porch = (
+  [box(0.95, 1.25, 0.24, at=(-0.38, -0.45, 0.12))] +
+  [box(0.35, 1.15, 0.12, at=(0.25, -0.45, 0.06))] +
+  [box(0.09, 0.09, 2.02, at=(0.02, py, 1.21)) for py in [-0.98, 0.08]] +
+  [box(0.06, 0.98, 0.08, at=(0.02, -0.45, 0.94)), box(0.90, 0.06, 0.08, at=(-0.38, -0.98, 0.94))] +
+  [box(1.12, 1.44, 0.10) | rot(0, 12, 0) | move(-0.34, -0.45, 2.30)]
+) | mat("wood_frame", color=(0.56, 0.40, 0.24), roughness=0.88) | flat()
+
+front_door = box(0.06, 0.84, 1.98, at=(-0.78, -0.45, 1.22)) | mat("door_blue", color=(0.26, 0.50, 0.68), roughness=0.72) | flat()
+porch_bench = box(0.34, 0.95, 0.06, at=(-0.56, 0.85, 0.46)) | add([box(0.28, 0.07, 0.44, at=(-0.56, 0.85 + sy, 0.22)) for sy in [-0.36, 0.36]]) | mat("wood_frame", color=(0.56, 0.40, 0.24), roughness=0.88) | flat()
+
+doghouse = [
+  box(0.85, 0.95, 0.72, at=(-4.45, 4.35, 0.36)) | cut(box(0.42, 0.40, 0.46, at=(-4.05, 4.35, 0.23))),
+  box(1.02, 0.62, 0.08) | rot(26, 0, 0) | move(-4.45, 4.10, 0.84),
+  box(1.02, 0.62, 0.08) | rot(-26, 0, 0) | move(-4.45, 4.60, 0.84)
+] | mat("wood_frame", color=(0.56, 0.40, 0.24), roughness=0.88) | flat()
+
+bike_wheels = (
+  [torus(0.32, 0.045, segs=16, rings=8) | rot(0, 90, 0) | move(-0.50, -2.55, 0.35),
+   torus(0.32, 0.045, segs=16, rings=8) | rot(0, 90, 0) | move(-0.50, -1.65, 0.35)] +
+  [box(0.14, 0.24, 0.06, at=(-0.50, -2.14, 0.78))]
+) | mat("rubber_black", color=(0.14, 0.14, 0.16), roughness=0.85) | flat()
+bike_frame = (
+  [tube([(-0.50, -2.55, 0.35), (-0.50, -2.10, 0.72), (-0.50, -1.75, 0.68), (-0.50, -1.65, 0.35)], r=0.028),
+   tube([(-0.50, -2.10, 0.72), (-0.50, -2.15, 0.38), (-0.50, -2.55, 0.35)], r=0.025),
+   tube([(-0.50, -1.82, 0.88), (-0.50, -1.65, 0.35)], r=0.025)] +
+  [cyl(0.018, 0.46, segs=8, axis=x, at=(-0.50, -1.82, 0.90))]
+) | mat("paint_red", color=(0.76, 0.24, 0.20), metallic=0.4, roughness=0.45) | flat()
+
+tires_white = [
+  torus(0.42, 0.13, segs=16, rings=8) | move(4.35, -3.55, 0.13),
+  torus(0.38, 0.12, segs=16, rings=8) | move(4.35, -2.45, 0.12)
+] | mat("paint_white", color=(0.90, 0.89, 0.85), roughness=0.85) | flat()
+tire_blue = torus(0.42, 0.13, segs=16, rings=8) | move(-1.65, 4.45, 0.13) | mat("tire_blue", color=(0.26, 0.50, 0.68), roughness=0.85) | flat()
+tire_soil = [
+  cyl(0.36, 0.16, segs=12, at=(4.35, -3.55, 0.08)),
+  cyl(0.32, 0.15, segs=12, at=(4.35, -2.45, 0.075)),
+  cyl(0.36, 0.16, segs=12, at=(-1.65, 4.45, 0.08))
+] | mat("soil", color=(0.30, 0.22, 0.15), roughness=0.98) | flat()
+flower_tops = (
+  [icosphere(0.14, subdiv=1, at=(4.35 + 0.16 * cos(i), -3.55 + 0.16 * sin(i), 0.24)) for i in range(5)] +
+  [icosphere(0.13, subdiv=1, at=(4.35 + 0.14 * cos(i), -2.45 + 0.14 * sin(i), 0.23)) for i in range(4)] +
+  [icosphere(0.14, subdiv=1, at=(-1.65 + 0.16 * cos(i), 4.45 + 0.16 * sin(i), 0.24)) for i in range(5)]
+) | mat("flower_bright", color=(0.94, 0.36, 0.42), roughness=0.65) | flat()
+
+greenery = (
+  [icosphere(0.55, subdiv=1, at=(4.65, 2.2, 0.52)),
+   icosphere(0.48, subdiv=1, at=(4.55, 2.85, 0.46)),
+   icosphere(0.50, subdiv=1, at=(-0.4, 4.80, 0.46))] +
+  [icosphere(0.45, subdiv=1, at=(-0.7, -5.85, 0.42)),
+   icosphere(0.48, subdiv=1, at=(5.85, -3.2, 0.45))]
+) | mat("bush_green", color=(0.24, 0.48, 0.20), roughness=0.88) | flat()
+lilac_blooms = [
+  icosphere(0.11, subdiv=1, at=(4.52 + 0.16 * (i % 2), 2.25 + 0.28 * i, 0.88)) for i in range(4)
+] | mat("lilac", color=(0.68, 0.48, 0.84), roughness=0.7) | flat()
