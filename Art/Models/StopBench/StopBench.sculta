@@ -1,0 +1,31 @@
+# StopBench — лавка біля зупинки (стиль «Колода»): половинка колоди на двох пеньках, позаду — тин зі спинкою з жердини,
+# поруч кущ бузку й кропива, під лавкою калоші. Сидіння — рівно 0.45 м і 2.0 × 0.5 м (колізія лавки на карті),
+# на ньому спить дід Михайло. Z-up, метри, півот по центру дна. Перед дивиться по +X, лавка вздовж Y.
+L = 2.0
+SD = 0.5
+SH = 0.45
+log = cyl(0.27, L + 0.1, segs=10, axis=y, at=(0, 0, SH - 0.27)) | cut(box(1, L + 1, 0.6, at=(0, 0, SH + 0.3)))
+  | mat("log_bark", color=(0.38, 0.28, 0.19), roughness=0.95) | flat()
+log_top = box(SD + 0.02, L + 0.1, 0.012, at=(0, 0, SH - 0.006)) | add([cyl(0.26, 0.012, segs=10, axis=y, at=(0, ly, SH - 0.27)) | cut(box(1, 1, 0.6, at=(0, ly, SH + 0.3))) for ly in [-(L + 0.1) / 2 - 0.004, (L + 0.1) / 2 + 0.004]])
+  | mat("log_cut", color=(0.78, 0.62, 0.42), roughness=0.85) | flat()
+rings = [torus(0.13 + 0.07 * k, 0.006, segs=12, rings=3) | rot(90, 0, 0) | cut(box(1, 1, 0.6, at=(0, 0, 0.3 + 0.27))) | move(0, ly, SH - 0.27) for (k, ly) in [(0, -(L + 0.1) / 2 - 0.01), (1, -(L + 0.1) / 2 - 0.01), (0, (L + 0.1) / 2 + 0.01), (1, (L + 0.1) / 2 + 0.01)]]
+  | mat("log_ring", color=(0.60, 0.44, 0.28), roughness=0.85) | flat()
+stumps = [cyl(0.17, SH - 0.2, segs=9, at=(0, ly, (SH - 0.2) / 2)) for ly in [-0.7, 0.7]]
+  | mat("log_bark", color=(0.38, 0.28, 0.19), roughness=0.95) | flat()
+# тин позаду й жердина-спинка на кілках
+_ns = 7
+stakes = [cyl(0.03, 1.1 + 0.08 * rand(i, 1), segs=6, at=(-0.45, -L / 2 - 0.1 + i * (L + 0.2) / (_ns - 1), (1.1 + 0.08 * rand(i, 1)) / 2)) for i in range(_ns)]
+  | mat("stake", color=(0.42, 0.32, 0.22), roughness=0.95) | flat()
+def rod(z, ph) = tube([(-0.45 + 0.04 * cos(pi * (k + ph)), -L / 2 - 0.15 + (L + 0.3) * k / 12, z) for k in range(13)], r=0.028)
+wattle = [rod(0.2 + 0.1 * j, j % 2) for j in range(8)]
+  | mat("wicker", color=(0.66, 0.50, 0.30), roughness=0.95) | flat()
+backbar = cyl(0.045, L + 0.2, segs=8, axis=y, at=(-0.36, 0, 0.72)) | mat("pole", color=(0.55, 0.42, 0.28), roughness=0.9) | flat()
+# кущ і кропива збоку, калоші під лавкою
+bush = [icosphere(0.28 + 0.1 * rand(i, 2), subdiv=1, at=(-0.25 + 0.2 * rand(i, 3), L / 2 + 0.45 + 0.3 * rand(i, 4), 0.35 + 0.4 * rand(i, 5))) for i in range(5)]
+  | mat("bush_green", color=(0.28, 0.48, 0.22), roughness=0.85) | flat()
+lilac = [icosphere(0.08, subdiv=1, at=(0.0 + 0.15 * rand(i, 6), L / 2 + 0.35 + 0.4 * rand(i, 7), 0.7 + 0.3 * rand(i, 8))) for i in range(6)]
+  | mat("lilac", color=(0.70, 0.50, 0.85), roughness=0.7) | flat()
+nettle = [cone(0.05, 0.0, 0.25 + 0.2 * rand(i, 9), segs=4) | rot(10 * rand(i, 10), 10 * rand(i, 11), 45 * rand(i, 12)) | move(0.1 + 0.2 * rand(i, 13), -L / 2 - 0.25 - 0.3 * rand(i, 14), 0.12) for i in range(8)]
+  | mat("nettle", color=(0.35, 0.55, 0.25), roughness=0.9) | flat()
+galoshes = [box(0.28, 0.1, 0.08, at=(0.12, gy, 0.04)) | bevel(top_rim, 0.03) | rot(0, 0, 10 * gy) for gy in [-0.12, 0.02]]
+  | mat("galosh", color=(0.10, 0.10, 0.12), roughness=0.4) | flat()
