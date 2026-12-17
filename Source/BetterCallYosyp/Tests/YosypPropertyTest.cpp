@@ -16,6 +16,8 @@
 #include "Production/YosypFermenter.h"
 #include "Production/YosypStill.h"
 #include "Save/YosypSaveSubsystem.h"
+#include "World/YosypCellarMoldSubsystem.h"
+#include "World/YosypMoldPatch.h"
 #include "World/YosypProperty.h"
 #include "World/YosypPropertySubsystem.h"
 
@@ -225,6 +227,79 @@ bool FYosypPropertyTest::RunTest(const FString& Parameters)
 	Save->DeleteSave();
 	Save->SetSlotName(PlayerSlot);
 	Properties->ResetToDefaults();
+	Inventory.Clear();
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypCellarMoldTest, "BetterCallYosyp.World.CellarMold",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+bool FYosypCellarMoldTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = YosypPropertyTest::GetGameWorld();
+	UYosypCellarMoldSubsystem* CellarMold = World ? UYosypCellarMoldSubsystem::Get(World) : nullptr;
+	AYosypCharacter* Player = World ? Cast<AYosypCharacter>(UGameplayStatics::GetPlayerPawn(World, 0)) : nullptr;
+	if (!TestNotNull(TEXT("CellarMold subsystem (run in game or PIE)"), CellarMold) || !TestNotNull(TEXT("Player"), Player))
+	{
+		return false;
+	}
+
+	AYosypProperty* MapBasement = nullptr;
+	for (TActorIterator<AYosypProperty> It(World); It; ++It)
+	{
+		if (IsValid(*It) && It->GetPropertyId() == TEXT("Basement"))
+		{
+			MapBasement = *It;
+			break;
+		}
+	}
+	if (!TestNotNull(TEXT("Basement property on L_Prototype"), MapBasement))
+	{
+		return false;
+	}
+
+	UYosypInventoryComponent& Inventory = *Player->GetInventory();
+	Inventory.Clear();
+	CellarMold->ClearAllPatches();
+	TestEqual(TEXT("Cleared active patches"), CellarMold->GetActivePatchCount(), 0);
+
+	AYosypMoldPatch* Patch = CellarMold->SpawnOnePatch();
+	if (!TestNotNull(TEXT("Spawned cellar mold patch"), Patch))
+	{
+		return false;
+	}
+	TestTrue(TEXT("MoldPatch uses MoldPatch Sculta art"), Patch->IsUsingArt());
+	TestEqual(TEXT("Active patch count is 1"), CellarMold->GetActivePatchCount(), 1);
+	TestTrue(TEXT("Cellar mold is inside or flush against Basement wall"),
+		MapBasement->ContainsPoint(Patch->GetActorLocation() + Patch->GetActorForwardVector() * 10.f));
+
+	const int32 YeastBefore = Inventory.CountItem(TEXT("Yeast"));
+	IYosypInteractable::Execute_Interact(Patch, Player);
+	TestEqual(TEXT("Scraping cellar mold grants 1x Yeast"), Inventory.CountItem(TEXT("Yeast")), YeastBefore + 1);
+	TestTrue(TEXT("Patch is marked scraped"), Patch->IsScraped());
+	TestTrue(TEXT("Scraped patch disappears from the wall"), Patch->IsHidden());
+	TestFalse(TEXT("Scraped patch disables collision"), Patch->GetActorEnableCollision());
+	TestFalse(TEXT("Scraped patch cannot be interacted with again"), IYosypInteractable::Execute_CanInteract(Patch, Player));
+	TestEqual(TEXT("Scraped patch no longer counts as active"), CellarMold->GetActivePatchCount(), 0);
+
+	bool bSpawnedDuringMonth = false;
+	for (int32 Day = 2; Day <= 20; ++Day)
+	{
+		CellarMold->RefreshForNewDay(Day);
+		if (Day == 2)
+		{
+			TestFalse(TEXT("Scraped patch destroyed on new day"), IsValid(Patch));
+		}
+		const int32 Active = CellarMold->GetActivePatchCount();
+		TestTrue(TEXT("Never exceeds MaxActivePatches"), Active <= UYosypCellarMoldSubsystem::MaxActivePatches);
+		if (Active > 0)
+		{
+			bSpawnedDuringMonth = true;
+		}
+	}
+	TestTrue(TEXT("Periodic cellar mold spawned across days"), bSpawnedDuringMonth);
+
+	CellarMold->ClearAllPatches();
 	Inventory.Clear();
 	return true;
 }

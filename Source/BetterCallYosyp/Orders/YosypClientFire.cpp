@@ -117,6 +117,7 @@ void AYosypClient::SetFirePhase(EYosypFirePhase Phase)
 	case EYosypFirePhase::None:
 		HeatLevel = -1000.f;
 		WaterActor.Reset();
+		WaterStandRadius = 0.f;
 		if (DrinkEffect->GetEffect() == EYosypDrinkEffect::FireBreath)
 		{
 			DrinkEffect->Stop();
@@ -188,7 +189,7 @@ void AYosypClient::AbortFire()
 	SetFirePhase(EYosypFirePhase::None);
 }
 
-bool AYosypClient::IsPathFree(const FVector& From, const FVector& To) const
+bool AYosypClient::IsPathFree(const FVector& From, const FVector& To, const AActor* IgnoreActor) const
 {
 	UWorld* World = GetWorld();
 	if (!World)
@@ -197,6 +198,10 @@ bool AYosypClient::IsPathFree(const FVector& From, const FVector& To) const
 	}
 	const FVector Up(0.f, 0.f, YosypClientFire::ProbeHeight);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(YosypClientRun), false, this);
+	if (IgnoreActor)
+	{
+		Params.AddIgnoredActor(IgnoreActor);
+	}
 	FHitResult Hit;
 	if (!World->SweepSingleByObjectType(Hit, From + Up, To + Up, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
 		FCollisionShape::MakeSphere(YosypClientFire::ProbeRadius), Params))
@@ -206,7 +211,7 @@ bool AYosypClient::IsPathFree(const FVector& From, const FVector& To) const
 	return Hit.bStartPenetrating; // уже впритул — дати вийти, а не застрягти назавжди
 }
 
-bool AYosypClient::RunToward(const FVector& Target, float Speed, float DeltaSeconds, bool& bBlocked)
+bool AYosypClient::RunToward(const FVector& Target, float Speed, float DeltaSeconds, bool& bBlocked, const AActor* IgnoreActor)
 {
 	bBlocked = false;
 	const FVector Location = GetActorLocation();
@@ -225,7 +230,7 @@ bool AYosypClient::RunToward(const FVector& Target, float Speed, float DeltaSeco
 	{
 		const FVector Try = Direction.RotateAngleAxis(Angle, FVector::UpVector);
 		const FVector Next = Location + Try * Step;
-		if (IsPathFree(Location, Next))
+		if (IsPathFree(Location, Next, IgnoreActor))
 		{
 			SetActorLocation(Next);
 			const FRotator Current = GetActorRotation();
@@ -298,15 +303,18 @@ bool AYosypClient::FindWater()
 	{
 		FromWater = -GetActorForwardVector().GetSafeNormal2D();
 	}
-	WaterStandPoint = WaterCenter + FromWater * (FMath::Max(BestExtent.X, BestExtent.Y) + DunkStandGap);
+	WaterStandRadius = FMath::Max(BestExtent.X, BestExtent.Y) + DunkStandGap;
+	WaterStandPoint = WaterCenter + FromWater * WaterStandRadius;
 	// Колодязь може бути за кілька будинків: шлях по NavMesh (як у патруля), без нього — навпростець з обходом стін.
 	WaterPath.Reset();
 	WaterPathIndex = 0;
 	if (UNavigationSystemV1* Nav = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World))
 	{
+		const FVector NavGoal = WaterCenter + FromWater * (WaterStandRadius + 40.f);
 		const UNavigationPath* Path = Nav->GetDefaultNavDataInstance()
-			? UNavigationSystemV1::FindPathToLocationSynchronously(World, Location, WaterStandPoint, this) : nullptr;
-		if (Path && Path->IsValid() && !Path->IsPartial() && Path->PathPoints.Num() > 1)
+			? UNavigationSystemV1::FindPathToLocationSynchronously(World, Location, NavGoal, this) : nullptr;
+		if (Path && Path->IsValid() && Path->PathPoints.Num() > 1
+			&& (!Path->IsPartial() || FVector::Dist2D(Path->PathPoints.Last(), WaterCenter) <= WaterStandRadius + 120.f))
 		{
 			WaterPath.Append(Path->PathPoints.GetData() + 1, Path->PathPoints.Num() - 1);
 		}
@@ -473,13 +481,38 @@ void AYosypClient::TickFire(float DeltaSeconds)
 		}
 		else
 		{
-			const bool bReached = RunToward(GetWaterWaypoint(), PanicRunSpeed, DeltaSeconds, bBlocked);
+			const FVector Location = GetActorLocation();
+			const float DistToWater = FVector::Dist2D(Location, WaterCenter);
+			const bool bNearRim = WaterStandRadius > 0.f && DistToWater <= WaterStandRadius + 40.f
+				&& IsPathFree(Location, WaterCenter, WaterActor.Get());
+			if (bNearRim)
+			{
+				FVector FromWater = (Location - WaterCenter).GetSafeNormal2D();
+				if (FromWater.IsNearlyZero())
+				{
+					FromWater = -GetActorForwardVector().GetSafeNormal2D();
+				}
+				WaterStandPoint = WaterCenter + FromWater * WaterStandRadius;
+				WaterPathIndex = FMath::Max(0, WaterPath.Num() - 1);
+			}
+			else
+			{
+				while (WaterPathIndex + 1 < WaterPath.Num()
+					&& FVector::Dist2D(Location, WaterPath[WaterPathIndex]) <= 35.f)
+				{
+					++WaterPathIndex;
+				}
+			}
+			const bool bReached = RunToward(bNearRim ? WaterStandPoint : GetWaterWaypoint(),
+				PanicRunSpeed, DeltaSeconds, bBlocked, bNearRim ? WaterActor.Get() : nullptr);
 			StuckTime = bBlocked ? StuckTime + DeltaSeconds : 0.f;
-			if (bReached && WaterPathIndex + 1 < WaterPath.Num())
+			const bool bAtLastWaypoint = bNearRim || WaterPathIndex + 1 >= WaterPath.Num();
+			const bool bAtRim = bNearRim && FVector::Dist2D(GetActorLocation(), WaterCenter) <= WaterStandRadius + 2.f;
+			if (bReached && !bAtLastWaypoint)
 			{
 				++WaterPathIndex;
 			}
-			else if (bReached)
+			else if ((bReached && bAtLastWaypoint) || bAtRim)
 			{
 				SetActorLocation(FVector(WaterStandPoint.X, WaterStandPoint.Y, GetActorLocation().Z));
 				SetFirePhase(EYosypFirePhase::Dunk);
