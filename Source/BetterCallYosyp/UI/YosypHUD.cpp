@@ -455,6 +455,36 @@ void AYosypHUD::DrawCombatFeedback()
 		}
 	}
 
+	// Хрінівкою чхнули в обличчя: блакитна пелена й великі краплі, що стікають екраном.
+	const float Tears = Hands ? Hands->GetTearsAlpha() : 0.f;
+	if (Tears > 0.01f)
+	{
+		const float W = Canvas->ClipX;
+		const float H = Canvas->ClipY;
+		FCanvasTileItem Wash(FVector2D::ZeroVector, FVector2D(W, H), FLinearColor(0.55f, 0.75f, 1.f, 0.16f * Tears));
+		Wash.BlendMode = SE_BLEND_Translucent;
+		Canvas->DrawItem(Wash);
+		auto Hash = [](float Value) { return FMath::Frac(FMath::Sin(Value) * 43758.5453f); };
+		for (int32 Index = 0; Index < 22; ++Index)
+		{
+			const float Seed = 1.f + Index * 12.9898f;
+			const float Radius = FMath::Min(W, H) * (0.012f + 0.024f * Hash(Seed * 3.1f));
+			const float X = W * Hash(Seed);
+			const float Y = (H + Radius * 8.f) * FMath::Frac(Hash(Seed * 2.3f) + Now * (0.04f + 0.10f * Hash(Seed * 1.7f))) - Radius * 2.f;
+			FCanvasTileItem Trail(FVector2D(X - Radius * 0.3f, Y - Radius * 5.f), FVector2D(Radius * 0.6f, Radius * 5.f),
+				FLinearColor(0.75f, 0.88f, 1.f, 0.16f * Tears));
+			Trail.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Trail);
+			FCanvasNGonItem Drop(FVector2D(X, Y), FVector2D(Radius, Radius * 1.15f), 16, FLinearColor(0.78f, 0.9f, 1.f, 0.35f * Tears));
+			Drop.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Drop);
+			FCanvasNGonItem Glint(FVector2D(X - Radius * 0.35f, Y - Radius * 0.4f), FVector2D(Radius * 0.25f, Radius * 0.25f), 8,
+				FLinearColor(1.f, 1.f, 1.f, 0.55f * Tears));
+			Glint.BlendMode = SE_BLEND_Translucent;
+			Canvas->DrawItem(Glint);
+		}
+	}
+
 	const float Alpha = Hands ? Hands->GetHurtAlpha() : 0.f;
 	if (Alpha <= 0.01f)
 	{
@@ -780,10 +810,14 @@ float AYosypHUD::DrawWrapped(const FText& Text, FVector2D Position, const FLinea
 void AYosypHUD::DrawPrologueIntro()
 {
 	const UYosypPrologueSubsystem* Prologue = UYosypPrologueSubsystem::Get(this);
-	FCanvasTileItem Backdrop(FVector2D::ZeroVector, FVector2D(Canvas->ClipX, Canvas->ClipY), FLinearColor::Black);
-	Canvas->DrawItem(Backdrop);
+	// Живі кадри (AYosypPrologueCutscene) у кіношних смугах, текст — субтитрами в нижній смузі.
+	const float Bar = Canvas->ClipY * 0.2f;
+	FCanvasTileItem TopBar(FVector2D::ZeroVector, FVector2D(Canvas->ClipX, Canvas->ClipY * 0.09f), FLinearColor::Black);
+	Canvas->DrawItem(TopBar);
+	FCanvasTileItem BottomBar(FVector2D(0.f, Canvas->ClipY - Bar), FVector2D(Canvas->ClipX, Bar), FLinearColor::Black);
+	Canvas->DrawItem(BottomBar);
 	const float X = Canvas->ClipX * 0.5f;
-	float Y = Canvas->ClipY * 0.38f;
+	float Y = Canvas->ClipY - Bar + FontSize;
 	Y += DrawWrapped(Prologue->GetIntroCard(), FVector2D(X, Y), TextColor, 60, true);
 	Y += FontSize * 2.f;
 	DrawLine(FText::Format(LOCTEXT("IntroNext", "[E] далі   ({0}/{1})"), Prologue->GetIntroCardIndex() + 1, Prologue->GetIntroCardCount()),

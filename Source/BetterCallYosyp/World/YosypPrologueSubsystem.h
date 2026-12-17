@@ -4,6 +4,9 @@
 #include "Subsystems/WorldSubsystem.h"
 #include "YosypPrologueSubsystem.generated.h"
 
+class UAudioComponent;
+class AYosypPrologueCutscene;
+
 class AYosypStill;
 class AYosypItemPickup;
 class AYosypMoldPatch;
@@ -76,6 +79,10 @@ public:
 	FText GetIntroCard() const;
 	/** E на картці: наступна, після останньої — гра. */
 	void AdvanceIntro();
+	/** Ключ озвучки картки в Yosyp Audio -> Sounds (VO_Prologue_Card<N>). */
+	static FName GetIntroVoiceKey(int32 Card);
+	/** Живі кадри під картками (nullptr поза картками). */
+	AYosypPrologueCutscene* GetCutscene() const { return Cutscene; }
 
 	// --- Підказка на HUD ---
 	FText GetObjective() const;
@@ -137,6 +144,20 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<AYosypMoldPatch> MoldPatch;
+
+	/** Озвучка поточної картки: обривається, коли гравець гортає далі. */
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> IntroVoice;
+
+	/** Декорація з камерою під картками: ставиться за селом на час карток. */
+	UPROPERTY(Transient)
+	TObjectPtr<AYosypPrologueCutscene> Cutscene;
+
+	void PlayIntroVoice();
+	void StopIntroVoice();
+	/** Кадр і голос поточної картки. */
+	void ShowIntroCard();
+	void EndCutscene();
 
 	FText Message;
 	float MessageTime = -100.f;

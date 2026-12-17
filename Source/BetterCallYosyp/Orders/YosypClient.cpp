@@ -36,6 +36,10 @@ namespace
 	const FName ClientHeatLevelParam(TEXT("HeatLevel"));
 	const FName ClientHeatTintParam(TEXT("HeatTint"));
 	const FName ClientSootParam(TEXT("Soot"));
+	const FName ClientEyeRedParam(TEXT("EyeRed"));
+	/** Швидкість, під яку зроблено цикл ходьби клієнтів (Walk, Art/Characters/Shared/fire_anims.py), см/с:
+	 *  play rate = швидкість / це, щоб ступні не ковзали (те саме, що YosypClientFire::WalkAnimSpeed). */
+	constexpr float ClientWalkAnimSpeed = 64.f;
 
 	/** Завантажити ассет, лише якщо його пакет існує: поки персонажа не імпортовано, без попереджень у лозі. */
 	template <typename T>
@@ -99,11 +103,21 @@ AYosypClient::AYosypClient()
 	HandProp->SetGenerateOverlapEvents(false);
 	HandProp->SetVisibility(false);
 
-	DrunkSpeech = LOCTEXT("DrunkSpeech", "Фух, щось мені, внучку, поганенько стало…");
+	DrunkSpeech = LOCTEXT("DrunkSpeech", "Фух, щось мені поганенько стало…");
+	TripSpeech = LOCTEXT("TripSpeech", "Ой-ой-ой… БАБАХ!");
+	TripSitSpeech = LOCTEXT("TripSitSpeech", "Хто тут поставив цю сходинку…");
 	BoilSpeech = LOCTEXT("BoilSpeech", "О-ох… пече… ПЕЧЕ-Е-Е!");
 	PanicSpeech = LOCTEXT("PanicSpeech", "Води! Води-и-и!");
 	WetSpeech = LOCTEXT("WetSpeech", "Фу-ух… Оце пробрало!");
 	WallSpeech = LOCTEXT("WallSpeech", "Фух… піду я перепочину");
+	HopakSpeech = {LOCTEXT("HopakSpeech1", "Гоп! Гоп! Гоп!"), LOCTEXT("HopakSpeech2", "Ех, розгуляйся, душа!"),
+		LOCTEXT("HopakSpeech3", "А ну, розступись!"), LOCTEXT("HopakSpeech4", "Іх-ха-а!")};
+	RedEyesSpeech = LOCTEXT("RedEyesSpeech", "Ох… аж очі на лоба полізли!");
+	SneezeWindupSpeech = LOCTEXT("SneezeWindupSpeech", "А… а-а… а-а-а…");
+	SneezeSpeech = LOCTEXT("SneezeSpeech", "А-А-АПЧХИ-И-И!");
+	KettleHeatSpeech = LOCTEXT("KettleHeatSpeech", "Ух… пече-е-е…");
+	KettleWhistleSpeech = LOCTEXT("KettleWhistleSpeech", "Ф'Ю-Ю-Ю-Ю-Ю!");
+	KettleExhaleSpeech = LOCTEXT("KettleExhaleSpeech", "Фу-у-ух… аж пара з вух пішла!");
 }
 
 bool AYosypClient::ApplyCharacterArt()
@@ -165,7 +179,11 @@ void AYosypClient::LoadCharacterAnimations()
 		&CharacterArt.LieDownAnim, &CharacterArt.SleepAnim, &CharacterArt.GetUpAnim, &CharacterArt.ShuffleAnim,
 		&CharacterArt.BoilAnim, &CharacterArt.FireBreathAnim, &CharacterArt.PanicRunAnim, &CharacterArt.DunkAnim, &CharacterArt.WalkAnim,
 		&CharacterArt.WallSitDownAnim, &CharacterArt.WallSitAnim, &CharacterArt.WallLieDownAnim, &CharacterArt.WallSleepAnim,
-		&CharacterArt.WallGetUpAnim };
+		&CharacterArt.WallGetUpAnim, &CharacterArt.RedEyesAnim,
+		&CharacterArt.CounterSitDownAnim, &CharacterArt.CounterSitAnim, &CharacterArt.CounterLieDownAnim, &CharacterArt.CounterSleepAnim,
+		&CharacterArt.CounterGetUpAnim, &CharacterArt.EarSmokeAnim,
+		&CharacterArt.TripFallAnim, &CharacterArt.TripSitAnim, &CharacterArt.TripLieDownAnim, &CharacterArt.TripSleepAnim,
+		&CharacterArt.TripGetUpAnim };
 	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypClientAnim::Count), "one entry per EYosypClientAnim");
 
 	const USkeletalMesh* SkeletalMesh = CharacterMesh->GetSkeletalMeshAsset();
@@ -231,6 +249,14 @@ void AYosypClient::UpdateAnimState(float DeltaSeconds)
 	{
 		Wanted = EYosypClientAnim::Hopak;
 	}
+	else if (DrinkEffect->GetEffect() == EYosypDrinkEffect::RedEyes && HasAnim(EYosypClientAnim::RedEyes))
+	{
+		Wanted = EYosypClientAnim::RedEyes;
+	}
+	else if (DrinkEffect->GetEffect() == EYosypDrinkEffect::EarSmoke && HasAnim(EYosypClientAnim::EarSmoke))
+	{
+		Wanted = EYosypClientAnim::EarSmoke;
+	}
 	else if (bAggressive)
 	{
 		Wanted = EYosypClientAnim::Angry;
@@ -243,7 +269,8 @@ void AYosypClient::UpdateAnimState(float DeltaSeconds)
 	if (Wanted != CurrentAnim)
 	{
 		CurrentAnim = Wanted;
-		PlayClientAnim(Wanted, true);
+		// Хрінівка й «чайник» — одна анімація на весь ефект (чих на SneezeTime, пара з вух), не цикл.
+		PlayClientAnim(Wanted, Wanted != EYosypClientAnim::RedEyes && Wanted != EYosypClientAnim::EarSmoke);
 	}
 	OneShotLeft = 0.f;
 }
@@ -266,6 +293,10 @@ FLinearColor AYosypClient::GetFaceTint() const
 	{
 		return BlueFaceTint;
 	}
+	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak)
+	{
+		return HopakFaceTint; // розчервонівся від танцю
+	}
 	return bAggressive ? AngryFaceTint : FLinearColor::White;
 }
 
@@ -277,6 +308,7 @@ void AYosypClient::UpdateFaceTint()
 		FaceMaterial->SetVectorParameterValue(ClientFaceTintParam, GetFaceTint());
 		FaceMaterial->SetScalarParameterValue(ClientHeatLevelParam, HeatLevel);
 		FaceMaterial->SetVectorParameterValue(ClientHeatTintParam, HeatTint);
+		FaceMaterial->SetScalarParameterValue(ClientEyeRedParam, EyeRedAmount);
 	}
 	if (HairMaterial)
 	{
@@ -321,6 +353,7 @@ void AYosypClient::Tick(float DeltaSeconds)
 	TickDrunk(DeltaSeconds);
 	TickFire(DeltaSeconds);
 	UpdateAnimState(DeltaSeconds);
+	TickDrinkFx(DeltaSeconds);
 	HitFlashLeft = FMath::Max(0.f, HitFlashLeft - DeltaSeconds);
 	UpdateFaceTint();
 	if (bHasCharacter)
@@ -374,6 +407,13 @@ void AYosypClient::BeginPlay()
 	}
 	// Гопак заглушки — підскоки й оберти циліндра; анімований персонаж танцює анімацією HopakAnim.
 	DrinkEffect->SetBody(bHasCharacter ? nullptr : Mesh.Get());
+	// Ноти гопака й дим з вух — над головою справжнього зросту; хрінівку з RedEyesAnim показують власні очі.
+	if (const USkeletalMesh* SkeletalMesh = bHasCharacter ? CharacterMesh->GetSkeletalMeshAsset() : nullptr)
+	{
+		DrinkEffect->SetHeadHeight(SkeletalMesh->GetImportedBounds().BoxExtent.Z * 2.f);
+	}
+	DrinkEffect->SetShowStubEyes(!HasAnim(EYosypClientAnim::RedEyes));
+	DrinkEffect->SetShowStubSmoke(!HasAnim(EYosypClientAnim::EarSmoke));
 	// Синя куля над головою — лише для заглушки; персонаж синіє обличчям (FaceTint).
 	DrinkEffect->SetShowBlueHead(!bHasCharacter);
 	UpdateColor();
@@ -737,6 +777,29 @@ float AYosypClient::GetAnimLength(EYosypClientAnim Anim, float Fallback) const
 
 FText AYosypClient::GetSpeech() const
 {
+	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak && !HopakSpeech.IsEmpty())
+	{
+		const int32 Line = FMath::FloorToInt(DrinkEffect->GetElapsed() / FMath::Max(0.2f, HopakSpeechSeconds));
+		return HopakSpeech[Line % HopakSpeech.Num()];
+	}
+	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::RedEyes)
+	{
+		if (!bHasCharacter || !HasAnim(EYosypClientAnim::RedEyes))
+		{
+			return RedEyesSpeech; // заглушка не чхає
+		}
+		const float Elapsed = DrinkEffect->GetElapsed();
+		if (Elapsed >= SneezeTime)
+		{
+			return SneezeSpeech;
+		}
+		return Elapsed >= SneezeTime - SneezeWindupSeconds ? SneezeWindupSpeech : RedEyesSpeech;
+	}
+	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::EarSmoke && bHasCharacter && HasAnim(EYosypClientAnim::EarSmoke))
+	{
+		const float Elapsed = DrinkEffect->GetElapsed();
+		return Elapsed >= KettleExhaleTime ? KettleExhaleSpeech : Elapsed >= KettleJetStart ? KettleWhistleSpeech : KettleHeatSpeech;
+	}
 	switch (FirePhase)
 	{
 	case EYosypFirePhase::Boil:
@@ -749,16 +812,20 @@ FText AYosypClient::GetSpeech() const
 	default:
 		break;
 	}
-	// Свої репліки клієнта з Data/Clients.csv (Колян — не дід, «внучку» не каже).
+	// Свої репліки клієнта з Data/Clients.csv (порожні — загальні: «внучку» каже лише дід зі своєї колонки).
 	const FYosypClientRow* Row = DrunkPhase != EYosypDrunkPhase::None ? UYosypDataLibrary::FindClient(ClientId) : nullptr;
 	const FText& Drunk = Row && !Row->DrunkSpeech.IsEmpty() ? Row->DrunkSpeech : DrunkSpeech;
-	const FText& Rest = Row && !Row->RestSpeech.IsEmpty() ? Row->RestSpeech : WallSpeech;
+	const FText& Rest = Row && !Row->RestSpeech.IsEmpty() ? Row->RestSpeech : bWallSeat ? WallSpeech : Drunk;
 	switch (DrunkPhase)
 	{
 	case EYosypDrunkPhase::Woozy:
 		return Drunk;
 	case EYosypDrunkPhase::ToBench:
-		return bWallSeat ? Rest : Drunk;
+		return Rest;
+	case EYosypDrunkPhase::SitDown:
+		return bTripSeat ? TripSpeech : FText::GetEmpty();
+	case EYosypDrunkPhase::Sit:
+		return bTripSeat ? TripSitSpeech : FText::GetEmpty();
 	case EYosypDrunkPhase::Sleep:
 		return LOCTEXT("Snore", "Хр-р-р… пс-с-с…");
 	default:
@@ -781,7 +848,34 @@ bool AYosypClient::StartDrunkSequence()
 	const FYosypClientRow* Row = UYosypDataLibrary::FindClient(ClientId);
 	const bool bGroundOnly = Row && Row->RestSpot == EYosypRestSpot::Ground;
 	bWallSeat = false;
+	bCounterSeat = false;
+	bTripSeat = false;
+	bWalkToSeat = false;
+	SeatYaw = RestYaw;
 	bBenchFound = bCanSit && !bGroundOnly && FindBench();
+	// Задкуючи до лавки (чи просто назад), чіпляється за виступ, що трапився раніше — і гепається на нього.
+	const bool bCanTrip = HasAnim(EYosypClientAnim::TripFall) && HasAnim(EYosypClientAnim::TripSit)
+		&& HasAnim(EYosypClientAnim::TripLieDown) && HasAnim(EYosypClientAnim::TripSleep) && HasAnim(EYosypClientAnim::TripGetUp);
+	if (bCanTrip && !bGroundOnly && !bCounterSeat)
+	{
+		const float MaxDistance = bBenchFound ? FVector::Dist2D(HomeLocation, SitPoint) - 30.f : BenchSearchDistance;
+		const FVector BenchSit = SitPoint;
+		const FVector BenchStand = StandPoint;
+		const float BenchOffset = BenchSeatOffset;
+		if (FindTripLedge(MaxDistance))
+		{
+			bTripSeat = true;
+			bBenchFound = true;
+		}
+		else
+		{
+			SitPoint = BenchSit;
+			StandPoint = BenchStand;
+			BenchSeatOffset = BenchOffset;
+		}
+	}
+	// До прилавка — обличчям уперед, звичайним кроком; біля нього розвертається спиною й вилазить.
+	bWalkToSeat = bCounterSeat && HasAnim(EYosypClientAnim::Walk);
 	if (!bBenchFound && bCanSitByWall)
 	{
 		if (!FindWall())
@@ -802,7 +896,10 @@ bool AYosypClient::StartDrunkSequence()
 		}
 	}
 	UE_LOG(LogYosyp, Log, TEXT("%s: samohon, %s"), *ClientId.ToString(),
-		bWallSeat ? TEXT("going to rest on the ground") : (bBenchFound ? TEXT("going to sleep on a bench") : TEXT("nowhere to sit, sways in place")));
+		bWallSeat ? TEXT("going to rest on the ground")
+		: bTripSeat ? TEXT("backing up, will trip over a ledge and sleep on it")
+		: bCounterSeat ? TEXT("climbing onto a counter to sleep")
+		: (bBenchFound ? TEXT("going to sleep on a bench") : TEXT("nowhere to sit, sways in place")));
 	BlueAmount = 0.f;
 	SetDrunkPhase(EYosypDrunkPhase::Woozy);
 	return true;
@@ -825,17 +922,25 @@ bool AYosypClient::FindBench()
 		Params.AddIgnoredActor(Player);
 	}
 	const float FloorZ = HomeLocation.Z;
+	// Прилавок (вищий за лавку) бере лише персонаж з анімаціями Counter*.
+	const bool bCanClimb = HasAnim(EYosypClientAnim::CounterSitDown) && HasAnim(EYosypClientAnim::CounterSit)
+		&& HasAnim(EYosypClientAnim::CounterLieDown) && HasAnim(EYosypClientAnim::CounterSleep) && HasAnim(EYosypClientAnim::CounterGetUp);
+	const float TopLimit = bCanClimb ? CounterMaxHeight : BenchMaxHeight;
+	auto Usable = [&](float Height)
+	{
+		return (Height >= BenchMinHeight && Height <= BenchMaxHeight) || (bCanClimb && Height >= CounterMinHeight && Height <= CounterMaxHeight);
+	};
 	auto SeatAt = [&](const FVector& Point, float& OutHeight)
 	{
 		FHitResult Hit;
-		const FVector Start(Point.X, Point.Y, FloorZ + BenchMaxHeight + 30.f);
+		const FVector Start(Point.X, Point.Y, FloorZ + TopLimit + 30.f);
 		const FVector End(Point.X, Point.Y, FloorZ + 5.f);
 		if (!World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) || Hit.ImpactNormal.Z < 0.7f)
 		{
 			return false;
 		}
 		OutHeight = Hit.ImpactPoint.Z - FloorZ;
-		return OutHeight >= BenchMinHeight && OutHeight <= BenchMaxHeight;
+		return Usable(OutHeight);
 	};
 
 	float Front = -1.f;
@@ -852,14 +957,30 @@ bool AYosypClient::FindBench()
 	{
 		return false;
 	}
+	const bool bCounter = SeatHeight > BenchMaxHeight;
 	float Back = Front;
 	float Unused = 0.f;
 	for (float Distance = Front + 10.f; Distance <= Front + 100.f && SeatAt(HomeLocation - Forward * Distance, Unused); Distance += 10.f)
 	{
 		Back = Distance;
 	}
-	// Таз — на ~22 см за переднім краєм сидіння (як у анімаціях), але не далі за середину глибокої лавки.
-	const FVector Seat = HomeLocation - Forward * FMath::Min(Front + 22.f, (Front + Back) * 0.5f + 5.f);
+	// Чи є куди сісти спиною: цоколь під стіною (вузький виступ, над яким одразу стіна) — не лавка.
+	float Room = Back - Front + 10.f;
+	if (!bCounter)
+	{
+		FHitResult Wall;
+		const FVector From = HomeLocation - Forward * (Front - 5.f) + FVector(0.f, 0.f, SeatHeight + 40.f);
+		if (World->LineTraceSingleByChannel(Wall, From, From - Forward * 45.f, ECC_Visibility, Params))
+		{
+			Room = FMath::Min(Room, Wall.Distance - 5.f);
+		}
+		if (Room < BenchMinDepth)
+		{
+			return false;
+		}
+	}
+	// Таз — на ~22 см за переднім краєм сидіння (як у анімаціях), але не далі за середину глибокої лавки й не в стіну.
+	const FVector Seat = HomeLocation - Forward * FMath::Min3(Front + 22.f, (Front + Back) * 0.5f + 5.f, Front + Room - 12.f);
 	float LeftRoom = 0.f;
 	float RightRoom = 0.f;
 	for (float Offset = 10.f; Offset <= 150.f && SeatAt(Seat + Left * Offset, Unused); Offset += 10.f)
@@ -877,8 +998,67 @@ bool AYosypClient::FindBench()
 	SitPoint = Seat + Left * Lateral;
 	SitPoint.Z = FloorZ;
 	StandPoint = SitPoint + Forward * SitStepForward;
-	BenchSeatOffset = SeatHeight - AnimSeatHeight;
+	bCounterSeat = bCounter;
+	BenchSeatOffset = SeatHeight - (bCounter ? AnimCounterHeight : AnimSeatHeight);
 	return true;
+}
+
+bool AYosypClient::FindTripLedge(float MaxDistance)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	const FRotator Rest(0.f, RestYaw, 0.f);
+	const FVector Forward = Rest.Vector();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(YosypTripLedge), false, this);
+	if (APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		Params.AddIgnoredActor(Player);
+	}
+	const float FloorZ = HomeLocation.Z;
+	// Висота горизонтальної поверхні на Distance позаду (над підлогою), або false, якщо там нічого рівного.
+	auto GroundAt = [&](float Distance, float& OutHeight)
+	{
+		FHitResult Hit;
+		const FVector Point = HomeLocation - Forward * Distance;
+		if (!World->LineTraceSingleByChannel(Hit, FVector(Point.X, Point.Y, FloorZ + TripMaxStep + 40.f),
+				FVector(Point.X, Point.Y, FloorZ - 20.f), ECC_Visibility, Params) || Hit.ImpactNormal.Z < 0.7f)
+		{
+			return false;
+		}
+		OutHeight = Hit.ImpactPoint.Z - FloorZ;
+		return true;
+	};
+	for (float Distance = TripHeelGap + 10.f; Distance <= MaxDistance; Distance += 2.5f)
+	{
+		float Height = 0.f;
+		if (!GroundAt(Distance, Height) || Height < TripMinStep)
+		{
+			continue;
+		}
+		if (Height > TripMaxStep)
+		{
+			return false; // спершу щось вище за сходинку — не перечепиться
+		}
+		// За краєм має бути рівне місце, щоб лягти на спину (не лавка, не ще одна сходинка).
+		for (float Behind = 10.f; Behind <= TripLieRoom; Behind += 10.f)
+		{
+			float Next = 0.f;
+			if (!GroundAt(Distance + Behind, Next) || FMath::Abs(Next - Height) > 4.f)
+			{
+				return false;
+			}
+		}
+		TripLedgeHeight = Height;
+		SitPoint = HomeLocation - Forward * (Distance - TripHeelGap);
+		SitPoint.Z = FloorZ;
+		StandPoint = SitPoint; // підводиться над тим самим місцем, звідки впав
+		BenchSeatOffset = Height - AnimTripLedgeHeight;
+		return true;
+	}
+	return false;
 }
 
 bool AYosypClient::FindWall()
@@ -970,6 +1150,42 @@ void AYosypClient::SetupGroundRest()
 
 EYosypClientAnim AYosypClient::SeatAnim(EYosypClientAnim BenchAnim) const
 {
+	if (bTripSeat)
+	{
+		switch (BenchAnim)
+		{
+		case EYosypClientAnim::SitDown:
+			return EYosypClientAnim::TripFall;
+		case EYosypClientAnim::Sit:
+			return EYosypClientAnim::TripSit;
+		case EYosypClientAnim::LieDown:
+			return EYosypClientAnim::TripLieDown;
+		case EYosypClientAnim::Sleep:
+			return EYosypClientAnim::TripSleep;
+		case EYosypClientAnim::GetUp:
+			return EYosypClientAnim::TripGetUp;
+		default:
+			return BenchAnim;
+		}
+	}
+	if (bCounterSeat)
+	{
+		switch (BenchAnim)
+		{
+		case EYosypClientAnim::SitDown:
+			return EYosypClientAnim::CounterSitDown;
+		case EYosypClientAnim::Sit:
+			return EYosypClientAnim::CounterSit;
+		case EYosypClientAnim::LieDown:
+			return EYosypClientAnim::CounterLieDown;
+		case EYosypClientAnim::Sleep:
+			return EYosypClientAnim::CounterSleep;
+		case EYosypClientAnim::GetUp:
+			return EYosypClientAnim::CounterGetUp;
+		default:
+			return BenchAnim;
+		}
+	}
 	if (!bWallSeat)
 	{
 		return BenchAnim;
@@ -1032,22 +1248,19 @@ void AYosypClient::SetDrunkPhase(EYosypDrunkPhase Phase)
 		PlayClientAnim(EYosypClientAnim::Woozy, true);
 		break;
 	case EYosypDrunkPhase::ToBench:
-		if (bWallSeat)
-		{
-			// до стіни — обличчям уперед, тими самими дрібними кроками задом наперед
-			const FVector To = StandPoint - GetActorLocation();
-			if (!To.IsNearlyZero(1.f))
-			{
-				SetActorRotation(FRotator(0.f, To.Rotation().Yaw, 0.f));
-			}
-		}
-		else
+		if (!bWallSeat && !bWalkToSeat)
 		{
 			SetActorRotation(FRotator(0.f, RestYaw, 0.f));
 		}
-		// дрібними кроками назад (без ShuffleAnim — хитаючись, як стояв)
-		if (HasAnim(EYosypClientAnim::Shuffle))
+		if (bWalkToSeat)
 		{
+			// до прилавка — звичайним кроком (розвертається в TickDrunk)
+			CurrentAnim = EYosypClientAnim::Walk;
+			PlayClientAnim(EYosypClientAnim::Walk, true, DrunkWalkSpeed / ClientWalkAnimSpeed);
+		}
+		else if (HasAnim(EYosypClientAnim::Shuffle))
+		{
+			// дрібними кроками назад (без ShuffleAnim — хитаючись, як стояв); до стіни — обличчям уперед, задом наперед
 			CurrentAnim = EYosypClientAnim::Shuffle;
 			PlayClientAnim(EYosypClientAnim::Shuffle, true, bWallSeat ? -1.f : 1.f);
 		}
@@ -1061,12 +1274,9 @@ void AYosypClient::SetDrunkPhase(EYosypDrunkPhase Phase)
 	}
 	case EYosypDrunkPhase::SitDown:
 		// Анімація починається тілом на SitStepForward (біля стіни — WallStepForward) попереду точки актора:
-		// ставимо актора над місцем, тіло лишається де було.
+		// ставимо актора над місцем, тіло лишається де було. Перечіпується — над самим місцем (SitPoint = StandPoint).
 		SetActorLocation(FVector(SitPoint.X, SitPoint.Y, GetActorLocation().Z));
-		if (bWallSeat)
-		{
-			SetActorRotation(FRotator(0.f, SeatYaw, 0.f));
-		}
+		SetActorRotation(FRotator(0.f, SeatYaw, 0.f));
 		CurrentAnim = SeatAnim(EYosypClientAnim::SitDown);
 		DrunkPhaseLength = GetAnimLength(CurrentAnim, 1.3f);
 		PlayClientAnim(CurrentAnim, false);
@@ -1097,10 +1307,19 @@ void AYosypClient::SetDrunkPhase(EYosypDrunkPhase Phase)
 		// GetUp закінчується стоячи на SitStepForward попереду: переносимо актора туди, тіло лишається де було.
 		SetActorLocation(FVector(StandPoint.X, StandPoint.Y, GetActorLocation().Z));
 		SetSeatOffset(0.f);
-		// ті самі дрібні кроки, задом наперед — уперед, на своє місце
-		const bool bShuffle = HasAnim(EYosypClientAnim::Shuffle);
-		CurrentAnim = bShuffle ? EYosypClientAnim::Shuffle : EYosypClientAnim::Woozy;
-		PlayClientAnim(CurrentAnim, true, bShuffle ? -1.f : 1.f);
+		if (bWalkToSeat)
+		{
+			// від прилавка — звичайним кроком, обличчям додому
+			CurrentAnim = EYosypClientAnim::Walk;
+			PlayClientAnim(EYosypClientAnim::Walk, true, DrunkWalkSpeed / ClientWalkAnimSpeed);
+		}
+		else
+		{
+			// ті самі дрібні кроки, задом наперед — уперед, на своє місце
+			const bool bShuffle = HasAnim(EYosypClientAnim::Shuffle);
+			CurrentAnim = bShuffle ? EYosypClientAnim::Shuffle : EYosypClientAnim::Woozy;
+			PlayClientAnim(CurrentAnim, true, bShuffle ? -1.f : 1.f);
+		}
 	}
 }
 
@@ -1125,9 +1344,9 @@ void AYosypClient::TickDrunk(float DeltaSeconds)
 	}
 	else
 	{
-		// трохи — одразу як випив, повністю — як сів на лавку
+		// трохи — одразу як випив, повністю — як сів на лавку; нікуди сісти — синіє повністю, поки хитається
 		const bool bSeated = DrunkPhase == EYosypDrunkPhase::SitDown || DrunkPhase == EYosypDrunkPhase::Sit || DrunkPhase == EYosypDrunkPhase::LieDown;
-		const float Target = bSeated ? 1.f : WoozyBlueAmount;
+		const float Target = !bBenchFound ? (Alpha < 0.8f ? 1.f : 0.f) : (bSeated ? 1.f : WoozyBlueAmount);
 		BlueAmount = FMath::FInterpConstantTo(BlueAmount, Target, DeltaSeconds, 1.f / BlueRampSeconds);
 	}
 
@@ -1140,17 +1359,29 @@ void AYosypClient::TickDrunk(float DeltaSeconds)
 		}
 		break;
 	case EYosypDrunkPhase::ToBench:
-		if (bWallSeat && FVector::Dist2D(GetActorLocation(), StandPoint) < 1.f)
+		if ((bWallSeat || bWalkToSeat) && FVector::Dist2D(GetActorLocation(), StandPoint) < 1.f)
 		{
-			// дійшов до стіни: розвертається до неї спиною, тоді сідає
-			const float Yaw = FMath::FixedTurn(GetActorRotation().Yaw, SeatYaw, 180.f * DeltaSeconds);
+			// дійшов до стіни чи прилавка: розвертається до нього спиною, тоді сідає
+			const float Yaw = FMath::FixedTurn(GetActorRotation().Yaw, SeatYaw, DrunkTurnSpeed * DeltaSeconds);
 			SetActorRotation(FRotator(0.f, Yaw, 0.f));
 			if (FMath::Abs(FRotator::NormalizeAxis(Yaw - SeatYaw)) < 1.f)
 			{
 				SetDrunkPhase(EYosypDrunkPhase::SitDown);
 			}
 		}
-		else if (MoveToward(StandPoint, DeltaSeconds) && !bWallSeat) // до лавки задкує, не обертаючись
+		else if (bWallSeat || bWalkToSeat)
+		{
+			// спершу розвертається обличчям до місця, тоді йде
+			const FVector To = StandPoint - GetActorLocation();
+			const float Want = To.Rotation().Yaw;
+			const float Yaw = FMath::FixedTurn(GetActorRotation().Yaw, Want, DrunkTurnSpeed * DeltaSeconds);
+			SetActorRotation(FRotator(0.f, Yaw, 0.f));
+			if (FMath::Abs(FRotator::NormalizeAxis(Yaw - Want)) < 10.f)
+			{
+				MoveToward(StandPoint, DeltaSeconds);
+			}
+		}
+		else if (MoveToward(StandPoint, DeltaSeconds)) // до лавки чи виступу задкує, не обертаючись
 		{
 			SetDrunkPhase(EYosypDrunkPhase::SitDown);
 		}

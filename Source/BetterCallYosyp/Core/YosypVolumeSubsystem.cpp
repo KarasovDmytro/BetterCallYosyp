@@ -59,7 +59,7 @@ void UYosypVolumeSubsystem::ApplyVolumes()
 	{
 		return;
 	}
-	const EYosypVolumeChannel Channels[] = { EYosypVolumeChannel::Music, EYosypVolumeChannel::Sfx, EYosypVolumeChannel::Ambience };
+	const EYosypVolumeChannel Channels[] = { EYosypVolumeChannel::Music, EYosypVolumeChannel::Sfx, EYosypVolumeChannel::Ambience, EYosypVolumeChannel::Voice };
 	for (const EYosypVolumeChannel Channel : Channels)
 	{
 		if (USoundClass* Class = UYosypAudioSettings::GetSoundClass(Channel))

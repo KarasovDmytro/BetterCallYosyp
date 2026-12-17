@@ -19,6 +19,8 @@ namespace YosypHands
 	// Предмет «у руці»: внизу праворуч, трохи менший, ніж на підлозі.
 	const FVector HeldItemOffset(30.f, 2.f, 2.f);
 	constexpr float HeldItemScale = 0.33f;
+	// Сльози застилають очі одразу (бризки в обличчя), а наприкінці розвиднюється за стільки секунд.
+	constexpr float TearsOutSeconds = 1.5f;
 }
 
 UYosypHandsComponent::UYosypHandsComponent()
@@ -138,6 +140,22 @@ float UYosypHandsComponent::GetHurtAlpha() const
 	return FMath::Clamp(FMath::Max(Fresh, LowHealth), 0.f, 1.f);
 }
 
+void UYosypHandsComponent::PlayTears(float Seconds)
+{
+	TearsTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+	TearsSeconds = FMath::Max(0.5f, Seconds);
+}
+
+float UYosypHandsComponent::GetTearsAlpha() const
+{
+	const float Elapsed = GetWorld() ? GetWorld()->GetTimeSeconds() - TearsTime : 1000.f;
+	if (Elapsed < 0.f || Elapsed >= TearsSeconds)
+	{
+		return 0.f;
+	}
+	return FMath::Clamp((TearsSeconds - Elapsed) / YosypHands::TearsOutSeconds, 0.f, 1.f);
+}
+
 void UYosypHandsComponent::UpdateHeldItem()
 {
 	const UYosypInventoryComponent* Inventory = GetOwner()->FindComponentByClass<UYosypInventoryComponent>();
@@ -216,6 +234,23 @@ void UYosypHandsComponent::TickComponent(float DeltaTime, ELevelTick TickType, F
 	LeftHand->SetRelativeRotation(FRotator(RightHandRotation.Pitch, -RightHandRotation.Yaw, 0.f));
 
 	ApplyCameraKick();
+	// Сльози: усе розпливається (кінематографічна глибина різкості з фокусом під носом), блакитнуватий відтінок, голова хитається.
+	const float Tears = GetTearsAlpha();
+	Camera->PostProcessBlendWeight = Tears;
+	if (Tears > 0.f)
+	{
+		FPostProcessSettings& Settings = Camera->PostProcessSettings;
+		Settings.bOverride_DepthOfFieldFocalDistance = true;
+		Settings.DepthOfFieldFocalDistance = 2.f;
+		Settings.bOverride_DepthOfFieldFstop = true;
+		Settings.DepthOfFieldFstop = 0.7f;
+		Settings.bOverride_DepthOfFieldMinFstop = true;
+		Settings.DepthOfFieldMinFstop = 0.7f;
+		Settings.bOverride_SceneColorTint = true;
+		Settings.SceneColorTint = FLinearColor(0.82f, 0.9f, 1.f);
+		const float Time = GetWorld()->GetTimeSeconds();
+		Camera->AddAdditiveOffset(FTransform(FRotator(1.2f * Tears * FMath::Sin(Time * 2.3f), 0.f, 2.5f * Tears * FMath::Sin(Time * 1.7f))), 0.f);
+	}
 	// Удар відчувається: камера смикається вперед за кулаком, а при влучанні ще й «відскакує».
 	Camera->AddAdditiveOffset(FTransform(FRotator(bPunchHit ? 1.5f * Punch : 0.f, 0.f, 0.f), FVector(6.f * Punch, 0.f, 0.f)), 0.f);
 }

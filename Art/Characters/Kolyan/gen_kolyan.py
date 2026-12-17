@@ -138,7 +138,6 @@ for nm, sx in (("R", 1), ("L", -1)):
     w('ear%s = hd(sphere(0.028, segs=10, rings=8) | scale(0.45, 0.80, 1.20) | move(%.3f, 0.004, %.3f)) | mat("face", color=_skin)' % (nm, sx * 0.113, hc - 0.010))
 w('nose = hd(sphere(0.036, segs=14, rings=10) | scale(1.05, 1.05, 1.0) | move(0, -0.116, %.3f)) | mat("face", color=_skin)' % (hc - 0.022))
 for nm, sx in (("R", 1), ("L", -1)):
-    w('eye%s = hd(sphere(0.0105, segs=10, rings=8) | scale(1.0, 0.55, 0.95) | move(%.3f, -0.104, %.3f)) | mat("face_eye", color=(0.06,0.05,0.05), roughness=0.3)' % (nm, sx * 0.040, hc + 0.012))
     pts = [(sx * .068, -.094, hc + .028), (sx * .044, -.109, hc + .031), (sx * .014, -.113, hc + .024)]
     w('brow%s = hd(tube([%s], r=0.0125)) | mat("face_brow", color=_hair)' % (nm, ", ".join(P3(p) for p in pts)))
 
@@ -152,6 +151,14 @@ def face_y(x, z):
         if q > 0:
             ys.append(cy - ry * math.sqrt(q))
     return min(ys) if ys else -0.06
+
+
+# білки очей — окремі шматки меша (кістки eye_l/eye_r, хрінівка вирячує їх); зіниця й райдужка — у текстурі
+EYE_X, EYE_Z, EYE_R = 0.040, hc + 0.007, 0.0130
+for nm, sx in (("R", 1), ("L", -1)):
+    ey = face_y(sx * EYE_X, EYE_Z) + 0.006
+    w('eye%s = hd(sphere(%.4f, segs=14, rings=10) | scale(1.0, 0.62, 0.82) | move(%.4f, %.4f, %.4f)) | mat("face_eye", color=(0.95,0.94,0.90), roughness=0.3)'
+      % (nm, EYE_R, sx * EYE_X, ey, EYE_Z))
 
 
 # рот: широкий, ледь кривуватий (правий кутик вище)
@@ -173,8 +180,8 @@ w('visor = hd(extrude2d([%s], -0.008, 0.008) | bevel(all, 0.006) | rot(10, 0, 0)
 
 D = os.path.dirname(os.path.abspath(__file__))
 names = ("legR legL pelvis bootR bootL torso waist bib sleeveR sleeveL foreR foreL handR handL neck head earR earL nose "
-         "eyeR eyeL browR browL mouth cap capbutton visor").split()
-acc = "strapR strapL strapbtnR strapbtnL".split()
+         "browR browL mouth cap capbutton visor").split()
+acc = "strapR strapL strapbtnR strapbtnL eyeR eyeL".split()
 src = "\n".join(L) + "\n"
 open(os.path.join(D, "Kolyan_parts.sculta"), "w", encoding="utf-8").write(src)
 merged = src + "SK_Kolyan = union([" + ", ".join(names) + "]) | smooth(angle=50) | unwrap(angle=45, margin=0.01)\n" \

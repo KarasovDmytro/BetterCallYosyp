@@ -1,9 +1,12 @@
 #include "World/YosypPrologueSubsystem.h"
 
 #include "BetterCallYosyp.h"
+#include "Components/AudioComponent.h"
+#include "Core/YosypAudioSettings.h"
 #include "Core/YosypDataLibrary.h"
 #include "Economy/YosypWalletComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "EngineUtils.h"
 #include "Inventory/YosypInventoryComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -17,6 +20,7 @@
 #include "Save/YosypSaveSubsystem.h"
 #include "World/YosypItemPickup.h"
 #include "World/YosypMoldPatch.h"
+#include "World/YosypPrologueCutscene.h"
 #include "World/YosypProperty.h"
 #include "World/YosypShopItem.h"
 #include "World/YosypPropertySubsystem.h"
@@ -255,6 +259,10 @@ void UYosypPrologueSubsystem::RestoreState(EYosypPrologueStep InStep)
 void UYosypPrologueSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (Step == EYosypPrologueStep::Intro && !IsValid(Cutscene) && GetWorld()->HasBegunPlay() && GetPlayer())
+	{
+		ShowIntroCard(); // картки з відновленого збереження
+	}
 	if (bPendingBegin && GetWorld()->HasBegunPlay() && GetPlayer())
 	{
 		Begin();
@@ -339,6 +347,11 @@ void UYosypPrologueSubsystem::SetStep(EYosypPrologueStep NewStep)
 	{
 		return;
 	}
+	if (Step == EYosypPrologueStep::Intro)
+	{
+		StopIntroVoice(); // картки пропустили чи догортали — голос не тягнеться в гру
+		EndCutscene();
+	}
 	Step = NewStep;
 	UE_LOG(LogYosyp, Log, TEXT("Prologue step: %s"), *UEnum::GetValueAsString(Step));
 	OnEnterStep(Step);
@@ -348,6 +361,9 @@ void UYosypPrologueSubsystem::OnEnterStep(EYosypPrologueStep InStep)
 {
 	switch (InStep)
 	{
+	case EYosypPrologueStep::Intro:
+		ShowIntroCard();
+		break;
 	case EYosypPrologueStep::FindSupplies:
 		SpawnMissingSupplies();
 		break;
@@ -521,7 +537,69 @@ void UYosypPrologueSubsystem::AdvanceIntro()
 	{
 		IntroCard = 0;
 		SetStep(EYosypPrologueStep::GoToShack);
+		return;
 	}
+	ShowIntroCard();
+}
+
+void UYosypPrologueSubsystem::ShowIntroCard()
+{
+	PlayIntroVoice();
+	if (!IsValid(Cutscene))
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Cutscene = GetWorld()->SpawnActor<AYosypPrologueCutscene>(AYosypPrologueCutscene::GetStageLocation(), AYosypPrologueCutscene::GetStageRotation(), Params);
+		APawn* Player = GetPlayer();
+		APlayerController* PC = Player ? Player->GetController<APlayerController>() : nullptr;
+		if (Cutscene && PC)
+		{
+			PC->SetViewTarget(Cutscene); // камера актора — його UCameraComponent
+		}
+	}
+	if (Cutscene)
+	{
+		Cutscene->ShowCard(IntroCard);
+	}
+}
+
+void UYosypPrologueSubsystem::EndCutscene()
+{
+	if (!IsValid(Cutscene))
+	{
+		Cutscene = nullptr;
+		return;
+	}
+	APawn* Player = GetPlayer();
+	if (APlayerController* PC = Player ? Player->GetController<APlayerController>() : nullptr)
+	{
+		if (PC->GetViewTarget() == Cutscene)
+		{
+			PC->SetViewTarget(Player);
+		}
+	}
+	Cutscene->Destroy();
+	Cutscene = nullptr;
+}
+
+FName UYosypPrologueSubsystem::GetIntroVoiceKey(int32 Card)
+{
+	return FName(*FString::Printf(TEXT("VO_Prologue_Card%d"), Card));
+}
+
+void UYosypPrologueSubsystem::PlayIntroVoice()
+{
+	StopIntroVoice();
+	IntroVoice = UYosypAudioSettings::PlayVoice(this, GetIntroVoiceKey(IntroCard));
+}
+
+void UYosypPrologueSubsystem::StopIntroVoice()
+{
+	if (IsValid(IntroVoice))
+	{
+		IntroVoice->Stop();
+	}
+	IntroVoice = nullptr;
 }
 
 FText UYosypPrologueSubsystem::GetObjective() const

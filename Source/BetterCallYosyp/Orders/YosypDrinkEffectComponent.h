@@ -15,6 +15,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FYosypDrinkEffectSignature, EYosypD
  * Косметичний ефект напою на клієнті (F-02). Поки немає арту — заглушки з простих форм:
  * синя «голова» (самогон), стрибки з обертанням (гопак), сірі кульки-дим з боків голови (медова з перцем),
  * помаранчеві кульки з «рота» (перцівка), великі червоні очі (хрінівка). Над клієнтом HUD пише підпис (GetLabel).
+ * Гопак у будь-кого — кольорові ноти над головою; заглушка ще й підіймає пил, коли приземляється (анімований клієнт
+ * пилить з-під ніг сам, AYosypClient::TickDrinkFx).
  * Арт підключається в Blueprint через OnEffectStarted / OnEffectEnded.
  */
 UCLASS(ClassGroup = (Yosyp), meta = (BlueprintSpawnableComponent))
@@ -41,15 +43,34 @@ public:
 	 *  й пускає частинки сам (SpawnPuff). */
 	void SetShowStubFire(bool bShow) { bShowStubFire = bShow; }
 
+	/** Сірі кульки «диму з вух» заглушки. Анімований клієнт з EarSmokeAnim пускає пару з вух сам (SpawnPuff). */
+	void SetShowStubSmoke(bool bShow) { bShowStubSmoke = bShow; }
+
 	/** Частинка-кулька в просторі актора (летить зі швидкістю, міняє розмір від Start до End за Life с).
-	 *  Рухається, лише поки грає якийсь ефект. */
-	void SpawnPuff(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float StartScale, float EndScale)
+	 *  Рухається, лише поки грає якийсь ефект. Gravity (см/с²) тягне вниз — краплі летять дугою. */
+	void SpawnPuff(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float StartScale, float EndScale,
+		float Gravity = 0.f)
 	{
-		SpawnParticle(LocalPos, LocalVelocity, Color, Life, StartScale, EndScale);
+		SpawnParticle(LocalPos, LocalVelocity, Color, Life, StartScale, EndScale).Gravity = Gravity;
 	}
 
 	/** Синя куля-«голова» самогону над заглушкою. Анімований клієнт синіє обличчям, тож кулю вимикає. */
 	void SetShowBlueHead(bool bShow) { bShowBlueHead = bShow; }
+
+	/** Червоні кулі-очі хрінівки. Анімований клієнт з RedEyesAnim вирячує власні очі, тож кулі вимикає. */
+	void SetShowStubEyes(bool bShow) { bShowStubEyes = bShow; }
+
+	/** Висота верху голови над точкою актора, см (заглушка — 180; анімований клієнт ставить свій зріст). */
+	void SetHeadHeight(float InHeight) { HeadHeight = FMath::Max(10.f, InHeight); }
+
+	/** Нота гопака: кругла голівка з паличкою, летить угору (простір актора). Рухається, лише поки грає ефект. */
+	void SpawnNote(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float Size);
+
+	/** Скільки секунд грає поточний ефект. */
+	float GetElapsed() const { return Elapsed; }
+
+	/** Скільки триватиме ефект (DrinkEffectSeconds); для PlayUntilStopped — без обмеження. */
+	float GetDuration() const { return bUntilStopped ? TNumericLimits<float>::Max() : Duration; }
 
 	/** Що підкидати й крутити під час гопака (тіло клієнта). */
 	void SetBody(USceneComponent* InBody) { BodyTarget = InBody; }
@@ -65,8 +86,11 @@ public:
 
 	static FText GetEffectLabel(EYosypDrinkEffect InEffect);
 
-	/** Скільки частинок (дим, вогонь) зараз видно — для тестів. */
+	/** Скільки частинок (дим, вогонь, пил, ноти) зараз видно — для тестів. */
 	int32 GetVisibleParticles() const;
+
+	/** Скільки нот гопака зараз видно — для тестів. */
+	int32 GetVisibleNotes() const;
 
 	UPROPERTY(BlueprintAssignable, Category = "Yosyp|Effects")
 	FYosypDrinkEffectSignature OnEffectStarted;
@@ -78,22 +102,34 @@ private:
 	struct FParticle
 	{
 		TObjectPtr<UStaticMeshComponent> Mesh;
+		/** Паличка ноти (лише в нот); рухається разом із Mesh. */
+		TObjectPtr<UStaticMeshComponent> Stem;
 		FVector Velocity = FVector::ZeroVector;
+		float Gravity = 0.f;
 		float Age = 0.f;
 		float Life = 0.f;
 		float StartScale = 0.f;
 		float EndScale = 0.f;
 	};
 
-	UStaticMeshComponent* MakeShape(const FLinearColor& Color, float Scale);
-	void SpawnParticle(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float StartScale, float EndScale);
+	UStaticMeshComponent* MakeShape(const FLinearColor& Color, float Scale, UStaticMesh* ShapeMesh = nullptr);
+	FParticle& SpawnParticle(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float StartScale,
+		float EndScale, bool bNote = false);
+	/** Поставити паличку ноти поруч із голівкою за поточним розміром. */
+	static void PlaceStem(const FParticle& Particle);
 	void ClearShapes();
 	/** Зріст клієнта-заглушки (верх голови відносно кореня актора). */
 	float GetHeadHeight() const;
 
 	EYosypDrinkEffect Effect = EYosypDrinkEffect::None;
 	bool bShowBlueHead = true;
+	bool bShowStubEyes = true;
+	float HeadHeight = 180.f;
+	/** Гопак заглушки: скільки разів уже приземлилася (пил на кожне приземлення). */
+	int32 HopakLandings = 0;
+	float NoteAccumulator = 0.f;
 	bool bShowStubFire = true;
+	bool bShowStubSmoke = true;
 	/** PlayUntilStopped: не зупинятися через DrinkEffectSeconds. */
 	bool bUntilStopped = false;
 	int32 Quality = 0;
@@ -114,6 +150,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> SphereMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> CylinderMesh;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> ShapeMaterial;

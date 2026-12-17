@@ -1,0 +1,7 @@
+# ParentsDoor — двері хати батьків для катсцени прологу (UYosypPrologueSubsystem / AYosypPrologueCutscene).
+# Z-up, метри. Півот — нижня петля: полотно йде від півота в +Y (у UE це −Y) на 1.0 м, висота 2.1, товщина 5 см.
+panel = box(0.05, 1.0, 2.1, at=(0, 0.5, 1.05)) | mat("door_blue", color=(0.22, 0.38, 0.62), roughness=0.6) | flat()
+panel_trim = [box(0.06, 0.8, 0.05, at=(0, 0.5, z)) for z in [0.35, 1.05, 1.75]] + [box(0.06, 0.05, 1.9, at=(0, y, 1.05)) for y in [0.12, 0.88]]
+  | mat("door_trim", color=(0.85, 0.85, 0.80), roughness=0.6) | flat()
+handle = box(0.1, 0.04, 0.03, at=(0.06, 0.86, 1.0)) | add(box(0.1, 0.04, 0.03, at=(-0.06, 0.86, 1.0)))
+  | mat("brass", color=(0.70, 0.55, 0.25), roughness=0.35, metallic=1.0) | flat()

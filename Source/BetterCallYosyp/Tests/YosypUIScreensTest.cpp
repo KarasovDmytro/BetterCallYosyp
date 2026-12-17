@@ -89,6 +89,12 @@ bool FYosypUIScreensTest::RunTest(const FString& Parameters)
 	}, TEXT("02_prologue_objective"));
 	Step([]
 	{
+		// Повідомлення навчання (жовте) має стояти під запискою, а не ховатися за нею.
+		UYosypPrologueSubsystem::Get(GetScreensWorld())->ShowMessage(
+			NSLOCTEXT("YosypUIScreens", "ScrapedShot", "Йосип нашкріб зі стіни щось живе. Хай буде дріжджами."));
+	}, TEXT("02b_prologue_message"));
+	Step([]
+	{
 		UWorld* World = GetScreensWorld();
 		UYosypPrologueSubsystem::Get(World)->Skip();
 		UYosypTimeSubsystem::Get(World)->SetHour(9.5f);

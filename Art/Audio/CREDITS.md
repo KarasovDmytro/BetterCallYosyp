@@ -51,3 +51,19 @@ university build (course project defence). Do not publish the game, a build or a
 | `MUS_Club_Alkoholizm.wav` | «Алкоголізм» — гурт ТІК | 167 s | Copyrighted, not licensed for redistribution |
 | `MUS_Club_Lisaped.wav` | «Лісапед» — Лісапетний батальйон | 223 s | Copyrighted, not licensed for redistribution |
 | `AMB_ClubLoop.wav` | «Олені» — гурт ТІК (old looping version) | 170 s | Copyrighted, not licensed for redistribution. Still referenced by the `District_Audio_Club` sound on the map; the radio silences it at runtime. |
+
+## Voice lines
+
+The prologue intro cards are voiced (`VO_Prologue_Card0..3`, played by `UYosypPrologueSubsystem` in the Voice volume channel).
+Generated with ElevenLabs text-to-speech (model `eleven_v4`, free plan) from the card texts, then trimmed, loudness-matched
+and converted to 16-bit 44.1 kHz mono WAV. The narration was generated as one take and split between cards 2 and 3.
+
+**ElevenLabs free-plan output is for non-commercial use only and must credit ElevenLabs.** Fine for this private university
+build (course project defence); credit "Voices: ElevenLabs" in any showing, and regenerate on a paid plan before any commercial release.
+
+| Asset | Line | Speaker (ElevenLabs voice) |
+| --- | --- | --- |
+| `VO_Prologue_Card0.wav` | «Йосипе, тобі двадцять п'ять…» | Мама — "Yosyp Mama – Village Mother 60" (designed with ElevenLabs Voice Design for this game, saved in the team's ElevenLabs library) |
+| `VO_Prologue_Card1.wav` | «Досить. Ось тобі цукор, ось подушка…» | Тато — CHERNENKO |
+| `VO_Prologue_Card2.wav` | «А куди ж я піду?..» + «Двері зачиняються…» | Йосип — Vladyslav; narrator — Oleg (Warm Science Storyteller) |
+| `VO_Prologue_Card3.wav` | «За городами стоїть стара халупа…» | Narrator — Oleg (Warm Science Storyteller) |

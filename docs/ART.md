@@ -47,7 +47,7 @@
 
 **Yosyp Art → Characters → «+»**: `Key` (як у таблиці вище; код читає `Police`, `Vendor.<VendorId>` і `Client.<ClientId>`/`Client`), `Mesh` — Skeletal Mesh,
 `HandProp` — предмет у правій руці (кістка `hand_r`, півот у хваті, вісь Z уздовж предмета), `FaceSlot` — слот обличчя (`HairSlot` — слот вусів і брів із параметром `Soot`, клієнти)
-з векторним параметром `FaceTint` (ним показується стан), анімації `Idle/Walk/Run/Attack/Stunned/Suspicious/Hit` (поліція; `Hit` — удар, що ще не оглушив), `Idle/Talk/Angry` (продавець), `Idle/Talk/Angry/Attack/Hit/Hopak` + «синька» (на лавці й `WallSitDown/WallSit/WallLieDown/WallSleep/WallGetUp` біля стіни) і перцівка `Boil/FireBreath/PanicRun/Dunk/Walk` (клієнт; `Hit` — реакція на удар Йосипа, без нього береться `Stunned`; `Angry` — цикл, поки лізе битися)
+з векторним параметром `FaceTint` (ним показується стан), анімації `Idle/Walk/Run/Attack/Stunned/Suspicious/Hit` (поліція; `Hit` — удар, що ще не оглушив), `Idle/Talk/Angry` (продавець), `Idle/Talk/Angry/Attack/Hit/Hopak/RedEyes` + «синька» (на лавці й `WallSitDown/WallSit/WallLieDown/WallSleep/WallGetUp` біля стіни) і перцівка `Boil/FireBreath/PanicRun/Dunk/Walk` (клієнт; `Hit` — реакція на удар Йосипа, без нього береться `Stunned`; `Angry` — цикл, поки лізе битися)
 і `WalkAnimSpeed/RunAnimSpeed` — швидкість (см/с), під яку зроблено цикли (play rate у грі = швидкість / це значення).
 Запис у Characters має пріоритет над Art з тим самим ключем; поки модель не імпортована, діє Art або заглушка.
 
@@ -66,6 +66,28 @@
 
 Четвертий — Колян-тракторист, клієнт: `Art/Characters/Kolyan/README.md`, `scripts/import_kolyan_ue5.py`, рядок
 `+Characters=(Key="Client.Kolyan",…)`. Поводиться як Михайло, лише з газовим ключем замість ціпка.
+
+Хрінівка (`RedEyesAnim`, `Art/Characters/Shared/khrin_anims.py`) — у всіх чотирьох клієнтів з кістками очей (Михайло, Колян,
+Степан, Ніна): 6 с, раз; очі вискакують, усе око червоніє (`EyeRed`, маска — колір вершин), сльози фонтанчиками, на `SneezeTime`
+(4.6 с) — «Апчхи!», що відкидає Йосипа й застилає йому очі сльозами.
+
+П'ятий — Степан, водій маршрутки, клієнт: `Art/Characters/Stepan/README.md`, `scripts/import_stepan_ue5.py`, рядок
+`+Characters=(Key="Client.Stepan",…)`. Барсетка замість ціпка; від хрінівки грає `RedEyesAnim` — очі вирячуються (кістки
+`eye_l/eye_r`), білки червоніють (параметр `EyeRed` матеріалу обличчя), течуть сльози; без `RedEyesAnim` — червоні кулі-заглушки.
+
+Шоста — тітка Ніна, клієнт: `Art/Characters/Nina/README.md`, `scripts/import_nina_ue5.py`, рядок
+`+Characters=(Key="Client.Nina",…)`. Авоська з банкою замість ціпка, від хрінівки — те саме, що в Степана. Має ще
+`CounterSitDownAnim/CounterSitAnim/CounterLieDownAnim/CounterSleepAnim/CounterGetUpAnim`: з ними після самогону клієнт
+вилазить на прилавок 75–115 см (`CounterMinHeight/CounterMaxHeight`) за спиною й спить там; без них прилавок не рахується.
+
+Сьомий — Дімон, студент, клієнт: `Art/Characters/Dimon/README.md`, `scripts/import_dimon_ue5.py`, рядок
+`+Characters=(Key="Client.Dimon",…)`. Банка енергетика замість ціпка; хрінівка — як у Степана. Має ще `EarSmokeAnim`
+(медова з перцем, `Art/Characters/Shared/kettle_anims.py`, 6 с, раз): «чайник» — обличчя червоніє (`HeatLevel`), з вух
+б'є пара, клієнт видихає хмарку; без `EarSmokeAnim` — сірі кулі-заглушки.
+
+Гопак (горілка з салом) у будь-якого клієнта: над головою злітають кольорові ноти, клієнт вигукує («Гоп! Гоп! Гоп!»…) і рум'яніє;
+анімований пилить з-під ніг, коли викинута чи високо піднята нога тупає вниз, і кільцем — на приземленні після стрибка;
+заглушка — на кожному приземленні. Поза гопака (присядка, тупцювання, стрибок-розніжка; 5 с) — `Art/Characters/Shared/hopak_anims.py`, спільна для Михайла, Коляна, Степана й Ніни.
 
 ### Баба Параска на карті (для того, хто веде карту)
 Постав актор **`YosypVendor`** за прилавок ринку (точка актора — на підлозі, перед — уздовж +X, тобто обличчям до покупця;
@@ -152,5 +174,11 @@
 | Дерева й кущі | `TreeCherry` (побілена вишня), `TreeOrchard` (квітуче садове дерево), `TreePoplar` (тополя), `BushLilac` (бузок), `BushKalyna` (калина), `BushHydrangea` (гортензія) |
 | Клумби й тиночки | `FlowerbedWood` (грядка з кілочками), `FlowerbedTire` (білена шина-клумба), `FlowerbedStone` (кам'яний квітник), `FlowersHollyhock` (мальви, соняшники, лопухи, ромашки), `WattleBorder` (зв'язні палісадники по 2–4 секції встик біля магазинів, клубу, лікарні, сараю й двору №1), `MarketFence` (плетений тин замість прямокутного периметра позаду сараю й клубу) |
 
-`scripts/place_village_life.py` ховає старі сірі стіни/перегородки дворів (`Yard_*_`, `District_Yard_*_`), старий паркан житлового периметра (`District_Residential_Fence*`, `District_ResFencePost*`), старі примітиви колодязів (`Water_Well_*`, `District_Well_*`) та примітиви природи (`District_Tree_*`, `District_Sunflowers_*`), зберігаючи їхню колізію, теги води й блокування зору поліції, залишає халупу занедбаною (без зайвих клумб), прибирає тестову купку предметів перед халупою (`Pickup_*`) та розкладає по карті 6 невеликих знахідок-розхідників (`VillageLife_Pickup_*`), озеленює решту смт та перевіряє відступи від доріг, будівель, дверей, клієнтів, колодязів і точок патрулів.
+`scripts/place_village_life.py` ховає старі сірі стіни/перегородки дворів (`Yard_*_`, `District_Yard_*_`), старий паркан житлового периметра (`District_Residential_Fence*`, `District_ResFencePost*`), старі примітиви колодязів (`Water_Well_*`, `District_Well_*`) та примітиви природи (`District_Tree_*`, `District_Sunflowers_*`), зберігаючи їхню колізію, теги води й блокування зору поліції, залишає халупу занедбаною (без зайвих клумб), прибирає тестову купку предметів перед халупою (`Pickup_*`) та розкладає по карті 6 невеликих знахідок-розхідників (`VillageLife_Pickup_*`), озеленює решту смт та перевіряє відступи від доріг, буділь, дверей, клієнтів, колодязів і точок патрулів.
+
+## Катсцена прологу (хата батьків)
+
+- Моделі: `Art/Models/ParentsHouse` (хата з подвір'ям) і `Art/Models/ParentsDoor` (двері окремо, бо грюкають). Ставить їх код (`AYosypPrologueCutscene`) далеко за селом лише на час карток — на карту не потрібні.
+- Мама й тато: коли будуть моделі, додати в Yosyp Art → Characters записи з ключами `Cutscene.Mama` і `Cutscene.Tato` (Mesh, IdleAnim, TalkAnim, AngryAnim) — код міняти не треба. Поки їх немає, позичаються Параска й Колян у перефарбованому одязі: текстури робить `scripts/make_cutscene_parents.py` (спершу `uv run -q --with numpy --with pillow python scripts/make_cutscene_parents.py`, потім той самий файл через `./scripts/run-editor-python.sh`).
+- Nanite: `import_models.py` імпортує моделі без Nanite. Nanite у проєкті вимкнений, тож рушій малював спрощену запасну копію, і на великих моделях тонкі деталі ставали «клинами». Якщо на старій моделі таке вилізе — перезапустити `./scripts/import-models.sh <Name>`.
 
