@@ -194,6 +194,8 @@ def add_details(m):
         temple = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", _band(nt, ax, 0.080 * HS, 0.100 * HS), _band(nt, y, -0.040 * HS, 0.012)),
                        _band(nt, z, HEAD_C + 0.010 * HS, HEAD_C + 0.07 * HS))
         col = _mix(nt, col, hair_c, temple)
+        # маківка під кепкою: коротке волосся (кепка злітає в хрінівці й перцівці — не лисина)
+        col = _mix(nt, col, hair_c, _math(nt, "GREATER_THAN", z, HEAD_C + 0.046 * HS))
         cheeks = None
         for sx in (1, -1):
             cb = _blob(nt, x, y, z, sx * 0.050 * HS, HEAD_C - 0.030 * HS, 0.022 * HS, 0.016 * HS)

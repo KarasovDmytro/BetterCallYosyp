@@ -256,6 +256,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
 	bool IsSittingByWall() const { return bWallSeat; }
 
+	/** Біля стіни (не Колян із RestSpot=Ground) не лягає: куняє й спить сидячи, спиною до стіни. */
+	UFUNCTION(BlueprintPure, Category = "Yosyp|Client")
+	bool IsSleepingSitting() const { return bSleepSitting; }
+
 	/** Куди сяде (таз над лавкою) — для тестів. */
 	FVector GetBenchSitPoint() const { return SitPoint; }
 
@@ -367,10 +371,6 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0.01"))
 	float BlueRampSeconds = 1.5f;
 
-	/** Наскільки (0…1) синіє одразу, як випив; сівши на лавку — повністю. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0", ClampMax = "1"))
-	float WoozyBlueAmount = 0.45f;
-
 	/** Як далеко за спиною шукати лавку чи прилавок, см (Степанові до лавки на зупинці ~3 м, Ніні до прилавка ~4.6 м). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
 	float BenchSearchDistance = 500.f;
@@ -408,6 +408,14 @@ protected:
 	/** Скільки секунд сидить і куняє, перш ніж лягти. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
 	float SitSeconds = 6.f;
+
+	/** Швидкість дрімоти (WallSit), коли спить сидячи під стіною: менше 1 — дихає повільніше, ніж куняючи. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0.05"))
+	float SittingSleepRate = 0.55f;
+
+	/** На скільки см ближче до краю прилавка сідає (ніж 22 см на лавці): ноги звисають перед скатертиною, а не крізь неї. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0", ClampMax = "15"))
+	float CounterEdgeGap = 7.f;
 
 	/** Домовленості з анімаціями (Art/Characters/Shared/drunk_sleep_anims.py: SEAT, STEP), см. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
@@ -687,6 +695,7 @@ private:
 	bool bWallSeat = false;
 	bool bCounterSeat = false;
 	bool bTripSeat = false;
+	bool bSleepSitting = false;
 	/** До прилавка йде обличчям уперед (WalkAnim), а не задкує. */
 	bool bWalkToSeat = false;
 	float TripLedgeHeight = 0.f;
