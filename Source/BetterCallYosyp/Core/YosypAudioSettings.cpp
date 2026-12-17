@@ -40,6 +40,11 @@ namespace
 	}
 }
 
+USoundBase* UYosypAudioSettings::LoadSound(const TSoftObjectPtr<USoundBase>& InSound)
+{
+	return LoadAudioAssetIfExists(InSound);
+}
+
 USoundBase* UYosypAudioSettings::Resolve(FName InKey, FYosypSoundEntry* OutEntry)
 {
 	if (InKey.IsNone())

@@ -62,6 +62,12 @@ def import_wavs():
                 sw.set_editor_property("looping", True)
                 assets.save_asset(asset_path, only_if_is_dirty=False)
             loop_count += 1
+        elif stem.startswith("MUS_") and not is_readonly_uasset(stem):
+            # Пісні радіо клубу грають один раз (радіо саме перемикає їх по колу) і не перезапускаються з початку,
+            # коли їх тимчасово не чути.
+            sw.set_editor_property("looping", False)
+            sw.set_editor_property("virtualization_mode", unreal.VirtualizationMode.PLAY_WHEN_SILENT)
+            assets.save_asset(asset_path, only_if_is_dirty=False)
     return len(imported_stems), loop_count
 
 
