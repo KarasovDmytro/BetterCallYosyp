@@ -117,6 +117,11 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> RedEyesAnim;
 
+	/** «Чайник» — ефект медової з перцем у клієнта (раз на весь ефект, DrinkEffectSeconds): червоніє (HeatLevel), затискає
+	 *  вуха, поки з них б'є пара (AYosypClient::KettleJetStart…KettleJetEnd), і видихає хмарку. Без неї — сірі кулі-заглушки. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> EarSmokeAnim;
+
 	/** «Синька» від самогону (клієнт): хитається з рукою на лобі (цикл; і поки задкує до лавки). Без неї клієнт лише синіє. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> WoozyAnim;

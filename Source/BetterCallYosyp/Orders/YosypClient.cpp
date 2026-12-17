@@ -110,6 +110,9 @@ AYosypClient::AYosypClient()
 	RedEyesSpeech = LOCTEXT("RedEyesSpeech", "Ох… аж очі на лоба полізли!");
 	SneezeWindupSpeech = LOCTEXT("SneezeWindupSpeech", "А… а-а… а-а-а…");
 	SneezeSpeech = LOCTEXT("SneezeSpeech", "А-А-АПЧХИ-И-И!");
+	KettleHeatSpeech = LOCTEXT("KettleHeatSpeech", "Ух… пече-е-е…");
+	KettleWhistleSpeech = LOCTEXT("KettleWhistleSpeech", "Ф'Ю-Ю-Ю-Ю-Ю!");
+	KettleExhaleSpeech = LOCTEXT("KettleExhaleSpeech", "Фу-у-ух… аж пара з вух пішла!");
 }
 
 bool AYosypClient::ApplyCharacterArt()
@@ -173,7 +176,7 @@ void AYosypClient::LoadCharacterAnimations()
 		&CharacterArt.WallSitDownAnim, &CharacterArt.WallSitAnim, &CharacterArt.WallLieDownAnim, &CharacterArt.WallSleepAnim,
 		&CharacterArt.WallGetUpAnim, &CharacterArt.RedEyesAnim,
 		&CharacterArt.CounterSitDownAnim, &CharacterArt.CounterSitAnim, &CharacterArt.CounterLieDownAnim, &CharacterArt.CounterSleepAnim,
-		&CharacterArt.CounterGetUpAnim };
+		&CharacterArt.CounterGetUpAnim, &CharacterArt.EarSmokeAnim };
 	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypClientAnim::Count), "one entry per EYosypClientAnim");
 
 	const USkeletalMesh* SkeletalMesh = CharacterMesh->GetSkeletalMeshAsset();
@@ -243,6 +246,10 @@ void AYosypClient::UpdateAnimState(float DeltaSeconds)
 	{
 		Wanted = EYosypClientAnim::RedEyes;
 	}
+	else if (DrinkEffect->GetEffect() == EYosypDrinkEffect::EarSmoke && HasAnim(EYosypClientAnim::EarSmoke))
+	{
+		Wanted = EYosypClientAnim::EarSmoke;
+	}
 	else if (bAggressive)
 	{
 		Wanted = EYosypClientAnim::Angry;
@@ -255,8 +262,8 @@ void AYosypClient::UpdateAnimState(float DeltaSeconds)
 	if (Wanted != CurrentAnim)
 	{
 		CurrentAnim = Wanted;
-		// Хрінівка — одна анімація на весь ефект (чих на SneezeTime), не цикл.
-		PlayClientAnim(Wanted, Wanted != EYosypClientAnim::RedEyes);
+		// Хрінівка й «чайник» — одна анімація на весь ефект (чих на SneezeTime, пара з вух), не цикл.
+		PlayClientAnim(Wanted, Wanted != EYosypClientAnim::RedEyes && Wanted != EYosypClientAnim::EarSmoke);
 	}
 	OneShotLeft = 0.f;
 }
@@ -399,6 +406,7 @@ void AYosypClient::BeginPlay()
 		DrinkEffect->SetHeadHeight(SkeletalMesh->GetImportedBounds().BoxExtent.Z * 2.f);
 	}
 	DrinkEffect->SetShowStubEyes(!HasAnim(EYosypClientAnim::RedEyes));
+	DrinkEffect->SetShowStubSmoke(!HasAnim(EYosypClientAnim::EarSmoke));
 	// Синя куля над головою — лише для заглушки; персонаж синіє обличчям (FaceTint).
 	DrinkEffect->SetShowBlueHead(!bHasCharacter);
 	UpdateColor();
@@ -779,6 +787,11 @@ FText AYosypClient::GetSpeech() const
 			return SneezeSpeech;
 		}
 		return Elapsed >= SneezeTime - SneezeWindupSeconds ? SneezeWindupSpeech : RedEyesSpeech;
+	}
+	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::EarSmoke && bHasCharacter && HasAnim(EYosypClientAnim::EarSmoke))
+	{
+		const float Elapsed = DrinkEffect->GetElapsed();
+		return Elapsed >= KettleExhaleTime ? KettleExhaleSpeech : Elapsed >= KettleJetStart ? KettleWhistleSpeech : KettleHeatSpeech;
 	}
 	switch (FirePhase)
 	{

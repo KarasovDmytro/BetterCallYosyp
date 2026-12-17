@@ -72,7 +72,7 @@ bool FYosypClientCharacterTest::RunTest(const FString& Parameters)
 	const float SavedHour = Time->GetHour();
 
 	// Справжні налаштування проєкту: імпортовані персонажі клієнтів підхоплюються (дід Михайло, Колян, Степан).
-	for (const TCHAR* RealId : {TEXT("Mykhailo"), TEXT("Kolyan"), TEXT("Stepan"), TEXT("Nina")})
+	for (const TCHAR* RealId : {TEXT("Mykhailo"), TEXT("Kolyan"), TEXT("Stepan"), TEXT("Nina"), TEXT("Dimon")})
 	{
 		AYosypClient* Real = YosypClientCharacterTest::SpawnCharacterClient(World, Player->GetActorLocation() + FVector(0.f, 0.f, -60000.f), RealId);
 		if (TestNotNull(TEXT("Real client"), Real))
@@ -705,7 +705,7 @@ bool FYosypClientDrinkFxTest::RunTest(const FString& Parameters)
 
 	// Хрінівка в клієнтів з кістками очей: очі на лоба, сльози, «а-а-а…» і «Апчхи!».
 	float Offset = 800.f;
-	for (const TCHAR* EyesId : {TEXT("Stepan"), TEXT("Nina"), TEXT("Mykhailo"), TEXT("Kolyan")})
+	for (const TCHAR* EyesId : {TEXT("Stepan"), TEXT("Nina"), TEXT("Mykhailo"), TEXT("Kolyan"), TEXT("Dimon")})
 	{
 		AYosypClient* Drinker = YosypClientCharacterTest::SpawnCharacterClient(World, Base + FVector(Offset, 0.f, 0.f), EyesId);
 		Offset += 300.f;
@@ -742,6 +742,39 @@ bool FYosypClientDrinkFxTest::RunTest(const FString& Parameters)
 		{
 			Drinker->Destroy();
 		}
+	}
+
+	// Медова з перцем у Дімона: «чайник» — червоніє (HeatLevel), з вух б'є пара, свистить, видихає хмарку, без сірих куль.
+	AYosypClient* Kettle = YosypClientCharacterTest::SpawnCharacterClient(World, Base + FVector(Offset, 0.f, 0.f), TEXT("Dimon"));
+	if (TestNotNull(TEXT("Dimon"), Kettle) && Kettle->HasCharacter())
+	{
+		Kettle->GetDrinkEffect()->Play(EYosypDrinkEffect::EarSmoke, 0);
+		TickBoth(Kettle, 0.1f);
+		TestEqual(TEXT("Kettle animation"), Kettle->GetCurrentAnim(), EYosypClientAnim::EarSmoke);
+		const FString HeatLine = Kettle->GetSpeech().ToString();
+		TestFalse(TEXT("Kettle: says it burns"), HeatLine.IsEmpty());
+		TestEqual(TEXT("Kettle: no stub smoke yet"), Kettle->GetDrinkEffect()->GetVisibleParticles(), 0);
+		const USkeletalMeshComponent* KettleBody = Kettle->FindComponentByClass<USkeletalMeshComponent>();
+		const float Height = KettleBody && KettleBody->GetSkeletalMeshAsset() ? KettleBody->GetSkeletalMeshAsset()->GetImportedBounds().BoxExtent.Z * 2.f : 178.f;
+		TickBoth(Kettle, Kettle->GetKettleJetStart() + 0.4f);
+		TestTrue(TEXT("Kettle: face red up to the crown"), Kettle->GetHeatLevel() > Height);
+		TestTrue(TEXT("Kettle: steam from the ears"), Kettle->GetKettleSteamPuffs() > 20 && Kettle->GetDrinkEffect()->GetVisibleParticles() > 10);
+		TestNotEqual(TEXT("Kettle: whistles"), Kettle->GetSpeech().ToString(), HeatLine);
+		TestFalse(TEXT("Kettle: not exhaled yet"), Kettle->HasKettleExhaled());
+		TickBoth(Kettle, Kettle->GetKettleExhaleTime() - Kettle->GetKettleJetStart());
+		TestTrue(TEXT("Kettle: exhales a cloud"), Kettle->HasKettleExhaled());
+		TickBoth(Kettle, Kettle->GetDrinkEffect()->GetDuration());
+		TestFalse(TEXT("Kettle: effect over"), Kettle->GetDrinkEffect()->IsPlaying());
+		TestTrue(TEXT("Kettle: face normal again"), Kettle->GetHeatLevel() < 0.f);
+		TestEqual(TEXT("Kettle: back to idle"), Kettle->GetCurrentAnim(), EYosypClientAnim::Idle);
+	}
+	else
+	{
+		AddWarning(TEXT("Dimon is not imported: kettle skipped"));
+	}
+	if (Kettle)
+	{
+		Kettle->Destroy();
 	}
 
 	// Чих у Йосипа: Степан за 1.5 м перед гравцем дивиться на нього — Йосипа відкидає, очі застилають сльози.
