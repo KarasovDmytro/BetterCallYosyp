@@ -1,10 +1,12 @@
-"""Ставить на L_Prototype моделі ринку, зупинки й лавки біля неї замість кубиків із build_district_map.py.
+"""Ставить на L_Prototype моделі ринку, зупинки, лавки біля неї й халупи Йосипа замість кубиків із build_district_map.py.
 
 Що ставиться (моделі — Art/Models/<Name>/<Name>.sculta, імпорт: ./scripts/import-models.sh):
   * ринок, стиль «Ярмарок»: ятки MarketStall / MarketStallParaska, тин MarketFence навколо, тачка з кавунами,
     стоси ящиків із котом і голубами, лавка зі смітником; плита ринку — витоптаний ґрунт (MI_YosypRoadside);
   * зупинка, стиль «Хатинка»: павільйон BusStop, стовп із табличкою «A» й розкладом, бідони, велосипед, пес;
-  * лавка біля зупинки, стиль «Колода»: StopBench.
+  * лавка біля зупинки, стиль «Колода»: StopBench;
+  * халупа Йосипа, стиль «Мазанка» (занедбана): Shack — стіни, стріха, кімната з меблями, двір. Ліжко, чан і апарат
+    лишаються ігровими акторами (Shack_Bed, Shack_Fermenter, Shack_Still); стіни моделі збігаються з колізією Shack_Wall*.
 
 Кубики, які моделі заміняють, не видаляються: їх лише ховає (set_visibility(False)), а колізія лишається.
 По ній ходять гравець і клієнти, а дід Михайло після самогону знаходить лавку (AYosypClient::FindBench шукає поверхню
@@ -43,11 +45,14 @@ STOP = [
     ("BusStop_Props", "BusStopProps", -4120.0, -1780.0, 80.0, False),
     ("BusStop_Bench", "StopBench", -3250.0, -1900.0, 90.0, False),
 ]
+SHACK = [
+    ("Shack", "Shack", 1000.0, 0.0, 0.0, False),
+]
 
 # Кубики, що ховаються (колізія лишається): точна мітка або початок мітки.
-HIDE_EXACT = ("Market_Counter", "Market_Canopy", "Bench")
+HIDE_EXACT = ("Market_Counter", "Market_Canopy", "Bench", "Shack_Roof")
 HIDE_PREFIX = ("District_Market_Post_", "District_Market_StallWest", "District_Market_StallEast", "District_Market_Fence",
-               "District_MktFencePost", "District_BusStop_")
+               "District_MktFencePost", "District_BusStop_", "Shack_Wall", "District_Shack_")
 
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
@@ -87,7 +92,7 @@ def main():
         raise RuntimeError("District_Market_Pad not found")
     pad.static_mesh_component.set_material(0, unreal.load_asset(PAD_MATERIAL))
 
-    for spec in MARKET + STOP:
+    for spec in MARKET + STOP + SHACK:
         place(*spec)
 
     # Як і place_water_wells.py: недобудований NavMesh не зберігаємо, гра збудує його сама.
@@ -96,7 +101,7 @@ def main():
             actors.destroy_actor(actor)
     if not level.save_current_level():
         raise RuntimeError("save_current_level failed (git lfs lock Content/Maps/L_Prototype.umap?)")
-    unreal.log("place_dressing: placed %d models, hid %d greybox actors" % (len(MARKET) + len(STOP), hidden))
+    unreal.log("place_dressing: placed %d models, hid %d greybox actors" % (len(MARKET) + len(STOP) + len(SHACK), hidden))
 
 
 if __name__ == "__main__":

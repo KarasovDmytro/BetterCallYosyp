@@ -1,0 +1,206 @@
+# Shack — халупа Йосипа (стиль «Мазанка», обрано 17.12.2026): стара занедбана мазанка під солом'яною стріхою, побілка облазить і видно
+# глину з дранкою, вицвіла синя призьба, перекошена віконниця, двері прочинені назовні, тин із глечиком, дровітня.
+# Усередині: облуплені стіни з цвіллю, обвалена стеля, вицвілий килим над ліжком, криві ходики, полиці з банками, стіл.
+# Z-up, метри, півот — центр халупи на рівні землі (на карті (1000, 0, 0), yaw 0).
+# Sculta → UE дзеркалить Y: тут Y = −Y карти. Північ карти (ліжко, чан) — це −Y тут, південь (стіл, апарат) — +Y.
+# Стіни повторюють колізію кубиків Shack_Wall* (вони сховані, але лишаються): зовні x ±3.1, y ±2.6, усередині ±2.9 / ±2.4,
+# висота 3.0, двері в західній стіні (−X) шириною 1.4 й висотою 2.5. Середина підлоги вільна під сітку обладнання.
+X0 = 3.1
+Y0 = 2.6
+XI = 2.9
+YI = 2.4
+H = 3.0
+# --- стіни з прорізами: двері (захід), вікна — захід (Y −1.65), північ і південь (X 0)
+walls = box(0.2, 2 * Y0, H, at=(-3.0, 0, H / 2)) | add(box(0.2, 2 * Y0, H, at=(3.0, 0, H / 2)))
+  | add(box(2 * X0, 0.2, H, at=(0, -2.5, H / 2))) | add(box(2 * X0, 0.2, H, at=(0, 2.5, H / 2)))
+  | cut(box(0.6, 1.4, 2.5, at=(-3.0, 0, 1.25)))
+  | cut(box(0.6, 0.88, 0.88, at=(-3.0, -1.65, 1.55)))
+  | cut(box(0.88, 0.6, 0.88, at=(0, -2.5, 1.55))) | cut(box(0.88, 0.6, 0.88, at=(0, 2.5, 1.55)))
+  | mat("whitewash", color=(0.80, 0.78, 0.70), roughness=0.9) | flat()
+# облуплена побілка зовні: глина й дранка
+_peel = [box(0.012, 0.7, 0.5, at=(-X0 - 0.004, 1.6, 0.95)), box(0.012, 0.4, 0.35, at=(-X0 - 0.004, -2.2, 2.4)),
+  box(0.9, 0.012, 0.6, at=(1.9, Y0 + 0.004, 1.0)), box(0.5, 0.012, 0.4, at=(-1.9, Y0 + 0.004, 2.3)),
+  box(0.8, 0.012, 0.45, at=(-1.8, -Y0 - 0.004, 0.9)), box(0.012, 0.9, 0.55, at=(X0 + 0.004, 0.6, 1.4))]
+clay = _peel | mat("clay", color=(0.62, 0.45, 0.30), roughness=1.0) | flat()
+lath = [box(0.02, 0.62, 0.03) | rot(18, 0, 0) | move(-X0 - 0.012, 1.6, 0.8 + 0.12 * k) for k in range(3)] + [box(0.8, 0.02, 0.03, at=(1.9, Y0 + 0.012, 0.85 + 0.14 * k)) for k in range(3)] + [box(0.02, 0.8, 0.03, at=(X0 + 0.012, 0.6, 1.25 + 0.14 * k)) for k in range(3)]
+  | mat("lath", color=(0.42, 0.30, 0.18), roughness=1.0) | flat()
+# призьба (низ 45 см) — вицвіла синя
+pryzba = box(0.2, 2 * Y0 + 0.36, 0.45, at=(-X0 - 0.09, 0, 0.225)) | add(box(0.2, 2 * Y0 + 0.36, 0.45, at=(X0 + 0.09, 0, 0.225)))
+  | add(box(2 * X0 + 0.36, 0.2, 0.45, at=(0, -Y0 - 0.09, 0.225))) | add(box(2 * X0 + 0.36, 0.2, 0.45, at=(0, Y0 + 0.09, 0.225)))
+  | cut(box(0.6, 1.4, 1.0, at=(-X0, 0, 0.5)))
+  | mat("pryzba_faded", color=(0.42, 0.47, 0.52), roughness=0.95) | flat()
+# --- вікна: рами, скло, хрестовини, віконниці
+_wins = [(-X0, -1.65, 90), (0, -Y0, 0), (0, Y0, 0)]
+def frame(wx, wy, r) = box(1.0, 0.1, 0.08, at=(0, 0, 0.48)) | add(box(1.0, 0.1, 0.08, at=(0, 0, -0.48))) | add(box(0.08, 0.1, 1.0, at=(0.48, 0, 0))) | add(box(0.08, 0.1, 1.0, at=(-0.48, 0, 0)))
+  | add(box(0.05, 0.06, 0.9, at=(0, 0, 0))) | add(box(0.9, 0.06, 0.05, at=(0, 0, 0.1))) | add(box(1.1, 0.16, 0.05, at=(0, 0, -0.53)))
+  | rot(0, 0, r) | move(wx, wy, 1.55)
+frames = [frame(wx, wy, r) for (wx, wy, r) in _wins] | mat("frame_wood", color=(0.50, 0.38, 0.24), roughness=0.9) | flat()
+glass = [box(0.9, 0.01, 0.9) | rot(0, 0, r) | move(wx, wy, 1.55) for (wx, wy, r) in _wins] | mat("glass_dirty", color=(0.30, 0.36, 0.36), roughness=0.2) | flat()
+shutters = [box(0.03, 0.42, 0.96, at=(-X0 - 0.06, -1.65 - 0.71, 1.55)), box(0.42, 0.03, 0.96, at=(-0.71, -Y0 - 0.06, 1.55)),
+  box(0.42, 0.03, 0.96, at=(0.71, -Y0 - 0.06, 1.55)), box(0.42, 0.03, 0.96, at=(-0.71, Y0 + 0.06, 1.55))] + [box(0.42, 0.03, 0.96) | rot(0, 14, 0) | move(0.78, Y0 + 0.07, 1.45), box(0.03, 0.42, 0.96) | rot(-10, 0, 0) | move(-X0 - 0.06, -1.65 + 0.73, 1.5)]
+  | mat("shutter_blue", color=(0.33, 0.42, 0.50), roughness=0.85) | flat()
+# --- двері: дощані, прочинені назовні до півдня
+door = [box(0.05, 0.22, 2.4, at=(0, -0.13 - 0.23 * k, 1.22)) for k in range(6)] + [box(0.07, 1.36, 0.12, at=(0.02, -0.68, z)) for z in [0.4, 2.0]] + [box(0.07, 0.12, 1.7) | rot(42, 0, 0) | move(0.02, -0.68, 1.2)]
+  | rot(4, 0, 0) | rot(0, 0, -163) | move(-X0 - 0.04, 0.7, 0)
+  | mat("door_plank", color=(0.44, 0.33, 0.22), roughness=0.95) | flat()
+door_frame = box(0.26, 0.1, 2.55, at=(-3.0, 0.75, 1.275)) | add(box(0.26, 0.1, 2.55, at=(-3.0, -0.75, 1.275))) | add(box(0.26, 1.6, 0.12, at=(-3.0, 0, 2.56)))
+  | mat("frame_wood", color=(0.50, 0.38, 0.24), roughness=0.9) | flat()
+step = box(0.5, 1.2, 0.12, at=(-3.38, 0, 0.06)) | mat("step_stone", color=(0.55, 0.53, 0.50), roughness=1.0) | flat()
+# --- солом'яна стріха (гребінь уздовж X), обтріпаний край, латка з бляхи
+_ov = 0.45
+_hw = Y0 + _ov
+_rh = 1.5
+_sl = sqrt(_hw * _hw + _rh * _rh)
+_a = atan2(_rh, _hw) * 180 / pi
+_lx = 2 * X0 + 0.8
+def thatch(s) = [box(_lx, _sl, 0.3)] + [box(0.2, 0.16, 0.12 + 0.05 * ((k * 7) % 3), at=(-_lx / 2 + 0.12 + 0.235 * k, s * (_sl / 2 + 0.05), -0.08 - 0.02 * ((k * 5) % 3))) for k in range(29)]
+  | rot(-s * _a, 0, 0) | move(0, s * _hw / 2, H + _rh / 2 + 0.05)
+roof = [thatch(1), thatch(-1)] | mat("thatch", color=(0.55, 0.47, 0.32), roughness=1.0) | flat()
+thatch_dark = [box(1.4 + 0.5 * (k % 2), 0.35, 0.05, at=(-2.2 + 1.5 * k, s * (_sl / 2 - 0.5 - 0.55 * k), 0.15)) | rot(-s * _a, 0, 0) | move(0, s * _hw / 2, H + _rh / 2 + 0.05) for (k, s) in [(0, 1), (1, 1), (2, 1), (3, 1), (0, -1), (1, -1), (2, -1), (3, -1)]]
+  | mat("thatch_old", color=(0.52, 0.43, 0.27), roughness=1.0) | flat()
+ridge = cyl(0.2, _lx + 0.1, segs=10, axis=x, at=(0, 0, H + _rh + 0.12)) | add([cyl(0.22, 0.08, segs=10, axis=x, at=(-_lx / 2 + 0.4 + 0.9 * k, 0, H + _rh + 0.12)) for k in range(7)])
+  | mat("thatch_old", color=(0.52, 0.43, 0.27), roughness=1.0) | flat()
+tin_patch = box(1.1, 0.9, 0.02) | rot(0, 0, 8) | move(-0.9, 0, 0.17) | rot(-_a, 0, 0) | move(0, _hw / 2 - 0.3, H + _rh / 2 + 0.05)
+  | add(box(0.7, 0.8, 0.02) | rot(0, 0, -5) | move(1.6, 0.4, 0.17) | rot(_a, 0, 0) | move(0, -_hw / 2, H + _rh / 2 + 0.05))
+  | mat("tin_rust", color=(0.55, 0.36, 0.22), roughness=0.7, metallic=0.4) | flat()
+gables = [extrude2d([(-Y0 - 0.1, 0), (Y0 + 0.1, 0), (0, _rh - 0.1)], 0, 0.2) | rot(90, 0, 0) | rot(0, 0, 90) | move(gx, 0, H) for gx in [-X0 + 0.1, X0 + 0.1]]
+  | mat("whitewash", color=(0.80, 0.78, 0.70), roughness=0.9) | flat()
+gable_vent = [box(0.04, 0.5, 0.35, at=(gx, 0, H + 0.6)) for gx in [-X0 - 0.11, X0 + 0.11]] | mat("dark_hole", color=(0.08, 0.07, 0.06), roughness=1.0) | flat()
+chimney = box(0.5, 0.5, 2.0) | rot(0, 3, 0) | move(2.2, -1.4, 4.0)
+  | mat("chimney_white", color=(0.86, 0.84, 0.78), roughness=0.95) | flat()
+chimney_top = box(0.62, 0.62, 0.1, at=(2.25, -1.4, 5.02)) | add(box(0.3, 0.3, 0.15, at=(2.25, -1.4, 5.15)))
+  | mat("clay", color=(0.62, 0.45, 0.30), roughness=1.0) | flat()
+# --- всередині: підлога, стеля, сволок
+floor = [box(2 * XI, 0.24, 0.015, at=(0, -YI + 0.12 + 0.24 * k, 0.0075)) for k in range(20)]
+  | mat("floor_boards", color=(0.47, 0.35, 0.24), roughness=0.9) | flat()
+floor_gaps = [box(2 * XI, 0.012, 0.004, at=(0, -YI + 0.24 * k, 0.016)) for k in range(1, 20)]
+  | mat("floor_gap", color=(0.22, 0.16, 0.11), roughness=1.0) | flat()
+ceiling = box(2 * X0, 2 * Y0, 0.04, at=(0, 0, H - 0.02)) | mat("ceiling_white", color=(0.70, 0.68, 0.60), roughness=0.95) | flat()
+beams = box(0.24, 2 * YI, 0.22, at=(0, 0, H - 0.15)) | add([box(2 * XI, 0.12, 0.1, at=(0, by, H - 0.09)) for by in [-1.2, 1.2]])
+  | mat("beam_dark", color=(0.32, 0.22, 0.14), roughness=0.9) | flat()
+soot = box(0.9, 0.9, 0.005, at=(2.2, -1.4, H - 0.045))
+  | mat("soot", color=(0.30, 0.28, 0.25), roughness=1.0) | flat()
+# килим над ліжком (північна стіна, ліжко на X −1.5)
+rug_wall = box(2.1, 0.02, 1.3, at=(-1.5, -YI + 0.012, 1.45)) | mat("carpet_red", color=(0.42, 0.16, 0.15), roughness=1.0) | flat()
+rug_wall_border = box(1.9, 0.01, 1.1, at=(-1.5, -YI + 0.025, 1.45)) | mat("carpet_dark", color=(0.25, 0.08, 0.10), roughness=1.0) | flat()
+rug_wall_inner = box(1.7, 0.01, 0.9, at=(-1.5, -YI + 0.032, 1.45)) | mat("carpet_red", color=(0.42, 0.16, 0.15), roughness=1.0) | flat()
+rug_wall_motif = [box(0.32, 0.01, 0.32) | rot(0, 45, 0) | move(-1.5 + dx, -YI + 0.04, 1.45) for dx in [-0.55, 0, 0.55]] + [box(0.12, 0.01, 0.12) | rot(0, 45, 0) | move(-1.5 + dx, -YI + 0.042, 1.45 + dz) for (dx, dz) in [(-0.28, 0.3), (0.28, 0.3), (-0.28, -0.3), (0.28, -0.3)]]
+  | mat("carpet_gold", color=(0.58, 0.48, 0.30), roughness=1.0) | flat()
+# ходики на східній стіні
+clock = box(0.06, 0.26, 0.3) | rot(8, 0, 0) | move(XI - 0.03, 1.2, 2.05) | add(extrude2d([(-0.15, 0), (0.15, 0), (0, 0.12)], 0, 0.06) | rot(90, 0, 0) | rot(0, 0, 90) | move(XI - 0.06, 1.2, 2.2))
+  | mat("clock_wood", color=(0.40, 0.24, 0.14), roughness=0.8) | flat()
+clock_face = cyl(0.1, 0.01, segs=16, axis=x, at=(XI - 0.065, 1.2, 2.06)) | mat("clock_face", color=(0.95, 0.93, 0.85), roughness=0.6) | flat()
+clock_metal = box(0.005, 0.01, 0.07, at=(XI - 0.072, 1.2, 2.08)) | add(box(0.005, 0.05, 0.008, at=(XI - 0.072, 1.22, 2.06)))
+  | add(box(0.01, 0.01, 0.45, at=(XI - 0.04, 1.2, 1.67))) | add(cyl(0.05, 0.01, segs=12, axis=x, at=(XI - 0.04, 1.2, 1.43)))
+  | add([cyl(0.025, 0.12, segs=8, at=(XI - 0.04, wy, 1.6)) for wy in [1.12, 1.28]]) | add([box(0.004, 0.004, 0.35, at=(XI - 0.04, wy, 1.83)) for wy in [1.12, 1.28]])
+  | mat("brass", color=(0.75, 0.58, 0.25), roughness=0.4, metallic=0.7) | flat()
+calendar = box(0.01, 0.3, 0.42, at=(-XI + 0.006, 1.6, 1.55)) | mat("paper", color=(0.72, 0.66, 0.50), roughness=0.9) | flat()
+calendar_pic = box(0.01, 0.26, 0.16, at=(-XI + 0.01, 1.6, 1.65)) | mat("picture_blue", color=(0.40, 0.48, 0.52), roughness=0.8) | flat()
+# полиці з банками (південна стіна над апаратом лишає місце плямі цвілі з X > 1.0; східна стіна)
+shelves = box(1.3, 0.26, 0.04, at=(0.2, YI - 0.13, 1.65)) | add([box(0.04, 0.2, 0.2, at=(0.2 + d, YI - 0.1, 1.53)) for d in [-0.55, 0.55]])
+  | add(box(0.26, 1.2, 0.04, at=(XI - 0.13, 0, 1.65))) | add([box(0.2, 0.04, 0.2, at=(XI - 0.1, d, 1.53)) for d in [-0.5, 0.5]])
+  | mat("shelf_wood", color=(0.48, 0.34, 0.20), roughness=0.9) | flat()
+jars = [cyl(0.06, 0.2, segs=10, at=(jx, jy, 1.77)) for (jx, jy) in [(-0.25, YI - 0.13), (-0.05, YI - 0.13), (0.15, YI - 0.13), (0.5, YI - 0.13), (XI - 0.13, -0.35), (XI - 0.13, -0.15), (XI - 0.13, 0.3)]]
+  | mat("jar_glass", color=(0.52, 0.55, 0.48), roughness=0.15) | flat()
+jar_fill = [cyl(0.055, 0.12, segs=10, at=(jx, jy, 1.73)) for (jx, jy) in [(-0.25, YI - 0.13), (0.15, YI - 0.13), (XI - 0.13, -0.35), (XI - 0.13, 0.3)]]
+  | mat("pickles", color=(0.45, 0.55, 0.15), roughness=0.6) | flat()
+jar_lids = [cyl(0.062, 0.02, segs=10, at=(jx, jy, 1.88)) for (jx, jy) in [(-0.25, YI - 0.13), (-0.05, YI - 0.13), (0.15, YI - 0.13), (0.5, YI - 0.13), (XI - 0.13, -0.35), (XI - 0.13, -0.15), (XI - 0.13, 0.3)]]
+  | mat("lid_tin", color=(0.45, 0.33, 0.22), roughness=0.7, metallic=0.5) | flat()
+onions = [sphere(0.045, segs=8, rings=6, at=(XI - 0.05, 0.75, 1.3 + 0.08 * k)) for k in range(6)] | mat("onion", color=(0.75, 0.48, 0.22), roughness=0.7) | flat()
+# стіл (як кубик District_Shack_TableTop: X −1.9, Y 1.95, 1.1×0.65, 75 см), клейонка, табурети, ящик
+table = box(1.1, 0.65, 0.05, at=(-1.9, 1.95, 0.73)) | add([box(0.06, 0.06, 0.7, at=(-1.9 + lx, 1.95 + ly, 0.35)) for (lx, ly) in [(-0.45, -0.23), (0.45, -0.23), (-0.45, 0.23), (0.45, 0.23)]])
+  | add(box(0.4, 0.4, 0.04, at=(-1.9, 1.42, 0.44))) | add([box(0.04, 0.04, 0.42, at=(-1.9 + sx, 1.42 + sy, 0.21)) for (sx, sy) in [(-0.15, -0.15), (0.15, -0.15), (-0.15, 0.15), (0.15, 0.15)]])
+  | add(cyl(0.2, 0.04, segs=12, at=(-1.1, 1.95, 0.44))) | add([cyl(0.025, 0.42, segs=6, at=(-1.1 + sx, 1.95 + sy, 0.21)) for (sx, sy) in [(-0.12, 0), (0.06, 0.1), (0.06, -0.1)]])
+  | mat("table_wood", color=(0.45, 0.31, 0.19), roughness=0.85) | flat()
+oilcloth = box(1.14, 0.69, 0.006, at=(-1.9, 1.95, 0.758)) | mat("oilcloth_white", color=(0.74, 0.70, 0.58), roughness=0.5) | flat()
+oilcloth_check = [box(0.1, 0.69, 0.002, at=(-1.9 - 0.5 + 0.2 * k, 1.95, 0.762)) for k in range(6)] + [box(1.14, 0.1, 0.002, at=(-1.9, 1.95 - 0.3 + 0.2 * k, 0.762)) for k in range(4)]
+  | mat("oilcloth_red", color=(0.55, 0.30, 0.24), roughness=0.5) | flat()
+table_glass = cyl(0.04, 0.28, segs=10, at=(-1.75, 1.95, 0.9)) | add(cyl(0.015, 0.08, segs=8, at=(-1.75, 1.95, 1.08))) | add(cyl(0.03, 0.08, segs=8, at=(-2.1, 1.85, 0.8)))
+  | mat("bottle_glass", color=(0.70, 0.80, 0.78), roughness=0.1) | flat()
+table_food = cyl(0.12, 0.015, segs=14, at=(-2.0, 2.05, 0.77)) | mat("plate", color=(0.70, 0.68, 0.60), roughness=0.5) | flat()
+bread = sphere(0.06, segs=8, rings=5, at=(-2.25, 1.75, 0.78)) | scale(1.3, 1, 0.5) | mat("bread", color=(0.45, 0.32, 0.20), roughness=0.9) | flat()
+crate = box(0.45, 0.4, 0.3, at=(-1.95, 2.02, 0.15)) | mat("crate_wood", color=(0.60, 0.46, 0.28), roughness=0.9) | flat()
+# тумбочка біля ліжка з кухлем і віник у кутку біля дверей
+nightstand = box(0.46, 0.46, 0.58, at=(-2.6, -2.1, 0.29)) | add(box(0.48, 0.48, 0.03, at=(-2.6, -2.1, 0.595)))
+  | mat("table_wood", color=(0.45, 0.31, 0.19), roughness=0.85) | flat()
+mug = cyl(0.05, 0.11, segs=10, at=(-2.6, -2.1, 0.665)) | mat("enamel_white", color=(0.90, 0.92, 0.95), roughness=0.4) | flat()
+mug_rim = cyl(0.052, 0.012, segs=10, at=(-2.6, -2.1, 0.72)) | mat("enamel_blue", color=(0.15, 0.30, 0.60), roughness=0.4) | flat()
+broom = cyl(0.018, 1.2, segs=6) | rot(10, 0, 0) | move(-2.78, -2.3, 0.65) | mat("frame_wood", color=(0.50, 0.38, 0.24), roughness=0.9) | flat()
+broom_head = cone(0.03, 0.12, 0.35, segs=8) | rot(10, 0, 0) | move(-2.76, -2.27, 0.08) | mat("straw", color=(0.80, 0.66, 0.38), roughness=1.0) | flat()
+# доріжка-рядно на підлозі
+runner = box(1.1, 0.75, 0.006) | rot(0, 0, 8) | move(-2.25, 0.0, 0.018) | mat("runner_cream", color=(0.55, 0.50, 0.40), roughness=1.0) | flat()
+runner_stripes = [box(0.08, 0.75, 0.004) | rot(0, 0, 8) | move(-2.65 + 0.25 * k, 0.05 * k - 0.1, 0.022) for k in range(4)] | mat("runner_red", color=(0.42, 0.24, 0.20), roughness=1.0) | flat()
+# --- двір: тин із глечиком (як кубики District_Shack_Front*), дровітня біля південної стіни, відро
+tyn_stakes = [cyl(0.035, 1.05, segs=6, at=(-5.0, s * (1.95 + 0.3 * k), 0.52)) for (s, k) in [(1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (-1, 0), (-1, 1), (-1, 2), (-1, 3), (-1, 4), (-1, 5), (-1, 6)]]
+  | mat("stake", color=(0.38, 0.28, 0.18), roughness=1.0) | flat()
+tyn_rods = [box(0.05, 1.85, 0.045, at=(-5.0 + 0.02 * ((k % 2) * 2 - 1), s * 2.85, 0.18 + 0.1 * k)) for (s, k) in [(1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5), (1, 6), (1, 7), (-1, 0), (-1, 1), (-1, 2), (-1, 3), (-1, 4), (-1, 5), (-1, 6), (-1, 7)]]
+  | mat("wattle", color=(0.55, 0.42, 0.26), roughness=1.0) | flat()
+jug = sphere(0.12, segs=10, rings=8, at=(-5.0, -1.95, 1.17)) | add(cyl(0.05, 0.1, segs=8, at=(-5.0, -1.95, 1.3)))
+  | add(sphere(0.1, segs=10, rings=8, at=(-5.0, 2.55, 1.15))) | add(cyl(0.04, 0.08, segs=8, at=(-5.0, 2.55, 1.26)))
+  | mat("clay_pot", color=(0.70, 0.38, 0.20), roughness=0.8) | flat()
+woodpile = [cyl(0.075, 0.5, segs=7, axis=y, at=(-2.45 + 0.16 * (k % 6) + 0.08 * (floor(k / 6) % 2), Y0 + 0.42, 0.09 + 0.14 * floor(k / 6))) for k in range(24)]
+  | mat("log", color=(0.55, 0.40, 0.25), roughness=0.95) | flat()
+log_ends = [cyl(0.06, 0.01, segs=7, axis=y, at=(-2.45 + 0.16 * (k % 6) + 0.08 * (floor(k / 6) % 2), Y0 + 0.675, 0.09 + 0.14 * floor(k / 6))) for k in range(24)]
+  | mat("log_end", color=(0.82, 0.70, 0.50), roughness=0.9) | flat()
+woodpile_roof = box(1.3, 0.8, 0.04) | rot(-12, 0, 0) | move(-2.05, Y0 + 0.45, 0.72) | mat("tin_rust", color=(0.55, 0.36, 0.22), roughness=0.7, metallic=0.4) | flat()
+chopping = cyl(0.2, 0.4, segs=10, at=(-3.6, 2.3, 0.2)) | mat("log", color=(0.55, 0.40, 0.25), roughness=0.95) | flat()
+axe = box(0.03, 0.03, 0.6) | rot(0, 25, 0) | move(-3.55, 2.3, 0.6) | add(box(0.14, 0.02, 0.1) | rot(0, 25, 0) | move(-3.67, 2.3, 0.4))
+  | mat("axe", color=(0.35, 0.33, 0.30), roughness=0.5, metallic=0.6) | flat()
+bucket = cone(0.13, 0.16, 0.3, segs=12, at=(-3.45, 1.55, 0.15)) | cut(cone(0.12, 0.15, 0.3, segs=12, at=(-3.45, 1.55, 0.18)))
+  | mat("zinc", color=(0.60, 0.62, 0.62), roughness=0.5, metallic=0.7) | flat()
+_rt = 0.16
+# === ЗАНЕДБАНІСТЬ (спільне для всіх стилів халупи) ===
+# цвіль на стінах (темні плями з блідішим ореолом): північна стіна під вікном і в кутку над чаном, західна біля столу, східна вгорі
+_mn = [(0.2, 0.35, 0.35, 0.22), (0.7, 0.2, 0.25, 0.15), (0.45, 0.55, 0.18, 0.12), (2.5, 2.6, 0.3, 0.25), (2.75, 2.3, 0.15, 0.2), (-2.75, 0.4, 0.15, 0.25)]
+_mw = [(1.2, 0.35, 0.3, 0.25), (1.5, 0.7, 0.15, 0.15), (2.1, 2.6, 0.25, 0.2)]
+_me = [(0.0, 2.6, 0.35, 0.2), (0.5, 2.45, 0.2, 0.18), (-0.9, 0.3, 0.25, 0.2)]
+mold_halo = [sphere(1, segs=10, rings=6) | scale(rx * 1.5, 0.02, rz * 1.5) | move(mx, -YI + 0.02, mz) for (mx, mz, rx, rz) in _mn] + [sphere(1, segs=10, rings=6) | scale(0.02, ry * 1.5, rz * 1.5) | move(-XI + 0.02, my, mz) for (my, mz, ry, rz) in _mw] + [sphere(1, segs=10, rings=6) | scale(0.02, ry * 1.5, rz * 1.5) | move(XI - 0.02, my, mz) for (my, mz, ry, rz) in _me]
+  | mat("mold_halo", color=(0.42, 0.44, 0.33), roughness=1.0) | flat()
+mold = [sphere(1, segs=10, rings=6) | scale(rx, 0.02, rz) | move(mx, -YI + 0.03, mz) for (mx, mz, rx, rz) in _mn] + [sphere(1, segs=10, rings=6) | scale(0.02, ry, rz) | move(-XI + 0.03, my, mz) for (my, mz, ry, rz) in _mw] + [sphere(1, segs=10, rings=6) | scale(0.02, ry, rz) | move(XI - 0.03, my, mz) for (my, mz, ry, rz) in _me]
+  | mat("mold_dark", color=(0.14, 0.17, 0.12), roughness=1.0) | flat()
+# патьоки й руді плями на стелі
+ceiling_stains = [cyl(r, 0.004, segs=14, at=(sx, sy, H - 0.044)) for (sx, sy, r) in [(1.0, -0.6, 0.55), (-0.4, 1.6, 0.4), (2.3, 1.9, 0.3)]] + [sphere(1, segs=10, rings=6) | scale(0.14 + 0.04 * k, 0.015, 0.22 + 0.06 * k) | move(-2.0 + 1.3 * k, -YI + 0.035, H - 0.25) for k in range(3)]
+  | mat("damp_brown", color=(0.58, 0.52, 0.40), roughness=1.0) | flat()
+# тріщини
+cracks = [box(0.014, 0.008, cl) | rot(0, ca, 0) | move(cx, -YI + 0.035, cz) for (cx, cz, cl, ca) in [(-0.6, 2.4, 0.7, 25), (-0.35, 2.0, 0.5, -15), (1.6, 1.2, 0.8, 35), (1.85, 0.8, 0.4, -20)]] + [box(0.008, 0.014, cl) | rot(ca, 0, 0) | move(XI - 0.035, cy, cz) for (cy, cz, cl, ca) in [(1.6, 2.3, 0.8, 30), (1.35, 1.95, 0.5, -10), (-1.9, 0.9, 0.6, -35)]] + [box(cl, 0.014, 0.008) | rot(0, 0, ca) | move(cx, cy, H - 0.05) for (cx, cy, cl, ca) in [(0.6, 0.4, 1.4, 20), (1.3, 0.75, 0.6, -40)]]
+  | mat("crack", color=(0.12, 0.10, 0.08), roughness=1.0) | flat()
+# обвалена штукатурка на стелі, видно дранку, уламки на підлозі
+ceiling_hole = box(0.9, 0.7, 0.006, at=(-1.0, 0.9, H - 0.047)) | mat("dark_hole", color=(0.08, 0.07, 0.06), roughness=1.0) | flat()
+ceiling_lath = [box(0.95, 0.04, 0.02, at=(-1.0, 0.65 + 0.12 * k, H - 0.055)) for k in range(5)] + [box(0.3, 0.06, 0.02) | rot(0, 35, 10) | move(-0.7, 0.75, H - 0.17)]
+  | mat("lath", color=(0.42, 0.30, 0.18), roughness=1.0) | flat()
+plaster_chunks = [box(0.08 + 0.03 * (k % 3), 0.06 + 0.02 * (k % 2), 0.025) | rot(0, 0, 37 * k) | move(-1.0 + 0.13 * ((k * 5) % 7) - 0.4, 0.9 + 0.11 * ((k * 3) % 5) - 0.25, 0.028) for k in range(9)]
+  | mat("plaster_chunk", color=(0.80, 0.78, 0.72), roughness=1.0) | flat()
+# павутиння в усіх кутах під стелею
+cobwebs = [extrude2d([(0, 0), (0.55, 0), (0, 0.55)], 0, 0.004) | rot(0, 0, ca) | move(cx, cy, H - 0.12) for (cx, cy, ca) in [(-XI, -YI, 0), (XI, -YI, 90), (XI, YI, 180), (-XI, YI, 270)]] + [box(0.004, 0.004, 0.35) | move(cx, cy, H - 0.3) for (cx, cy) in [(-XI + 0.2, -YI + 0.15), (XI - 0.25, YI - 0.2), (XI - 0.15, -YI + 0.3)]]
+  | mat("cobweb", color=(0.78, 0.78, 0.76), roughness=1.0) | flat()
+# підлога: дірка з виламаною дошкою, бруд, сміття вздовж стін
+floor_hole = box(0.55, 0.24, 0.004, at=(0.9, -0.48, 0.017)) | mat("dark_hole", color=(0.08, 0.07, 0.06), roughness=1.0) | flat()
+broken_board = box(0.5, 0.2, 0.025) | rot(0, -10, 8) | move(0.45, -0.75, 0.045) | mat("floor_boards", color=(0.47, 0.35, 0.24), roughness=0.9) | flat()
+dirt = [box(dl, dw, 0.003) | rot(0, 0, da) | move(dx, dy, 0.018) for (dx, dy, dl, dw, da) in [(-2.4, 0.0, 0.9, 0.6, 10), (-0.3, -1.9, 1.2, 0.5, -5), (2.3, 0.2, 0.6, 0.9, 20), (-1.5, 1.0, 0.8, 0.7, 40), (0.4, 1.9, 1.0, 0.45, -15)]]
+  | mat("floor_dirt", color=(0.30, 0.24, 0.17), roughness=1.0) | flat()
+litter_bottles = [cyl(0.035, 0.26, segs=8, axis=x) | rot(0, 0, ba) | move(bx, by, 0.05) for (bx, by, ba) in [(2.55, 0.95, 20), (2.4, 1.05, -50), (-0.6, -2.2, 80), (-2.6, 1.2, 10), (2.6, -0.9, -15)]]
+  | mat("bottle_green", color=(0.25, 0.45, 0.30), roughness=0.15) | flat()
+litter_paper = [icosphere(0.08, subdiv=1) | scale(1.2, 1, 0.6) | move(px, py, 0.05) for (px, py) in [(2.2, 0.6), (-0.9, -2.15), (-2.55, 0.7), (0.9, 2.2)]] + [box(0.4, 0.3, 0.004) | rot(0, 0, 25) | move(-2.4, -0.6, 0.02)]
+  | mat("newspaper", color=(0.78, 0.76, 0.70), roughness=1.0) | flat()
+# вікна: на північному шибку замінює картон, на південному тріснуте скло, західне знадвору забите дошками
+cardboard = box(0.42, 0.035, 0.42, at=(-0.22, -Y0 + 0.1, 1.33)) | mat("cardboard", color=(0.62, 0.48, 0.30), roughness=1.0) | flat()
+glass_cracks = [box(0.01, 0.03, cl) | rot(0, ca, 0) | move(cx, Y0 - 0.1, cz) for (cx, cz, cl, ca) in [(0.15, 1.7, 0.4, 30), (0.25, 1.55, 0.3, -45), (0.05, 1.6, 0.25, 70)]]
+  | mat("glass_crack", color=(0.85, 0.88, 0.88), roughness=0.3) | flat()
+board_up = [box(0.035, 1.15, 0.14) | rot(ba, 0, 0) | move(-X0 - 0.13, -1.65, bz) for (ba, bz) in [(22, 1.55), (-18, 1.5), (0, 1.25)]]
+  | mat("board_grey", color=(0.50, 0.46, 0.40), roughness=1.0) | flat()
+board_nails = [box(0.02, 0.02, 0.02, at=(-X0 - 0.155, ny, nz)) for (ny, nz) in [(-2.15, 1.35), (-1.15, 1.75), (-2.15, 1.7), (-1.15, 1.35)]] | mat("nail", color=(0.2, 0.2, 0.2), roughness=0.5, metallic=0.8) | flat()
+# знадвору: грибок і бруд унизу стін, руді патьоки з-під вікон, діра в даху, бур'ян, купа сміття
+grime = [sphere(1, segs=10, rings=6) | scale(gl / 2, 0.015, 0.16) | move(gx, sy * (Y0 + 0.015), 0.62) for (gx, sy, gl) in [(-2.0, 1, 1.4), (0.9, 1, 1.0), (2.4, 1, 0.9), (-1.2, -1, 1.6), (1.7, -1, 1.2)]] + [sphere(1, segs=10, rings=6) | scale(0.015, gl / 2, 0.16) | move(X0 + 0.015, gy, 0.62) for (gy, gl) in [(-1.5, 1.4), (1.2, 1.6)]]
+  | mat("grime", color=(0.46, 0.45, 0.38), roughness=1.0) | flat()
+streaks = [sphere(1, segs=8, rings=6) | scale(0.07, 0.015, sl / 2) | move(sx, sy * (Y0 + 0.016), 1.05 - sl / 2) for (sx, sy, sl) in [(-0.3, 1, 0.6), (0.25, 1, 0.45), (-0.2, -1, 0.5), (0.3, -1, 0.7)]] + [sphere(1, segs=8, rings=6) | scale(0.015, 0.08, 0.4) | move(X0 + 0.016, 0.5, 2.1), sphere(1, segs=8, rings=6) | scale(0.015, 0.06, 0.3) | move(X0 + 0.016, -0.9, 2.2)]
+  | mat("rust_streak", color=(0.45, 0.30, 0.18), roughness=1.0) | flat()
+roof_hole = [box(0.9, 0.7, 0.03) | move(1.4, s * (_sl / 2 - 1.1), _rt) | rot(-s * _a, 0, 0) | move(0, s * _hw / 2, H + _rh / 2 + 0.05) for s in [1]] + [box(0.5, 0.45, 0.03) | move(-1.8, s * (_sl / 2 - 0.7), _rt) | rot(-s * _a, 0, 0) | move(0, s * _hw / 2, H + _rh / 2 + 0.05) for s in [-1]]
+  | mat("dark_hole", color=(0.08, 0.07, 0.06), roughness=1.0) | flat()
+weeds = [cone(0.09, 0.0, 0.7 + 0.15 * ((k * 7) % 5), segs=5) | rot(12 * ((k % 3) - 1), 10 * ((k % 2) * 2 - 1), 0) | move(wx + 0.1 * cos(2.3 * k), wy + 0.1 * sin(2.3 * k), 0) for (wx, wy, k) in [(3.45, -2.1, 0), (3.5, 0.5, 0), (3.4, 2.3, 0), (1.3, -2.95, 0), (-0.9, -3.0, 0), (-2.3, -2.95, 0), (2.4, 3.0, 0), (-4.7, -2.6, 0), (-4.8, 2.4, 0), (3.45, -2.1, 1), (3.5, 0.5, 1), (3.4, 2.3, 1), (1.3, -2.95, 1), (-0.9, -3.0, 1), (-2.3, -2.95, 1), (2.4, 3.0, 1), (-4.7, -2.6, 1), (-4.8, 2.4, 1), (3.45, -2.1, 2), (3.5, 0.5, 2), (3.4, 2.3, 2), (1.3, -2.95, 2), (-0.9, -3.0, 2), (-2.3, -2.95, 2), (2.4, 3.0, 2), (-4.7, -2.6, 2), (-4.8, 2.4, 2), (3.45, -2.1, 3), (3.5, 0.5, 3), (3.4, 2.3, 3), (1.3, -2.95, 3), (-0.9, -3.0, 3), (-2.3, -2.95, 3), (2.4, 3.0, 3), (-4.7, -2.6, 3), (-4.8, 2.4, 3), (3.45, -2.1, 4), (3.5, 0.5, 4), (3.4, 2.3, 4), (1.3, -2.95, 4), (-0.9, -3.0, 4), (-2.3, -2.95, 4), (2.4, 3.0, 4), (-4.7, -2.6, 4), (-4.8, 2.4, 4)]]
+  | mat("weed_green", color=(0.32, 0.45, 0.18), roughness=0.9) | flat()
+burdock = [sphere(1, segs=8, rings=5) | scale(0.28, 0.22, 0.07) | rot(0, 0, 40 * k) | move(wx + 0.15 * cos(2.0 * k), wy + 0.15 * sin(2.0 * k), 0.12 + 0.05 * k) for (wx, wy, k) in [(3.45, -2.1, 0), (3.45, -2.1, 1), (-0.9, -3.0, 0), (-0.9, -3.0, 2), (2.4, 3.0, 1), (-4.7, -2.6, 0), (-4.7, -2.6, 1), (3.4, 2.3, 2)]]
+  | mat("burdock", color=(0.20, 0.36, 0.16), roughness=0.9) | flat()
+trash_bag = sphere(0.28, segs=10, rings=7) | scale(1, 0.9, 0.75) | move(-4.55, -3.3, 0.2) | add(sphere(0.2, segs=10, rings=7) | move(-4.2, -3.45, 0.15))
+  | mat("trash_bag", color=(0.08, 0.08, 0.09), roughness=0.4) | flat()
+trash_bits = [cyl(0.035, 0.26, segs=8, axis=x) | rot(0, 0, 30 * k) | move(-4.3 + 0.2 * (k % 3), -3.0 - 0.15 * k, 0.04) for k in range(4)] + [cyl(0.3, 0.2, segs=12) | cut(cyl(0.18, 0.3, segs=12)) | rot(70, 0, 0) | move(-4.9, -3.1, 0.3)]
+  | mat("trash_dark", color=(0.15, 0.15, 0.14), roughness=0.8) | flat()
