@@ -347,7 +347,16 @@ bool FYosypClientDrunkCounterTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Counter found behind"), Client->HasBench() && Client->IsCounterSeat());
 		const FVector Sit = Client->GetBenchSitPoint();
 		TestTrue(TEXT("Sits over the counter edge"), FMath::Abs(Sit.X - (Home.X - 322.f)) <= 15.f);
-		TestTrue(TEXT("Backs up to the counter"), RunUntil(EYosypDrunkPhase::SitDown, 25.f));
+		TestTrue(TEXT("Heads for the counter"), RunUntil(EYosypDrunkPhase::ToBench, 25.f));
+		Client->Tick(0.1f);
+		TestEqual(TEXT("Walks to the counter face first"), Client->GetCurrentAnim(), EYosypClientAnim::Walk);
+		for (int32 Step = 0; Step < 20; ++Step)
+		{
+			Client->Tick(0.1f);
+		}
+		TestTrue(TEXT("Turned towards the counter"), FMath::Abs(FRotator::NormalizeAxis(Client->GetActorRotation().Yaw - 180.f)) < 10.f);
+		TestTrue(TEXT("Reaches the counter"), RunUntil(EYosypDrunkPhase::SitDown, 25.f));
+		TestTrue(TEXT("Turns her back to the counter"), FMath::Abs(FRotator::NormalizeAxis(Client->GetActorRotation().Yaw)) < 1.f);
 		TestEqual(TEXT("Climbs onto the counter"), Client->GetCurrentAnim(), EYosypClientAnim::CounterSitDown);
 		TestTrue(TEXT("Sits on the counter"), RunUntil(EYosypDrunkPhase::Sit, 5.f) && Client->GetCurrentAnim() == EYosypClientAnim::CounterSit);
 		Client->Tick(2.f);
@@ -446,8 +455,9 @@ bool FYosypClientMapSpotsTest::RunTest(const FString& Parameters)
 	}
 	const float SavedHour = Time->GetHour();
 	struct FCase { const TCHAR* Id; float Hour; };
-	// Степан лягає на лавку в зупинці за спиною (~3 м), Ніна вилазить на прилавок ятки за спиною (~4.6 м).
-	for (const FCase& Case : { FCase{ TEXT("Stepan"), 19.f }, FCase{ TEXT("Nina"), 13.f } })
+	// Степан задкує до зупинки й перечіпляється через її підлогу (~1.3 м позаду), Ніна вилазить на прилавок ятки (~4.6 м),
+	// Дімон біля клубу лавки не має — сідає під стіну клубу.
+	for (const FCase& Case : { FCase{ TEXT("Stepan"), 19.f }, FCase{ TEXT("Nina"), 13.f }, FCase{ TEXT("Dimon"), 23.f } })
 	{
 		AYosypClient* Client = nullptr;
 		for (TActorIterator<AYosypClient> It(World); It; ++It)
@@ -470,10 +480,38 @@ bool FYosypClientMapSpotsTest::RunTest(const FString& Parameters)
 			continue;
 		}
 		const bool bNina = FCString::Strcmp(Case.Id, TEXT("Nina")) == 0;
+		const bool bStepan = FCString::Strcmp(Case.Id, TEXT("Stepan")) == 0;
 		const float Distance = FVector::Dist2D(Client->GetBenchSitPoint(), Client->GetActorLocation());
-		TestTrue(FString::Printf(TEXT("%s finds a place to sleep behind"), Case.Id), Client->HasBench() && !Client->IsSittingByWall());
-		TestEqual(FString::Printf(TEXT("%s: bench or counter"), Case.Id), Client->IsCounterSeat(), bNina);
-		TestTrue(FString::Printf(TEXT("%s: the spot is 2.5-5 m behind (%.0f cm)"), Case.Id, Distance), Distance > 250.f && Distance < 500.f);
+		AddInfo(FString::Printf(TEXT("%s: spot %.0f cm away, wall %d, counter %d, trip %d (ledge %.1f cm)"), Case.Id, Distance,
+			Client->IsSittingByWall(), Client->IsCounterSeat(), Client->IsTripSeat(), Client->GetTripLedgeHeight()));
+		if (FCString::Strcmp(Case.Id, TEXT("Dimon")) == 0)
+		{
+			TestTrue(TEXT("Dimon rests by the club wall"), Client->HasBench() && Client->IsSittingByWall() && Distance < 300.f);
+		}
+		else
+		{
+			TestTrue(FString::Printf(TEXT("%s finds a place to sleep behind"), Case.Id), Client->HasBench() && !Client->IsSittingByWall());
+			TestEqual(FString::Printf(TEXT("%s: counter"), Case.Id), Client->IsCounterSeat(), bNina);
+			TestEqual(FString::Printf(TEXT("%s: trips over a ledge"), Case.Id), Client->IsTripSeat(), bStepan);
+			TestTrue(FString::Printf(TEXT("%s: the spot is behind (%.0f cm)"), Case.Id, Distance),
+				bStepan ? Distance > 60.f && Distance < 250.f : Distance > 250.f && Distance < 500.f);
+		}
+		if (bStepan && Client->IsTripSeat())
+		{
+			auto RunUntil = [Client](EYosypDrunkPhase Phase, float MaxSeconds)
+			{
+				for (float Elapsed = 0.f; Elapsed < MaxSeconds && Client->GetDrunkPhase() != Phase; Elapsed += 0.1f)
+				{
+					Client->Tick(0.1f);
+				}
+				return Client->GetDrunkPhase() == Phase;
+			};
+			TestTrue(TEXT("Stepan trips over the stop floor"), RunUntil(EYosypDrunkPhase::SitDown, 20.f)
+				&& Client->GetCurrentAnim() == EYosypClientAnim::TripFall && !Client->GetSpeech().IsEmpty());
+			TestTrue(TEXT("Stepan dozes on the ledge"), RunUntil(EYosypDrunkPhase::Sit, 5.f) && Client->GetCurrentAnim() == EYosypClientAnim::TripSit);
+			TestTrue(TEXT("Stepan sleeps on the stop floor"), RunUntil(EYosypDrunkPhase::Sleep, 15.f)
+				&& Client->GetCurrentAnim() == EYosypClientAnim::TripSleep);
+		}
 		Client->StopDrunkSequence();
 	}
 	for (const FCase& Case : { FCase{ TEXT("Mykhailo"), 8.f }, FCase{ TEXT("Kolyan"), 19.f } })

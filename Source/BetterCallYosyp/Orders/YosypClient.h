@@ -71,6 +71,13 @@ enum class EYosypClientAnim : uint8
 	/** Медова з перцем: «чайник» — червоніє, надуває щоки, затискає вуха, поки з них б'є пара, підстрибує й видихає
 	 *  (EarSmokeAnim, раз на весь ефект). */
 	EarSmoke,
+	/** «Синька» з перечіпуванням (лише з Trip*Anim): задкуючи, чіпляється п'ятою за виступ позаду (TripMinStep…TripMaxStep),
+	 *  махає руками й гепається на нього, сидить і куняє, лягає на спину й спить, підводиться. */
+	TripFall,
+	TripSit,
+	TripLieDown,
+	TripSleep,
+	TripGetUp,
 	Count UMETA(Hidden)
 };
 
@@ -290,6 +297,10 @@ public:
 	/** «Синька»: чи вилазить на високий прилавок (а не на лавку чи під стіну). */
 	bool IsCounterSeat() const { return bCounterSeat; }
 
+	/** «Синька»: чи перечепиться через виступ позаду (Trip*Anim) і яка його висота, см. */
+	bool IsTripSeat() const { return bTripSeat; }
+	float GetTripLedgeHeight() const { return TripLedgeHeight; }
+
 	/** Скільки разів вогонь цього клієнта відкинув Йосипа (для тестів). */
 	int32 GetPlayerKnockbacks() const { return PlayerKnockbacks; }
 
@@ -371,6 +382,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
 	float BenchMaxHeight = 70.f;
 
+	/** Скільки місця на сидінні до стіни над ним, щоб сісти, см (менше — цоколь під стіною, а не лавка). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float BenchMinDepth = 25.f;
+
 	/** Висота верху прилавка, на який вилазить персонаж із Counter*Anim, см. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
 	float CounterMinHeight = 75.f;
@@ -385,6 +400,10 @@ protected:
 	/** Швидкість, з якою задкує до лавки й вертається, см/с. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "1"))
 	float DrunkWalkSpeed = 45.f;
+
+	/** Як швидко розвертається до стіни чи прилавка й спиною до них, градусів за секунду. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "1"))
+	float DrunkTurnSpeed = 200.f;
 
 	/** Скільки секунд сидить і куняє, перш ніж лягти. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk", meta = (ClampMin = "0"))
@@ -418,6 +437,32 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
 	float WallSitGap = 40.f;
+
+	/** Виступ позаду, через який перечіпляється персонаж із Trip*Anim (бордюр, підлога зупинки): висота, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float TripMinStep = 4.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float TripMaxStep = 30.f;
+
+	/** Скільки рівного місця за краєм виступу треба, щоб лягти на спину, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float TripLieRoom = 110.f;
+
+	/** Домовленості з анімаціями Trip* (drunk_sleep_anims.py: LEDGE, TRIP_EDGE): висота виступу й де край відносно
+	 *  точки актора, коли чіпляє його п'ятою, см. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float AnimTripLedgeHeight = 8.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	float TripHeelGap = 10.f;
+
+	/** Що каже, коли перечепився й гепнувся, і коли сидить на виступі. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	FText TripSpeech;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Drunk")
+	FText TripSitSpeech;
 
 	/** Перцівка: що каже, коли закипає; коли голова горить; мокрий. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Yosyp|Client|Fire")
@@ -582,11 +627,14 @@ private:
 	bool FindWall();
 	/** Сісти на землю там, де стоїть (стопи над точкою актора, обличчям за RestYaw). */
 	void SetupGroundRest();
+	/** Знайти виступ за спиною ближче за MaxDistance, з рівним місцем за ним, щоб лягти; заповнює SitPoint, StandPoint,
+	 *  BenchSeatOffset, TripLedgeHeight. */
+	bool FindTripLedge(float MaxDistance);
 	/** Хрінівка: чхнути — бризки з носа, Йосипа в конусі відкидає, а очі йому застилають сльози. */
 	void Sneeze();
 	/** Медова з перцем у клієнта з EarSmokeAnim: HeatLevel, пара з вух, хмарка з рота. */
 	void TickKettle(float DeltaSeconds);
-	/** Анімація етапу на лавці або її варіант біля стіни (bWallSeat) чи на прилавку (bCounterSeat). */
+	/** Анімація етапу на лавці або її варіант біля стіни (bWallSeat), на прилавку (bCounterSeat) чи на виступі (bTripSeat). */
 	EYosypClientAnim SeatAnim(EYosypClientAnim BenchAnim) const;
 	void SetDrunkPhase(EYosypDrunkPhase Phase);
 	void TickDrunk(float DeltaSeconds);
@@ -638,6 +686,10 @@ private:
 	bool bBenchFound = false;
 	bool bWallSeat = false;
 	bool bCounterSeat = false;
+	bool bTripSeat = false;
+	/** До прилавка йде обличчям уперед (WalkAnim), а не задкує. */
+	bool bWalkToSeat = false;
+	float TripLedgeHeight = 0.f;
 	/** Куди дивиться, сидячи біля стіни (спиною до неї). */
 	float SeatYaw = 0.f;
 	FVector HomeLocation = FVector::ZeroVector;

@@ -86,12 +86,12 @@ npx -y sculta-3d eval --strict --scene --out SM_Nina_Avoska.glb < Nina_Avoska.sc
 ## У грі
 - **Імпорт:** `scripts/import_nina_ue5.py`. Редактор має бути закритий: запускай через `UnrealEditor-Cmd -run=pythonscript`, без `-AllowCommandletRendering`. Інший варіант — Tools → Execute Python Script у відкритому редакторі.
 - **Підключення:** рядок `+Characters=(Key="Client.Nina",…)` у `Config/DefaultGame.ini`, з `RedEyesAnim`. На карті вона вже стоїть (`Client_Nina` у `scripts/build_district_map.py`): кожен `YosypClient` з `ClientId = Nina` стає Ніною.
-- **«Синька»:** за спиною Ніни на карті (~4.6 м) — прилавок ятки; вона задкує туди, вилазить і спить на ньому (`Counter*Anim` у рядку `Client.Nina`).
+- **«Синька»:** за спиною Ніни на карті (~4.8 м) — прилавок ятки. Вона каже «Ой, лишенько… голова обертом пішла…», розвертається й іде туди звичайним кроком (`WalkAnim`), приказуючи «Прилягу на прилавку, поки ніхто не бачить…», біля прилавка розвертається спиною, вилазить і спить на ньому (`Counter*Anim` у рядку `Client.Nina`); назад іде так само, обличчям уперед. Репліки — `Data/Clients.csv`.
 - **Хрінівка:** як у Степана.
   - Грає `RedEyes`, `EyeRed` у матеріалі обличчя червонить усе око, течуть сльози, на 4.6 с — «Апчхи!», що може влучити в Йосипа.
   - Червоних куль-заглушок немає.
 - **Автотести:**
   - `BetterCallYosyp.Orders.ClientCharacter` перевіряє, що Ніна підхоплюється.
   - `BetterCallYosyp.Orders.ClientDrinkFx` перевіряє її кістки очей, `RedEyes`, `EyeRed`, сльози й чих.
-  - `BetterCallYosyp.Orders.ClientDrunkCounter` — прилавок 100 см позаду: вилазить, спить, злазить, повертається.
+  - `BetterCallYosyp.Orders.ClientDrunkCounter` — прилавок 100 см позаду: іде до нього обличчям уперед, розвертається спиною, вилазить, спить, злазить, повертається.
   - `BetterCallYosyp.Orders.ClientMapSpots` — на справжній карті вона знаходить прилавок.
