@@ -112,8 +112,8 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> HopakAnim;
 
-	/** «Очі на лоба» — ефект хрінівки у клієнта (цикл, поки триває ефект): вирячує очі (кістки eye_l/eye_r),
-	 *  хапається за лоба. Без неї — червоні кулі-заглушки. */
+	/** «Очі на лоба» — ефект хрінівки у клієнта (раз на весь ефект, DrinkEffectSeconds): вирячує очі (кістки eye_l/eye_r),
+	 *  плаче, набирає повітря й чхає на кадрі AYosypClient::SneezeTime. Без неї — червоні кулі-заглушки. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> RedEyesAnim;
 
@@ -178,6 +178,23 @@ struct FYosypCharacterArtEntry
 
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> WallGetUpAnim;
+
+	/** «Синька» на високому прилавку за спиною (AYosypClient::CounterMinHeight…CounterMaxHeight): вилазить і сідає на край,
+	 *  куняє, лягає вздовж, спить, злазить (drunk_sleep_anims.py: CounterSitDown…CounterGetUp). Без них прилавки не бере. */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> CounterSitDownAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> CounterSitAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> CounterLieDownAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> CounterSleepAnim;
+
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> CounterGetUpAnim;
 
 	/** Швидкість руху (см/с), під яку зроблено цикл ходьби: play rate = швидкість / це значення, щоб ступні не ковзали. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations", meta = (ClampMin = "1"))

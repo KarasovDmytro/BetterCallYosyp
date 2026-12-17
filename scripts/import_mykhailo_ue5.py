@@ -4,7 +4,7 @@ Source files (produced by Art/Characters/Mykhailo/bake_rig_export_fbx.py):
   Art/Characters/Mykhailo/SK_Mykhailo.fbx         mesh + UE5 Mannequin-named skeleton (root + 22 bones + cap), 165 cm
   Art/Characters/Mykhailo/T_Mykhailo_BaseColor.png  1024x1024 baked atlas
   Art/Characters/Mykhailo/SM_Mykhailo_Cane.glb    walking stick, pivot at the grip, Z along the stick (hand prop on hand_r)
-  Art/Characters/Mykhailo/A_Mykhailo_<Name>.fbx   animations (skeleton only, in place): Idle, Talk, Angry, Attack, Hit, Hopak; pertsivka: Boil, FireBreath, PanicRun, Dunk, Walk; by a wall: WallSitDown, WallSit, WallLieDown, WallSleep, WallGetUp
+  Art/Characters/Mykhailo/A_Mykhailo_<Name>.fbx   animations (skeleton only, in place): Idle, Talk, Angry, Attack, Hit, Hopak, RedEyes (khrinivka); pertsivka: Boil, FireBreath, PanicRun, Dunk, Walk; by a wall: WallSitDown, WallSit, WallLieDown, WallSleep, WallGetUp
 
 Creates or refreshes:
   /Game/Characters/Mykhailo/SK_Mykhailo             Skeletal Mesh (+ SK_Mykhailo_Skeleton, SK_Mykhailo_PhysicsAsset)
@@ -43,7 +43,7 @@ content_dir = os.path.join(project_dir, "Content", "Characters", NAME)
 FBX = os.path.join(src_dir, "SK_%s.fbx" % NAME)
 PNG = os.path.join(src_dir, "T_%s_BaseColor.png" % NAME)
 CANE = os.path.join(src_dir, "SM_%s_Cane.glb" % NAME)
-ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak", "Woozy", "SitDown", "Sit", "LieDown", "Sleep", "GetUp", "Shuffle",
+ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak", "RedEyes", "Woozy", "SitDown", "Sit", "LieDown", "Sleep", "GetUp", "Shuffle",
          "Boil", "FireBreath", "PanicRun", "Dunk", "Walk", "WallSitDown", "WallSit", "WallLieDown", "WallSleep", "WallGetUp")
 ANIM_FILES = [os.path.join(src_dir, "A_%s_%s.fbx" % (NAME, a)) for a in ANIMS]
 
@@ -126,6 +126,8 @@ try:
         ui.set_editor_property("skeleton", existing_skel)   # re-import keeps the same skeleton
     sk_data = ui.get_editor_property("skeletal_mesh_import_data")
     sk_data.set_editor_property("import_morph_targets", False)
+    # Маска очей для EyeRed — у кольорі вершин (bake_rig_export_fbx.py, 5d).
+    sk_data.set_editor_property("vertex_color_import_option", unreal.VertexColorImportOption.REPLACE)
     sk_data.set_editor_property("convert_scene", True)
     # FBX from bake_rig_export_fbx.py is already in centimetres (UnitScaleFactor 1); converting units is a no-op
     # for it, but protects against an older metre FBX (UnitScaleFactor 100), which UE otherwise reads 100x too small.
@@ -292,6 +294,39 @@ def make_material(asset_name, face, hair=False):
         _link(heat_target, "", heat_mix, "B")
         _link(heat_mask, "", heat_mix, "Alpha")
         color_out = heat_mix
+        # Хрінівка: «очі на лоба» — усе око (білок, райдужка, зіниця; маска — R кольору вершин з bake_rig_export_fbx.py)
+        # червоніє на EyeRed: світлий білок — яскраво-червоний, райдужка й зіниця — темніше червоні.
+        eye_red = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -600, 1100)
+        eye_red.set_editor_property("parameter_name", "EyeRed")
+        eye_red.set_editor_property("default_value", 0.0)
+        eye_mask = mel.create_material_expression(mat, unreal.MaterialExpressionVertexColor, -450, 1050)
+        tex_min_rg = mel.create_material_expression(mat, unreal.MaterialExpressionMin, -450, 1150)
+        _link(tex_node, "R", tex_min_rg, "A")
+        _link(tex_node, "G", tex_min_rg, "B")
+        tex_min = mel.create_material_expression(mat, unreal.MaterialExpressionMin, -350, 1150)
+        _link(tex_min_rg, "", tex_min, "A")
+        _link(tex_node, "B", tex_min, "B")
+        eye_light = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -250, 1150)
+        eye_light.set_editor_property("const_b", 1.5)
+        _link(tex_min, "", eye_light, "A")
+        eye_light_sat = mel.create_material_expression(mat, unreal.MaterialExpressionSaturate, -170, 1150)
+        _link(eye_light, "", eye_light_sat, "")
+        eye_dark = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -250, 1250)
+        eye_dark.set_editor_property("constant", unreal.LinearColor(0.45, 0.0, 0.0, 1.0))
+        eye_bright = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -250, 1350)
+        eye_bright.set_editor_property("constant", unreal.LinearColor(0.95, 0.06, 0.04, 1.0))
+        eye_color = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -100, 1250)
+        _link(eye_dark, "", eye_color, "A")
+        _link(eye_bright, "", eye_color, "B")
+        _link(eye_light_sat, "", eye_color, "Alpha")
+        eye_alpha = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -30, 1100)
+        _link(eye_mask, "R", eye_alpha, "A")
+        _link(eye_red, "", eye_alpha, "B")
+        eye_mix = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, 40, 800)
+        _link(heat_mix, "", eye_mix, "A")
+        _link(eye_color, "", eye_mix, "B")
+        _link(eye_alpha, "", eye_mix, "Alpha")
+        color_out = eye_mix
         mel.connect_material_property(color_out, "", unreal.MaterialProperty.MP_BASE_COLOR)
     elif hair:
         # Вуса й брови: перцівка обпалює їх до сажі (Soot 0…1).

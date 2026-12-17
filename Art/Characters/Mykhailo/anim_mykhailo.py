@@ -10,6 +10,7 @@ A_Mykhailo_<Name>.fbx поруч із SK_Mykhailo.fbx. Усі на місці, �
   Attack — удар ціпком згори (раз), починається й закінчується позою Angry;
   Hit    — отримав удар від Йосипа (раз): голова назад, похитнувся, знову Angry;
   Hopak  — ефект горілки з салом (цикл, 5 с): присядка з викиданням ніг, тупцювання, стрибок-розніжка (Shared/hopak_anims.py).
+  RedEyes — хрінівка (Shared/khrin_anims.py, 6 с, раз): очі на лоба (кістки eye_l/eye_r), сльози, «Апчхи!» (кепка підлітає).
   Woozy, SitDown, Sit, LieDown, Sleep, GetUp — «синька» від самогону: Shared/drunk_sleep_anims.py.
 
 Руки й ноги ставляться через aim()/leg_ik(): кістка повертається так, щоб її кінець дивився на точку (метри, простір
@@ -26,6 +27,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import drunk_sleep_anims as drunk  # noqa: E402  (Woozy, SitDown, Sit, LieDown, Sleep, GetUp — «синька» від самогону)
 import fire_anims as fire  # noqa: E402  (Boil, FireBreath, PanicRun, Dunk, Walk — перцівка)
 import hopak_anims as hopak  # noqa: E402  (гопак)
+import khrin_anims as khrin  # noqa: E402  (хрінівка: очі на лоба, сльози, «Апчхи!»)
 
 FPS = 30
 
@@ -41,6 +43,9 @@ ANIMS = {
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 CANE_GRIP = 0.10          # хват від зап'ястя вздовж передпліччя (AYosypClient/AYosypPolice: Hand + ArmDirection * 10 см)
 CANE_LEN = 0.73           # від хвату до кінчика (Mykhailo_Cane.sculta: наконечник до z = 0.73)
+
+
+EYE_BONES = ("eye_l", "eye_r")
 
 
 def _world_q(rots):
@@ -136,12 +141,28 @@ class Poser:
         self.aim("hand_r", self.pos("hand_r") + d)
         return E + d * reach                                    # де кінчик ціпка (для перевірки)
 
+    def follow(self, name, rest_point):
+        """Де зараз точка rest_point (метри, поза спокою), що рухається разом із кісткою name."""
+        bpy.context.view_layer.update()
+        pb = self.rig.pose.bones[name]
+        u = self.units_per_metre()
+        m = self.rig.matrix_world @ pb.matrix @ self.rig.data.bones[name].matrix_local.inverted()
+        return (m @ (Vector(rest_point) * u)) / u
+
+    def eyes(self, scale, forward=0.0):
+        """Вирячити очі: масштаб білків і висунути вперед (-Y), метри. Без кісток очей нічого не робить."""
+        for name in EYE_BONES:
+            if name in self.rig.pose.bones:
+                self.rig.pose.bones[name].scale = (scale, scale, scale)
+                self.move(name, (0, -forward, 0))
+
     def key(self, frame):
         for pb in self.rig.pose.bones:
             if pb.name == "root":
                 continue
             pb.keyframe_insert("rotation_quaternion", frame=frame)
             pb.keyframe_insert("location", frame=frame)
+            pb.keyframe_insert("scale", frame=frame)       # очі в RedEyes масштабуються: в інших анімаціях — 1
 
 
 def _lerp(a, b, u):
@@ -301,6 +322,21 @@ def pose_hopak(p, t):
     hopak.pose(p, t, 1.65 / 1.75)
 
 
+def pose_red_eyes(p, t):
+    """Хрінівка вдарила в голову: дід хапається лівою долонею за лоба, голова відкинута, похитується на ціпку."""
+    a = 2 * math.pi * t
+    sway = math.sin(a)
+    legs_stand(p, 0.8 * sway)
+    p.rot("spine_01", [(X, -2.0), (Y, 3.0 * sway)])
+    p.rot("spine_02", [(X, -2.0)])
+    p.rot("spine_03", [(X, -1.0 + 2.0 * math.sin(2 * a))])
+    p.rot("neck_01", [(X, -6.0)])
+    p.rot("head", [(X, -16.0 + 4.0 * math.sin(2 * a)), (Y, 6.0 * sway), (Z, 8.0 * math.sin(a + 0.7))])
+    fore = p.follow("head", (0.0, -0.138, 1.505))
+    p.arm("_l", (0.300, -0.200, 1.250), fore + Vector((0.100, 0.030, 0.020)), fore + Vector((-0.060, 0.000, 0.010)))
+    p.cane_arm(CANE_ELBOW)
+
+
 def _right_stand(p, t, fwd):
     p.cane_arm((CANE_ELBOW[0], CANE_ELBOW[1] - fwd, CANE_ELBOW[2]))
 
@@ -308,6 +344,7 @@ def _right_stand(p, t, fwd):
 DRUNK = drunk.Char(k=1.0, butt=0.09, lie_z=0.57, prop_len=CANE_LEN, right_stand=_right_stand)
 
 POSES = dict(Idle=pose_idle, Talk=pose_talk, Angry=pose_angry, Hopak=pose_hopak)
+KHRIN = khrin.Char(k=1.65 / 1.75, stand=lambda p: pose_idle(p, 0.0), gesture=pose_red_eyes)
 ONCE = dict(Attack=pose_attack, Hit=pose_hit)
 
 
@@ -332,6 +369,7 @@ def build(rig):
         actions[name] = act
     drunk.build_into(p, DRUNK, "A_Mykhailo_", actions, p.key)
     fire.build_into(p, DRUNK, "A_Mykhailo_", actions, p.key)
+    khrin.build_into(p, KHRIN, "A_Mykhailo_", actions, p.key)
     # перевірка: кінчик ціпка на підлозі в Idle
     p.clear()
     legs_stand(p, 0.0)
@@ -355,7 +393,7 @@ def export(rig, actions, out_dir, fbx_kwargs):
     files = []
     for name, act in actions.items():
         rig.animation_data.action = act
-        frames = (ANIMS.get(name) or drunk.ANIMS.get(name) or fire.ANIMS[name])["frames"]
+        frames = (ANIMS.get(name) or drunk.ANIMS.get(name) or khrin.ANIMS.get(name) or fire.ANIMS[name])["frames"]
         sc.frame_start, sc.frame_end = 1, frames + 1
         path = os.path.join(out_dir, "A_Mykhailo_%s.fbx" % name)
         kw = dict(fbx_kwargs)

@@ -70,6 +70,7 @@ print("UV smart_project, islands packed")
 # під кепкою, червоний ніс, щетина, татуювання-якір на лівому передпліччі.
 HEAD_C = 1.685 * K                                # центр голови після збільшення (HEAD_Z у gen_kolyan.py)
 HS = 1.10                                         # HEAD_S у gen_kolyan.py: відступи на голові множимо на нього
+EYE_X, EYE_DZ = 0.040, 0.007                      # центр ока в кресленні відносно HEAD_C (gen_kolyan.py)
 
 def _math(nt, op, a, b=None):
     n = nt.nodes.new("ShaderNodeMath"); n.operation = op
@@ -184,6 +185,17 @@ def add_details(m):
     elif nm == "boots":
         col = _mix(nt, col, (0.04, 0.05, 0.04), _band(nt, z, -1.0, 0.030))
         col = _mix(nt, col, (0.20, 0.23, 0.20), _band(nt, z, 0.318, 0.345))
+    elif nm == "face_eye":
+        # райдужки й зіниці спереду білків (зіниця велика — для хрінівки параметр EyeRed червонить білки в UE)
+        iris = pupil = None
+        for sx in (1, -1):
+            cx, cz = sx * EYE_X * HS, HEAD_C + EYE_DZ * HS
+            ib = _blob(nt, x, y, z, cx, cz, 0.0080 * HS, 0.0080 * HS)
+            pb = _blob(nt, x, y, z, cx, cz, 0.0042 * HS, 0.0042 * HS)
+            iris = ib if iris is None else _math(nt, "MAXIMUM", iris, ib)
+            pupil = pb if pupil is None else _math(nt, "MAXIMUM", pupil, pb)
+        col = _mix(nt, col, (0.22, 0.3, 0.16), iris)
+        col = _mix(nt, col, (0.02, 0.02, 0.02), pupil)
     else:
         return
     nt.links.new(col, bsdf.inputs["Base Color"])
@@ -227,6 +239,8 @@ def mk(name):
     return m
 names = [s.material.name for s in obj.material_slots]
 old_idx = [p.material_index for p in obj.data.polygons]
+# вершини білків очей (окремі шматки меша) — для кісток eye_l/eye_r у кроці 5c (поки ще видно вихідні матеріали)
+_eye_v = sorted({vi for p in obj.data.polygons if names[p.material_index].startswith("face_eye") for vi in p.vertices})
 # вершини лямок і їхніх ґудзиків — для ваг у кроці 5 (поки ще видно вихідні матеріали)
 _strap_mats = {i for i, n in enumerate(names) if n.split(".")[0] in ("strap", "metal")}
 _strap_v = sorted({vi for p in obj.data.polygons if p.material_index in _strap_mats for vi in p.vertices})
@@ -447,6 +461,38 @@ if _cap_v:
 else:
     print("УВАГА: кашкета (матеріали cap*) не знайдено - кістку cap пропущено")
 
+# ------------------------------------------------------------------ 5c. кістки очей (хрінівка: «очі на лоба»)
+# Білки очей — окремі шматки меша, кожен повністю на своїй кістці eye_l / eye_r (дочірні head, голова в центрі ока,
+# хвіст дивиться вперед). Анімація RedEyes (Shared/khrin_anims.py) вирячує їх масштабом і висуває вперед.
+bpy.ops.object.select_all(action="DESELECT")
+rig.select_set(True)
+bpy.context.view_layer.objects.active = rig
+_eye_sides = {"eye_l": [i for i in _eye_v if obj.data.vertices[i].co.x > 0], "eye_r": [i for i in _eye_v if obj.data.vertices[i].co.x <= 0]}
+bpy.ops.object.mode_set(mode="EDIT")
+for _en, _ev in _eye_sides.items():
+    if not _ev:
+        continue
+    _ec = [obj.data.vertices[i].co for i in _ev]
+    _c = Vector((sum(c.x for c in _ec) / len(_ec), max(c.y for c in _ec) - 0.004, sum(c.z for c in _ec) / len(_ec)))
+    _eb = arm_data.edit_bones.new(_en)
+    _eb.head = _c
+    _eb.tail = _c + Vector((0, -0.03, 0))
+    _eb.roll = 0.0
+    _eb.use_deform = True
+    _eb.parent = arm_data.edit_bones["head"]
+    _eb.use_connect = False
+bpy.ops.object.mode_set(mode="OBJECT")
+for _en, _ev in _eye_sides.items():
+    if not _ev:
+        print("УВАГА: немає білків для", _en)
+        continue
+    _g = obj.vertex_groups.new(name=_en)
+    for _o in obj.vertex_groups:
+        if _o.name != _en:
+            _o.remove(_ev)
+    _g.add(_ev, 1.0, "REPLACE")
+    print("EYE bone %s: %d verts" % (_en, len(_ev)))
+
 # ------------------------------------------------------------------ 5b. сантиметри для UE5 (як у Сані)
 U = 100.0
 obj.parent = None
@@ -462,6 +508,17 @@ bpy.context.scene.unit_settings.scale_length = 1.0 / U
 print("CM dims", tuple(round(v, 1) for v in obj.dimensions), "head bone", tuple(round(v, 1) for v in arm_data.bones["head"].head_local))
 assert abs(obj.dimensions.z - HEIGHT * U) < 2.0, "Після переходу на сантиметри висота не %.0f: %.1f" % (HEIGHT * U, obj.dimensions.z)
 
+# ------------------------------------------------------------------ 5d. маска очей у кольорі вершин (хрінівка)
+# R = 1 на всіх вершинах очей (білок, райдужка, зіниця), решта 0: матеріал обличчя в UE червонить за нею все око (EyeRed).
+_eye_mask = set(_eye_v)  # зібрано до злиття слотів матеріалів (розділ 5c бере ті самі індекси)
+for _a in list(obj.data.color_attributes):
+    obj.data.color_attributes.remove(_a)
+_ca = obj.data.color_attributes.new("EyeMask", "BYTE_COLOR", "POINT")
+for _i, _d in enumerate(_ca.data):
+    _d.color = (1.0, 0.0, 0.0, 1.0) if _i in _eye_mask else (0.0, 0.0, 0.0, 1.0)
+obj.data.color_attributes.active_color = _ca
+print("EYEMASK", len(_eye_mask), "vertices")
+
 # ------------------------------------------------------------------ 6. експорт FBX для UE5
 for o in bpy.data.objects:
     o.select_set(o in (obj, rig))
@@ -472,7 +529,7 @@ wanted = dict(
     path_mode="COPY", embed_textures=True, mesh_smooth_type="FACE",
     apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL", global_scale=1.0,
     axis_forward="-Z", axis_up="Y", primary_bone_axis="Y", secondary_bone_axis="X",
-    use_mesh_modifiers=True, use_tspace=True,
+    use_mesh_modifiers=True, use_tspace=True, colors_type="LINEAR",
 )
 props = set(bpy.ops.export_scene.fbx.get_rna_type().properties.keys())
 kwargs = {k: v for k, v in wanted.items() if k in props}

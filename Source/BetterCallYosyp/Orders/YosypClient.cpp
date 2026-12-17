@@ -108,6 +108,8 @@ AYosypClient::AYosypClient()
 	HopakSpeech = {LOCTEXT("HopakSpeech1", "Гоп! Гоп! Гоп!"), LOCTEXT("HopakSpeech2", "Ех, розгуляйся, душа!"),
 		LOCTEXT("HopakSpeech3", "А ну, розступись!"), LOCTEXT("HopakSpeech4", "Іх-ха-а!")};
 	RedEyesSpeech = LOCTEXT("RedEyesSpeech", "Ох… аж очі на лоба полізли!");
+	SneezeWindupSpeech = LOCTEXT("SneezeWindupSpeech", "А… а-а… а-а-а…");
+	SneezeSpeech = LOCTEXT("SneezeSpeech", "А-А-АПЧХИ-И-И!");
 }
 
 bool AYosypClient::ApplyCharacterArt()
@@ -169,7 +171,9 @@ void AYosypClient::LoadCharacterAnimations()
 		&CharacterArt.LieDownAnim, &CharacterArt.SleepAnim, &CharacterArt.GetUpAnim, &CharacterArt.ShuffleAnim,
 		&CharacterArt.BoilAnim, &CharacterArt.FireBreathAnim, &CharacterArt.PanicRunAnim, &CharacterArt.DunkAnim, &CharacterArt.WalkAnim,
 		&CharacterArt.WallSitDownAnim, &CharacterArt.WallSitAnim, &CharacterArt.WallLieDownAnim, &CharacterArt.WallSleepAnim,
-		&CharacterArt.WallGetUpAnim, &CharacterArt.RedEyesAnim };
+		&CharacterArt.WallGetUpAnim, &CharacterArt.RedEyesAnim,
+		&CharacterArt.CounterSitDownAnim, &CharacterArt.CounterSitAnim, &CharacterArt.CounterLieDownAnim, &CharacterArt.CounterSleepAnim,
+		&CharacterArt.CounterGetUpAnim };
 	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypClientAnim::Count), "one entry per EYosypClientAnim");
 
 	const USkeletalMesh* SkeletalMesh = CharacterMesh->GetSkeletalMeshAsset();
@@ -251,7 +255,8 @@ void AYosypClient::UpdateAnimState(float DeltaSeconds)
 	if (Wanted != CurrentAnim)
 	{
 		CurrentAnim = Wanted;
-		PlayClientAnim(Wanted, true);
+		// Хрінівка — одна анімація на весь ефект (чих на SneezeTime), не цикл.
+		PlayClientAnim(Wanted, Wanted != EYosypClientAnim::RedEyes);
 	}
 	OneShotLeft = 0.f;
 }
@@ -764,7 +769,16 @@ FText AYosypClient::GetSpeech() const
 	}
 	if (DrinkEffect && DrinkEffect->GetEffect() == EYosypDrinkEffect::RedEyes)
 	{
-		return RedEyesSpeech;
+		if (!bHasCharacter || !HasAnim(EYosypClientAnim::RedEyes))
+		{
+			return RedEyesSpeech; // заглушка не чхає
+		}
+		const float Elapsed = DrinkEffect->GetElapsed();
+		if (Elapsed >= SneezeTime)
+		{
+			return SneezeSpeech;
+		}
+		return Elapsed >= SneezeTime - SneezeWindupSeconds ? SneezeWindupSpeech : RedEyesSpeech;
 	}
 	switch (FirePhase)
 	{
@@ -810,6 +824,7 @@ bool AYosypClient::StartDrunkSequence()
 	const FYosypClientRow* Row = UYosypDataLibrary::FindClient(ClientId);
 	const bool bGroundOnly = Row && Row->RestSpot == EYosypRestSpot::Ground;
 	bWallSeat = false;
+	bCounterSeat = false;
 	bBenchFound = bCanSit && !bGroundOnly && FindBench();
 	if (!bBenchFound && bCanSitByWall)
 	{
@@ -831,7 +846,9 @@ bool AYosypClient::StartDrunkSequence()
 		}
 	}
 	UE_LOG(LogYosyp, Log, TEXT("%s: samohon, %s"), *ClientId.ToString(),
-		bWallSeat ? TEXT("going to rest on the ground") : (bBenchFound ? TEXT("going to sleep on a bench") : TEXT("nowhere to sit, sways in place")));
+		bWallSeat ? TEXT("going to rest on the ground")
+		: bCounterSeat ? TEXT("climbing onto a counter to sleep")
+		: (bBenchFound ? TEXT("going to sleep on a bench") : TEXT("nowhere to sit, sways in place")));
 	BlueAmount = 0.f;
 	SetDrunkPhase(EYosypDrunkPhase::Woozy);
 	return true;
@@ -854,17 +871,25 @@ bool AYosypClient::FindBench()
 		Params.AddIgnoredActor(Player);
 	}
 	const float FloorZ = HomeLocation.Z;
+	// Прилавок (вищий за лавку) бере лише персонаж з анімаціями Counter*.
+	const bool bCanClimb = HasAnim(EYosypClientAnim::CounterSitDown) && HasAnim(EYosypClientAnim::CounterSit)
+		&& HasAnim(EYosypClientAnim::CounterLieDown) && HasAnim(EYosypClientAnim::CounterSleep) && HasAnim(EYosypClientAnim::CounterGetUp);
+	const float TopLimit = bCanClimb ? CounterMaxHeight : BenchMaxHeight;
+	auto Usable = [&](float Height)
+	{
+		return (Height >= BenchMinHeight && Height <= BenchMaxHeight) || (bCanClimb && Height >= CounterMinHeight && Height <= CounterMaxHeight);
+	};
 	auto SeatAt = [&](const FVector& Point, float& OutHeight)
 	{
 		FHitResult Hit;
-		const FVector Start(Point.X, Point.Y, FloorZ + BenchMaxHeight + 30.f);
+		const FVector Start(Point.X, Point.Y, FloorZ + TopLimit + 30.f);
 		const FVector End(Point.X, Point.Y, FloorZ + 5.f);
 		if (!World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) || Hit.ImpactNormal.Z < 0.7f)
 		{
 			return false;
 		}
 		OutHeight = Hit.ImpactPoint.Z - FloorZ;
-		return OutHeight >= BenchMinHeight && OutHeight <= BenchMaxHeight;
+		return Usable(OutHeight);
 	};
 
 	float Front = -1.f;
@@ -881,6 +906,7 @@ bool AYosypClient::FindBench()
 	{
 		return false;
 	}
+	const bool bCounter = SeatHeight > BenchMaxHeight;
 	float Back = Front;
 	float Unused = 0.f;
 	for (float Distance = Front + 10.f; Distance <= Front + 100.f && SeatAt(HomeLocation - Forward * Distance, Unused); Distance += 10.f)
@@ -906,7 +932,8 @@ bool AYosypClient::FindBench()
 	SitPoint = Seat + Left * Lateral;
 	SitPoint.Z = FloorZ;
 	StandPoint = SitPoint + Forward * SitStepForward;
-	BenchSeatOffset = SeatHeight - AnimSeatHeight;
+	bCounterSeat = bCounter;
+	BenchSeatOffset = SeatHeight - (bCounter ? AnimCounterHeight : AnimSeatHeight);
 	return true;
 }
 
@@ -999,6 +1026,24 @@ void AYosypClient::SetupGroundRest()
 
 EYosypClientAnim AYosypClient::SeatAnim(EYosypClientAnim BenchAnim) const
 {
+	if (bCounterSeat)
+	{
+		switch (BenchAnim)
+		{
+		case EYosypClientAnim::SitDown:
+			return EYosypClientAnim::CounterSitDown;
+		case EYosypClientAnim::Sit:
+			return EYosypClientAnim::CounterSit;
+		case EYosypClientAnim::LieDown:
+			return EYosypClientAnim::CounterLieDown;
+		case EYosypClientAnim::Sleep:
+			return EYosypClientAnim::CounterSleep;
+		case EYosypClientAnim::GetUp:
+			return EYosypClientAnim::CounterGetUp;
+		default:
+			return BenchAnim;
+		}
+	}
 	if (!bWallSeat)
 	{
 		return BenchAnim;
@@ -1154,9 +1199,9 @@ void AYosypClient::TickDrunk(float DeltaSeconds)
 	}
 	else
 	{
-		// трохи — одразу як випив, повністю — як сів на лавку
+		// трохи — одразу як випив, повністю — як сів на лавку; нікуди сісти — синіє повністю, поки хитається
 		const bool bSeated = DrunkPhase == EYosypDrunkPhase::SitDown || DrunkPhase == EYosypDrunkPhase::Sit || DrunkPhase == EYosypDrunkPhase::LieDown;
-		const float Target = bSeated ? 1.f : WoozyBlueAmount;
+		const float Target = !bBenchFound ? (Alpha < 0.8f ? 1.f : 0.f) : (bSeated ? 1.f : WoozyBlueAmount);
 		BlueAmount = FMath::FInterpConstantTo(BlueAmount, Target, DeltaSeconds, 1.f / BlueRampSeconds);
 	}
 
