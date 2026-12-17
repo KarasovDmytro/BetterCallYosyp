@@ -34,6 +34,20 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Yosyp|Effects")
 	void Stop();
 
+	/** Те саме, що Play, але без DrinkEffectSeconds: триває, поки не викличуть Stop (сцена перцівки в AYosypClient). */
+	void PlayUntilStopped(EYosypDrinkEffect InEffect, int32 InQuality);
+
+	/** Помаранчеві кульки з «рота» заглушки під час FireBreath. Анімований клієнт зі сценою перцівки вимикає їх
+	 *  й пускає частинки сам (SpawnPuff). */
+	void SetShowStubFire(bool bShow) { bShowStubFire = bShow; }
+
+	/** Частинка-кулька в просторі актора (летить зі швидкістю, міняє розмір від Start до End за Life с).
+	 *  Рухається, лише поки грає якийсь ефект. */
+	void SpawnPuff(const FVector& LocalPos, const FVector& LocalVelocity, const FLinearColor& Color, float Life, float StartScale, float EndScale)
+	{
+		SpawnParticle(LocalPos, LocalVelocity, Color, Life, StartScale, EndScale);
+	}
+
 	/** Синя куля-«голова» самогону над заглушкою. Анімований клієнт синіє обличчям, тож кулю вимикає. */
 	void SetShowBlueHead(bool bShow) { bShowBlueHead = bShow; }
 
@@ -79,6 +93,9 @@ private:
 
 	EYosypDrinkEffect Effect = EYosypDrinkEffect::None;
 	bool bShowBlueHead = true;
+	bool bShowStubFire = true;
+	/** PlayUntilStopped: не зупинятися через DrinkEffectSeconds. */
+	bool bUntilStopped = false;
 	int32 Quality = 0;
 	float Elapsed = 0.f;
 	float Duration = 0.f;

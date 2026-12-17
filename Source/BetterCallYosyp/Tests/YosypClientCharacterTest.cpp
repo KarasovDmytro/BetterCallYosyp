@@ -18,6 +18,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Orders/YosypClient.h"
 #include "Orders/YosypDrinkEffectComponent.h"
+#include "Police/YosypPolice.h"
 #include "UObject/UnrealType.h"
 #include "World/YosypTimeSubsystem.h"
 
@@ -250,6 +251,123 @@ bool FYosypClientDrunkBenchTest::RunTest(const FString& Parameters)
 	if (Bench)
 	{
 		Bench->Destroy();
+	}
+	Time->SetHour(SavedHour);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FYosypClientPertsivkaTest, "BetterCallYosyp.Orders.ClientPertsivka",
+	EAutomationTestFlags::ClientContext | EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter)
+
+// Перцівка: справжній дід Михайло закипає, видихає вогонь (оглушує поліцейського попереду й відкидає Йосипа, обсмалює
+// вуса), бігає з палаючою головою, бачить діжку з водою (куб з тегом YosypWater), пірнає, стоїть мокрий і йде на місце.
+// Потім без діжки: вогонь гасне сам за PanicMaxSeconds.
+bool FYosypClientPertsivkaTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = YosypClientCharacterTest::GetClientCharacterTestWorld();
+	APawn* Player = World ? UGameplayStatics::GetPlayerPawn(World, 0) : nullptr;
+	UYosypTimeSubsystem* Time = World ? UYosypTimeSubsystem::Get(World) : nullptr;
+	if (!TestNotNull(TEXT("Game world"), World) || !TestNotNull(TEXT("Player pawn"), Player) || !TestNotNull(TEXT("Time"), Time))
+	{
+		return false;
+	}
+	const float SavedHour = Time->GetHour();
+	Time->SetHour(8.f); // ранок — період Михайла
+	const FVector SavedPlayer = Player->GetActorLocation();
+
+	// Далеко внизу, де немає карти: клієнт дивиться по +X; діжка 60×60×80 см — за 5–6 м убік.
+	const FVector Home = SavedPlayer + FVector(0.f, 0.f, -90000.f);
+	AStaticMeshActor* Barrel = World->SpawnActor<AStaticMeshActor>(Home + FVector(500.f, 300.f, 40.f), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("Barrel"), Barrel))
+	{
+		Time->SetHour(SavedHour);
+		return false;
+	}
+	Barrel->SetMobility(EComponentMobility::Movable);
+	Barrel->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Barrel->SetActorScale3D(FVector(0.6f, 0.6f, 0.8f));
+	Barrel->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Barrel->GetStaticMeshComponent()->SetCollisionResponseToAllChannels(ECR_Block);
+	Barrel->Tags.Add(TEXT("YosypWater"));
+
+	FActorSpawnParameters PoliceParams;
+	PoliceParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	AYosypPolice* Police = World->SpawnActor<AYosypPolice>(Home + FVector(200.f, 0.f, 90.f), FRotator(0.f, 180.f, 0.f), PoliceParams);
+
+	AYosypClient* Client = YosypClientCharacterTest::SpawnCharacterClient(World, Home, TEXT("Mykhailo"));
+	const bool bReady = TestNotNull(TEXT("Client"), Client) && Client->HasCharacter() && TestNotNull(TEXT("Police"), Police);
+	if (!bReady)
+	{
+		AddWarning(TEXT("Mykhailo is not imported: pertsivka sequence skipped"));
+	}
+	else if (TestTrue(TEXT("Pertsivka starts the sequence"), Client->StartFireSequence()))
+	{
+		// Йосип стоїть трохи збоку попереду — під вогнем.
+		Player->SetActorLocation(Home + FVector(150.f, 60.f, 100.f), false, nullptr, ETeleportType::TeleportPhysics);
+
+		auto RunUntil = [Client](EYosypFirePhase Phase, float MaxSeconds)
+		{
+			for (float Elapsed = 0.f; Elapsed < MaxSeconds && Client->GetFirePhase() != Phase; Elapsed += 0.1f)
+			{
+				Client->Tick(0.1f);
+			}
+			return Client->GetFirePhase() == Phase;
+		};
+		TestEqual(TEXT("Boils first"), Client->GetFirePhase(), EYosypFirePhase::Boil);
+		TestEqual(TEXT("Boil animation"), Client->GetCurrentAnim(), EYosypClientAnim::Boil);
+		TestFalse(TEXT("Says the line"), Client->GetSpeech().IsEmpty());
+		TestFalse(TEXT("No trading while boiling"), Client->IsInteractingWithPlayer());
+		TestTrue(TEXT("Breathes fire"), RunUntil(EYosypFirePhase::Breath, 5.f));
+		TestTrue(TEXT("Face red to the top of the head"), Client->GetHeatLevel() > 150.f);
+		TestTrue(TEXT("Runs in panic"), RunUntil(EYosypFirePhase::Panic, 5.f));
+		TestEqual(TEXT("Police in front is scorched"), Police->GetState(), EYosypPoliceState::Stunned);
+		TestTrue(TEXT("Yosyp is knocked back"), Client->GetPlayerKnockbacks() >= 1);
+		TestEqual(TEXT("Moustache singed"), Client->GetSootAmount(), 1.f);
+		Player->SetActorLocation(SavedPlayer, false, nullptr, ETeleportType::TeleportPhysics);
+		Client->Tick(0.1f);
+		TestEqual(TEXT("Panic run animation"), Client->GetCurrentAnim(), EYosypClientAnim::PanicRun);
+		TestTrue(TEXT("Sooty face while burning"), Client->GetFaceTint().R < 0.5f);
+		TestTrue(TEXT("Head is on fire"), Client->GetDrinkEffect()->GetVisibleParticles() > 0);
+		Client->ReceivePunch(Player);
+		TestFalse(TEXT("Burning client ignores punches"), Client->IsAggressive());
+		TestTrue(TEXT("Sees the barrel"), RunUntil(EYosypFirePhase::ToWater, 10.f) && Client->GetWaterTarget() == Barrel);
+		TestTrue(TEXT("Dunks the head"), RunUntil(EYosypFirePhase::Dunk, 15.f));
+		const float FromBarrel = FVector::Dist2D(Client->GetActorLocation(), Barrel->GetActorLocation());
+		TestTrue(TEXT("Stands by the barrel"), FMath::Abs(FromBarrel - 60.f) < 5.f);
+		TestEqual(TEXT("Dunk animation"), Client->GetCurrentAnim(), EYosypClientAnim::Dunk);
+		TestTrue(TEXT("Stands wet"), RunUntil(EYosypFirePhase::Wet, 5.f));
+		TestTrue(TEXT("Face washed"), Client->GetFaceTint().Equals(FLinearColor::White));
+		TestTrue(TEXT("Walks back"), RunUntil(EYosypFirePhase::Return, 25.f) && Client->GetCurrentAnim() == EYosypClientAnim::Walk);
+		TestEqual(TEXT("Moustache stays singed"), Client->GetSootAmount(), 1.f);
+		TestTrue(TEXT("Back home"), RunUntil(EYosypFirePhase::None, 40.f));
+		TestTrue(TEXT("On its spot"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
+		Client->Tick(0.1f);
+		TestEqual(TEXT("Idle again"), Client->GetCurrentAnim(), EYosypClientAnim::Idle);
+		TestFalse(TEXT("Effect over"), Client->GetDrinkEffect()->IsPlaying());
+
+		// Без діжки: бігає, поки вогонь не згасне сам, і йде на місце.
+		Barrel->Destroy();
+		Barrel = nullptr;
+		if (TestTrue(TEXT("Sequence again without water"), Client->StartFireSequence()))
+		{
+			TestTrue(TEXT("Panics"), RunUntil(EYosypFirePhase::Panic, 10.f));
+			TestTrue(TEXT("Fire goes out by itself"), RunUntil(EYosypFirePhase::Return, 40.f));
+			TestTrue(TEXT("Comes home"), RunUntil(EYosypFirePhase::None, 40.f));
+			TestTrue(TEXT("On its spot again"), FVector::Dist2D(Client->GetActorLocation(), Home) < 1.f);
+		}
+	}
+	Player->SetActorLocation(SavedPlayer, false, nullptr, ETeleportType::TeleportPhysics);
+	if (Client)
+	{
+		Client->Destroy();
+	}
+	if (Police)
+	{
+		Police->Destroy();
+	}
+	if (Barrel)
+	{
+		Barrel->Destroy();
 	}
 	Time->SetHour(SavedHour);
 	return true;

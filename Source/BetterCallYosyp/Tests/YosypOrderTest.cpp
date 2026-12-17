@@ -139,6 +139,7 @@ bool FYosypOrderTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Wrong drink still sold"), Bargain.Choose(EYosypBargainOption::Fair), EYosypBargainResult::Accepted);
 	Expected += Rep(TEXT("RepWrongDrink"));
 	TestEqual(TEXT("Wrong drink penalty"), Reputation->GetReputation(), Expected);
+	Mykhailo->StopFireSequence(); // анімований Михайло від перцівки тікає палаючи — тут перевіряємо лише замовлення
 
 	// 3. Запізнення: доставлено, але репутація трохи падає.
 	Time->SetHour(6.5f);

@@ -440,6 +440,25 @@ void AYosypPolice::ReceivePunch(APawn* Attacker)
 	}
 }
 
+void AYosypPolice::Scorch(float Seconds)
+{
+	if (Seconds <= 0.f)
+	{
+		return;
+	}
+	if (State != EYosypPoliceState::Stunned)
+	{
+		const bool bWasChasing = State == EYosypPoliceState::Chase;
+		SetState(EYosypPoliceState::Stunned);
+		bChaseAfterStun = bWasChasing || bChaseAfterStun;
+	}
+	StunLeft = FMath::Max(StunLeft, Seconds);
+	PunchesTaken = 0;
+	HitFlashLeft = 0.35f;
+	UpdateColor();
+	UE_LOG(LogYosyp, Log, TEXT("%s scorched by pertsivka fire for %.1f s"), *GetName(), Seconds);
+}
+
 bool AYosypPolice::TryAttack()
 {
 	if (State != EYosypPoliceState::Chase || !ChaseTarget || AttackCooldownLeft > 0.f)

@@ -46,8 +46,8 @@
 ## Анімовані персонажі (Characters)
 
 **Yosyp Art → Characters → «+»**: `Key` (як у таблиці вище; код читає `Police`, `Vendor.<VendorId>` і `Client.<ClientId>`/`Client`), `Mesh` — Skeletal Mesh,
-`HandProp` — предмет у правій руці (кістка `hand_r`, півот у хваті, вісь Z уздовж предмета), `FaceSlot` — слот обличчя
-з векторним параметром `FaceTint` (ним показується стан), анімації `Idle/Walk/Run/Attack/Stunned/Suspicious/Hit` (поліція; `Hit` — удар, що ще не оглушив), `Idle/Talk/Angry` (продавець), `Idle/Talk/Angry/Attack/Hit/Hopak` (клієнт; `Hit` — реакція на удар Йосипа, без нього береться `Stunned`; `Angry` — цикл, поки лізе битися)
+`HandProp` — предмет у правій руці (кістка `hand_r`, півот у хваті, вісь Z уздовж предмета), `FaceSlot` — слот обличчя (`HairSlot` — слот вусів і брів із параметром `Soot`, клієнти)
+з векторним параметром `FaceTint` (ним показується стан), анімації `Idle/Walk/Run/Attack/Stunned/Suspicious/Hit` (поліція; `Hit` — удар, що ще не оглушив), `Idle/Talk/Angry` (продавець), `Idle/Talk/Angry/Attack/Hit/Hopak` + «синька» й перцівка `Boil/FireBreath/PanicRun/Dunk/Walk` (клієнт; `Hit` — реакція на удар Йосипа, без нього береться `Stunned`; `Angry` — цикл, поки лізе битися)
 і `WalkAnimSpeed/RunAnimSpeed` — швидкість (см/с), під яку зроблено цикли (play rate у грі = швидкість / це значення).
 Запис у Characters має пріоритет над Art з тим самим ключем; поки модель не імпортована, діє Art або заглушка.
 

@@ -1,10 +1,10 @@
 """Imports Kolyan the tractor driver (Art/Characters/Kolyan) into /Game/Characters/Kolyan as a Skeletal Mesh.
 
 Source files (produced by Art/Characters/Kolyan/bake_rig_export_fbx.py):
-  Art/Characters/Kolyan/SK_Kolyan.fbx         mesh + UE5 Mannequin-named skeleton (root + 22 bones), 185 cm
+  Art/Characters/Kolyan/SK_Kolyan.fbx         mesh + UE5 Mannequin-named skeleton (root + 22 bones + cap), 185 cm
   Art/Characters/Kolyan/T_Kolyan_BaseColor.png  1024x1024 baked atlas
   Art/Characters/Kolyan/SM_Kolyan_Wrench.glb    pipe wrench, pivot at the grip, Z along the wrench (hand prop on hand_r)
-  Art/Characters/Kolyan/A_Kolyan_<Name>.fbx   animations (skeleton only, in place): Idle, Talk, Angry, Attack, Hit, Hopak
+  Art/Characters/Kolyan/A_Kolyan_<Name>.fbx   animations (skeleton only, in place): Idle, Talk, Angry, Attack, Hit, Hopak; pertsivka: Boil, FireBreath, PanicRun, Dunk, Walk
 
 Creates or refreshes:
   /Game/Characters/Kolyan/SK_Kolyan             Skeletal Mesh (+ SK_Kolyan_Skeleton, SK_Kolyan_PhysicsAsset)
@@ -43,7 +43,8 @@ content_dir = os.path.join(project_dir, "Content", "Characters", NAME)
 FBX = os.path.join(src_dir, "SK_%s.fbx" % NAME)
 PNG = os.path.join(src_dir, "T_%s_BaseColor.png" % NAME)
 WRENCH = os.path.join(src_dir, "SM_%s_Wrench.glb" % NAME)
-ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak", "Woozy", "SitDown", "Sit", "LieDown", "Sleep", "GetUp", "Shuffle")
+ANIMS = ("Idle", "Talk", "Angry", "Attack", "Hit", "Hopak", "Woozy", "SitDown", "Sit", "LieDown", "Sleep", "GetUp", "Shuffle",
+         "Boil", "FireBreath", "PanicRun", "Dunk", "Walk")
 ANIM_FILES = [os.path.join(src_dir, "A_%s_%s.fbx" % (NAME, a)) for a in ANIMS]
 
 
@@ -71,7 +72,7 @@ def run_import(task):
 for f in [FBX, PNG, WRENCH] + ANIM_FILES:
     if not os.path.isfile(f):
         fail("missing " + f)
-for a in ["SK_" + NAME, "T_%s_BaseColor" % NAME, "M_%s_Body" % NAME, "M_%s_Face" % NAME, "SM_%s_Wrench" % NAME] + \
+for a in ["SK_" + NAME, "T_%s_BaseColor" % NAME, "M_%s_Body" % NAME, "M_%s_Face" % NAME, "M_%s_Hair" % NAME, "SM_%s_Wrench" % NAME] + \
         ["A_%s_%s" % (NAME, a) for a in ANIMS]:
     check_writable(a)
 
@@ -81,9 +82,12 @@ old_mesh_path = DEST + "/SK_" + NAME
 if assets.does_asset_exist(old_mesh_path):
     old_mesh = unreal.load_asset(old_mesh_path)
     old_height = old_mesh.get_bounds().box_extent.z * 2.0 if isinstance(old_mesh, unreal.SkeletalMesh) else 0.0
-    if abs(old_height - HEIGHT) > 5.0:
-        unreal.log_warning("import_kolyan: existing SK_%s is %.1f cm tall; deleting %s and importing from scratch"
-                           % (NAME, old_height, DEST))
+    # A_<Name>_Boil appeared together with the cap bone and the M_<Name>_Hair slot: an import without it has the
+    # old skeleton (no "cap" bone), which a re-import would keep.
+    no_cap = not assets.does_asset_exist(DEST + "/A_%s_Boil" % NAME)
+    if abs(old_height - HEIGHT) > 5.0 or no_cap:
+        unreal.log_warning("import_kolyan: existing SK_%s is %.1f cm tall%s; deleting %s and importing from scratch"
+                           % (NAME, old_height, " and has no cap bone" if no_cap else "", DEST))
         old_mesh = None
         if not assets.delete_directory(DEST):
             fail("cannot delete %s; delete the folder in the Content Browser and run the script again" % DEST)
@@ -201,7 +205,7 @@ if abs(height - HEIGHT) > 5.0:
 
 
 # ---------------------------------------------------------------- 3. materials
-def make_material(asset_name, face):
+def make_material(asset_name, face, hair=False):
     path = DEST + "/" + asset_name
     if assets.does_asset_exist(path):
         mat = unreal.load_asset(path)
@@ -250,7 +254,53 @@ def make_material(asset_name, face):
         _link(target, "", mix, "B")
         _link(strength, "", mix, "Alpha")
         color_out = mix
+        # Перцівка: червоніє «термометром» від шиї до маківки. HeatLevel — висота межі (см, поза спокою, від ступнів);
+        # усе нижче неї тягнеться до HeatTint (яскравість текстури лишається). Типово -1000 — нічого не червоне.
+        heat_level = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -600, 600)
+        heat_level.set_editor_property("parameter_name", "HeatLevel")
+        heat_level.set_editor_property("default_value", -1000.0)
+        heat_tint = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -600, 750)
+        heat_tint.set_editor_property("parameter_name", "HeatTint")
+        heat_tint.set_editor_property("default_value", unreal.LinearColor(1.0, 0.32, 0.08, 1.0))
+        if not hasattr(unreal, "MaterialExpressionPreSkinnedPosition"):
+            fail("face material: MaterialExpressionPreSkinnedPosition is not available in this engine")
+        pre_pos = mel.create_material_expression(mat, unreal.MaterialExpressionPreSkinnedPosition, -600, 900)
+        pre_z = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -450, 900)
+        pre_z.set_editor_property("b", True)
+        _link(pre_pos, "", pre_z, "")
+        below = mel.create_material_expression(mat, unreal.MaterialExpressionSubtract, -350, 700)
+        _link(heat_level, "", below, "A")
+        _link(pre_z, "", below, "B")
+        soft = mel.create_material_expression(mat, unreal.MaterialExpressionDivide, -250, 700)
+        soft.set_editor_property("const_b", 4.0)
+        _link(below, "", soft, "A")
+        heat_mask = mel.create_material_expression(mat, unreal.MaterialExpressionSaturate, -150, 700)
+        _link(soft, "", heat_mask, "")
+        heat_rgb = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -450, 750)
+        for ch in ("r", "g", "b"):
+            heat_rgb.set_editor_property(ch, True)
+        _link(heat_tint, "", heat_rgb, "")
+        heat_target = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -250, 800)
+        _link(heat_rgb, "", heat_target, "A")
+        _link(lum_k, "", heat_target, "B")
+        heat_mix = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -60, 500)
+        _link(mix, "", heat_mix, "A")
+        _link(heat_target, "", heat_mix, "B")
+        _link(heat_mask, "", heat_mix, "Alpha")
+        color_out = heat_mix
         mel.connect_material_property(color_out, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    elif hair:
+        # Вуса й брови: перцівка обпалює їх до сажі (Soot 0…1).
+        soot = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -600, 250)
+        soot.set_editor_property("parameter_name", "Soot")
+        soot.set_editor_property("default_value", 0.0)
+        soot_color = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -600, 400)
+        soot_color.set_editor_property("constant", unreal.LinearColor(0.025, 0.02, 0.018, 1.0))
+        soot_mix = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -250, 150)
+        for src, out_pin, pin in ((tex_node, "RGB", "A"), (soot_color, "", "B"), (soot, "", "Alpha")):
+            if not mel.connect_material_expressions(src, out_pin, soot_mix, pin):
+                fail("hair material: cannot connect %s -> Lerp.%s" % (type(src).__name__, pin))
+        mel.connect_material_property(soot_mix, "", unreal.MaterialProperty.MP_BASE_COLOR)
     else:
         mel.connect_material_property(color_out, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
     rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 300)
@@ -263,27 +313,28 @@ def make_material(asset_name, face):
 
 body = make_material("M_%s_Body" % NAME, face=False)
 face = make_material("M_%s_Face" % NAME, face=True)
+hair = make_material("M_%s_Hair" % NAME, face=False, hair=True)
 
 # Elements of an unreal.Array of structs are copies: change each copy, collect them and write the new list back.
 found = set()
 new_slots = []
 for slot in mesh.get_editor_property("materials"):
     slot_name = str(slot.get_editor_property("material_slot_name"))
-    is_face = slot_name.endswith("_Face")
-    slot.set_editor_property("material_interface", face if is_face else body)
-    found.add("Face" if is_face else "Body")
+    kind = "Face" if slot_name.endswith("_Face") else "Hair" if slot_name.endswith("_Hair") else "Body"
+    slot.set_editor_property("material_interface", {"Face": face, "Hair": hair, "Body": body}[kind])
+    found.add(kind)
     new_slots.append(slot)
 mesh.modify()
 mesh.set_editor_property("materials", new_slots)
-if found != {"Body", "Face"}:
-    unreal.log_warning("import_kolyan: expected slots M_%s_Body and M_%s_Face, got %s"
-                       % (NAME, NAME, [str(s.get_editor_property("material_slot_name")) for s in new_slots]))
+if found != {"Body", "Face", "Hair"}:
+    unreal.log_warning("import_kolyan: expected slots M_%s_Body, M_%s_Face and M_%s_Hair, got %s"
+                       % (NAME, NAME, NAME, [str(s.get_editor_property("material_slot_name")) for s in new_slots]))
 # Read back what the mesh really holds now.
 for slot in mesh.get_editor_property("materials"):
     assigned = slot.get_editor_property("material_interface")
     unreal.log("import_kolyan: slot %s -> %s" % (slot.get_editor_property("material_slot_name"),
                                                 assigned.get_path_name() if assigned else None))
-    if not assigned or assigned.get_name() not in ("M_%s_Body" % NAME, "M_%s_Face" % NAME):
+    if not assigned or assigned.get_name() not in ("M_%s_Body" % NAME, "M_%s_Face" % NAME, "M_%s_Hair" % NAME):
         fail("material slot %s of SK_%s was not assigned" % (slot.get_editor_property("material_slot_name"), NAME))
 
 # ---------------------------------------------------------------- 4. wrench (glTF, imported by Interchange)

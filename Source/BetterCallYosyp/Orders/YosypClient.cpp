@@ -33,6 +33,9 @@ namespace
 	const FName ClientHandBone(TEXT("hand_r"));
 	const FName ClientForearmBone(TEXT("lowerarm_r"));
 	const FName ClientFaceTintParam(TEXT("FaceTint"));
+	const FName ClientHeatLevelParam(TEXT("HeatLevel"));
+	const FName ClientHeatTintParam(TEXT("HeatTint"));
+	const FName ClientSootParam(TEXT("Soot"));
 
 	/** Завантажити ассет, лише якщо його пакет існує: поки персонажа не імпортовано, без попереджень у лозі. */
 	template <typename T>
@@ -97,6 +100,9 @@ AYosypClient::AYosypClient()
 	HandProp->SetVisibility(false);
 
 	DrunkSpeech = LOCTEXT("DrunkSpeech", "Фух, щось мені вчунок поганенько стало…");
+	BoilSpeech = LOCTEXT("BoilSpeech", "О-ох… пече… ПЕЧЕ-Е-Е!");
+	PanicSpeech = LOCTEXT("PanicSpeech", "Води! Води-и-и!");
+	WetSpeech = LOCTEXT("WetSpeech", "Фу-ух… Оце пробрало!");
 }
 
 bool AYosypClient::ApplyCharacterArt()
@@ -155,7 +161,8 @@ void AYosypClient::LoadCharacterAnimations()
 		&CharacterArt.IdleAnim, &CharacterArt.TalkAnim, &CharacterArt.AngryAnim,
 		&CharacterArt.AttackAnim, &HitSource, &CharacterArt.HopakAnim,
 		&CharacterArt.WoozyAnim, &CharacterArt.SitDownAnim, &CharacterArt.SitAnim,
-		&CharacterArt.LieDownAnim, &CharacterArt.SleepAnim, &CharacterArt.GetUpAnim, &CharacterArt.ShuffleAnim };
+		&CharacterArt.LieDownAnim, &CharacterArt.SleepAnim, &CharacterArt.GetUpAnim, &CharacterArt.ShuffleAnim,
+		&CharacterArt.BoilAnim, &CharacterArt.FireBreathAnim, &CharacterArt.PanicRunAnim, &CharacterArt.DunkAnim, &CharacterArt.WalkAnim };
 	static_assert(UE_ARRAY_COUNT(Sources) == static_cast<int32>(EYosypClientAnim::Count), "one entry per EYosypClientAnim");
 
 	const USkeletalMesh* SkeletalMesh = CharacterMesh->GetSkeletalMeshAsset();
@@ -204,9 +211,9 @@ void AYosypClient::PlayOneShot(EYosypClientAnim Anim)
 
 void AYosypClient::UpdateAnimState(float DeltaSeconds)
 {
-	if (DrunkPhase != EYosypDrunkPhase::None)
+	if (IsBusyWithDrink())
 	{
-		return; // анімації «синьки» вибирає TickDrunk
+		return; // анімації «синьки» й перцівки вибирають TickDrunk і TickFire
 	}
 	if (OneShotLeft > 0.f)
 	{
@@ -244,6 +251,10 @@ FLinearColor AYosypClient::GetFaceTint() const
 	{
 		return HitFlashTint;
 	}
+	if (FirePhase != EYosypFirePhase::None)
+	{
+		return IsFaceSooty() ? SootFaceTint : FLinearColor::White; // «самовар» показує HeatLevel
+	}
 	if (DrunkPhase != EYosypDrunkPhase::None)
 	{
 		return FMath::Lerp(FLinearColor::White, BlueFaceTint, BlueAmount);
@@ -261,17 +272,23 @@ void AYosypClient::UpdateFaceTint()
 	if (FaceMaterial)
 	{
 		FaceMaterial->SetVectorParameterValue(ClientFaceTintParam, GetFaceTint());
+		FaceMaterial->SetScalarParameterValue(ClientHeatLevelParam, HeatLevel);
+		FaceMaterial->SetVectorParameterValue(ClientHeatTintParam, HeatTint);
+	}
+	if (HairMaterial)
+	{
+		HairMaterial->SetScalarParameterValue(ClientSootParam, SootAmount);
 	}
 }
 
 bool AYosypClient::IsInteractingWithPlayer() const
 {
-	return bPresent && DrunkPhase == EYosypDrunkPhase::None && (bAggressive || OneShotLeft > 0.f || IsTalkingWithPlayer());
+	return bPresent && !IsBusyWithDrink() && (bAggressive || OneShotLeft > 0.f || IsTalkingWithPlayer());
 }
 
 void AYosypClient::UpdateFacing(float DeltaSeconds)
 {
-	if (!bPresent || DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak
+	if (!bPresent || DrinkEffect->GetEffect() == EYosypDrinkEffect::Hopak || FirePhase != EYosypFirePhase::None
 		|| (DrunkPhase != EYosypDrunkPhase::None && DrunkPhase != EYosypDrunkPhase::Woozy))
 	{
 		return; // на лавці й дорогою до неї поворотом керує TickDrunk
@@ -299,6 +316,7 @@ void AYosypClient::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	TickDrunk(DeltaSeconds);
+	TickFire(DeltaSeconds);
 	UpdateAnimState(DeltaSeconds);
 	HitFlashLeft = FMath::Max(0.f, HitFlashLeft - DeltaSeconds);
 	UpdateFaceTint();
@@ -338,6 +356,11 @@ void AYosypClient::BeginPlay()
 		if (FaceSlot != INDEX_NONE && CharacterMesh->GetMaterial(FaceSlot))
 		{
 			FaceMaterial = CharacterMesh->CreateAndSetMaterialInstanceDynamic(FaceSlot);
+		}
+		const int32 HairSlot = CharacterArt.HairSlot.IsNone() ? INDEX_NONE : CharacterMesh->GetMaterialIndex(CharacterArt.HairSlot);
+		if (HairSlot != INDEX_NONE && CharacterMesh->GetMaterial(HairSlot))
+		{
+			HairMaterial = CharacterMesh->CreateAndSetMaterialInstanceDynamic(HairSlot);
 		}
 		UE_CLOG(!FaceMaterial, LogYosyp, Warning, TEXT("%s: face slot '%s' not found on %s, FaceTint disabled"),
 			*GetName(), *CharacterArt.FaceSlot.ToString(), *GetNameSafe(CharacterMesh->GetSkeletalMeshAsset()));
@@ -387,6 +410,8 @@ void AYosypClient::SetPresent(bool bInPresent)
 	{
 		DrinkEffect->Stop();
 		AbortDrunk();
+		AbortFire();
+		SootAmount = 0.f; // за ніч вуса відросли (новий день — чисте обличчя)
 	}
 	// Прихований актор без колізії не потрапляє під приціл, тож взаємодія неможлива.
 	SetActorHiddenInGame(!bPresent);
@@ -464,6 +489,19 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 	{
 		return FText::Format(LOCTEXT("Aggressive", "{0} лізе битися! [ЛКМ] — дати здачі"), Name);
 	}
+	switch (FirePhase)
+	{
+	case EYosypFirePhase::None:
+		break;
+	case EYosypFirePhase::Boil:
+	case EYosypFirePhase::Breath:
+		return FText::Format(LOCTEXT("FireBoil", "{0} закипає — відійди!"), Name);
+	case EYosypFirePhase::Panic:
+	case EYosypFirePhase::ToWater:
+		return FText::Format(LOCTEXT("FirePanic", "{0} палає! Не підходь"), Name);
+	default:
+		return FText::Format(LOCTEXT("FireWet", "{0} відходить після перцівки"), Name);
+	}
 	switch (DrunkPhase)
 	{
 	case EYosypDrunkPhase::None:
@@ -530,7 +568,7 @@ FText AYosypClient::GetInteractionPrompt_Implementation(APawn* Interactor) const
 void AYosypClient::Interact_Implementation(APawn* Interactor)
 {
 	UYosypBargainComponent* Bargain = Interactor ? Interactor->FindComponentByClass<UYosypBargainComponent>() : nullptr;
-	if (!Bargain || !bPresent || bAggressive || DrunkPhase != EYosypDrunkPhase::None)
+	if (!Bargain || !bPresent || bAggressive || IsBusyWithDrink())
 	{
 		return;
 	}
@@ -558,11 +596,20 @@ void AYosypClient::NotifyBought(FName Product, int32 Price, int32 Quality)
 	UE_LOG(LogYosyp, Log, TEXT("%s bought %s (quality %d) for %d"), *ClientId.ToString(), *Product.ToString(), Quality, Price);
 	if (const FYosypRecipeRow* Recipe = UYosypDataLibrary::FindRecipeForProduct(Product))
 	{
+		// Інший напій перебиває «синьку» чи перцівку (у грі зайнятому клієнту нічого не продаси, але Blueprint/тести можуть).
 		if (Recipe->Effect != EYosypDrinkEffect::BlueFace)
 		{
-			AbortDrunk(); // інший напій перебиває «синьку» (у грі сплячому нічого не продаси, але Blueprint/тести можуть)
+			AbortDrunk();
 		}
-		DrinkEffect->Play(Recipe->Effect, Quality);
+		AbortFire();
+		if (Recipe->Effect == EYosypDrinkEffect::FireBreath && StartFireSequence(Quality))
+		{
+			// сцена перцівки сама тримає ефект, поки не скінчиться
+		}
+		else
+		{
+			DrinkEffect->Play(Recipe->Effect, Quality);
+		}
 		if (Recipe->Effect == EYosypDrinkEffect::BlueFace)
 		{
 			StartDrunkSequence();
@@ -581,7 +628,7 @@ void AYosypClient::ResetCooldown()
 bool AYosypClient::TryBecomeAggressive(APawn* Target, float Chance, float Roll)
 {
 	const FYosypClientRow* Row = UYosypDataLibrary::FindClient(ClientId);
-	if (!Target || !bPresent || !Row || Row->Temper != EYosypTemper::HotTempered || DrunkPhase != EYosypDrunkPhase::None)
+	if (!Target || !bPresent || !Row || Row->Temper != EYosypTemper::HotTempered || IsBusyWithDrink())
 	{
 		return false;
 	}
@@ -595,7 +642,7 @@ bool AYosypClient::TryBecomeAggressive(APawn* Target, float Chance, float Roll)
 
 void AYosypClient::BecomeAggressive(APawn* Target)
 {
-	if (!Target || bAggressive || DrunkPhase != EYosypDrunkPhase::None || UYosypPrologueSubsystem::IsRunning(this))
+	if (!Target || bAggressive || IsBusyWithDrink() || UYosypPrologueSubsystem::IsRunning(this))
 	{
 		return;
 	}
@@ -632,9 +679,9 @@ bool AYosypClient::TryAttack()
 
 void AYosypClient::ReceivePunch(APawn* Attacker)
 {
-	if (!bPresent || !Attacker || DrunkPhase != EYosypDrunkPhase::None || UYosypPrologueSubsystem::IsRunning(this))
+	if (!bPresent || !Attacker || IsBusyWithDrink() || UYosypPrologueSubsystem::IsRunning(this))
 	{
-		return; // сплячого на лавці не чіпаємо
+		return; // сплячого на лавці й палаючого не чіпаємо
 	}
 	PlayOneShot(EYosypClientAnim::Hit);
 	HitFlashLeft = HitFlashSeconds;
@@ -687,6 +734,18 @@ float AYosypClient::GetAnimLength(EYosypClientAnim Anim, float Fallback) const
 
 FText AYosypClient::GetSpeech() const
 {
+	switch (FirePhase)
+	{
+	case EYosypFirePhase::Boil:
+		return BoilSpeech;
+	case EYosypFirePhase::Panic:
+	case EYosypFirePhase::ToWater:
+		return PanicSpeech;
+	case EYosypFirePhase::Wet:
+		return WetSpeech;
+	default:
+		break;
+	}
 	switch (DrunkPhase)
 	{
 	case EYosypDrunkPhase::Woozy:
@@ -701,7 +760,7 @@ FText AYosypClient::GetSpeech() const
 
 bool AYosypClient::StartDrunkSequence()
 {
-	if (!bHasCharacter || !bPresent || DrunkPhase != EYosypDrunkPhase::None || !HasAnim(EYosypClientAnim::Woozy))
+	if (!bHasCharacter || !bPresent || IsBusyWithDrink() || !HasAnim(EYosypClientAnim::Woozy))
 	{
 		return false;
 	}

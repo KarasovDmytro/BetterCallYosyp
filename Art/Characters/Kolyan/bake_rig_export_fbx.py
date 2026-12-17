@@ -215,7 +215,7 @@ bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"})
 img.save()
 print("PNG", PNG, os.path.getsize(PNG), "bytes")
 
-# ------------------------------------------------------------------ 3. два слоти: тіло і обличчя (мат. face*)
+# ------------------------------------------------------------------ 3. три слоти: тіло, обличчя (мат. face*), вуса й брови
 def mk(name):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -230,12 +230,16 @@ old_idx = [p.material_index for p in obj.data.polygons]
 # вершини лямок і їхніх ґудзиків — для ваг у кроці 5 (поки ще видно вихідні матеріали)
 _strap_mats = {i for i, n in enumerate(names) if n.split(".")[0] in ("strap", "metal")}
 _strap_v = sorted({vi for p in obj.data.polygons if p.material_index in _strap_mats for vi in p.vertices})
-face_idx = {i for i, n in enumerate(names) if n.startswith("face")}
+# вуса й брови — окремий слот M_<Name>_Hair (параметр Soot: обпалені перцівкою)
+hair_idx = {i for i, n in enumerate(names) if n.startswith("stache") or n.startswith("face_brow")}
+face_idx = {i for i, n in enumerate(names) if n.startswith("face")} - hair_idx
+_cap_v = sorted({vi for p in obj.data.polygons if names[p.material_index].startswith("cap") for vi in p.vertices})
 obj.data.materials.clear()
 obj.data.materials.append(mk("M_%s_Body" % NAME))
 obj.data.materials.append(mk("M_%s_Face" % NAME))
+obj.data.materials.append(mk("M_%s_Hair" % NAME))
 for poly, old in zip(obj.data.polygons, old_idx):
-    poly.material_index = 1 if old in face_idx else 0
+    poly.material_index = 2 if old in hair_idx else 1 if old in face_idx else 0
 
 # ------------------------------------------------------------------ 4. скелет під UE5 Mannequin (Колян: 1.85 м)
 # Числа суглобів — з gen_kolyan.py (HIP, LEG_TILT, SHOULDER, ARM_A, ARM_LEN), у кресленні; K переводить у метри.
@@ -414,6 +418,34 @@ mod.object = rig
 left = [v.index for v in obj.data.vertices if not any(g.weight > 1e-4 for g in v.groups)]
 print("VERTEX_GROUPS", len(obj.vertex_groups), "вершин без ваг:", len(left))
 assert not left, "Є вершини без ваг"
+
+# ------------------------------------------------------------------ 5a. кістка кашкета (кришка самовара, перцівка)
+# Кашкет (матеріали cap*) повністю на окремій кістці cap, дочірній head: анімація Boil (Shared/fire_anims.py) підкидає
+# його, як кришку, решта анімацій лишає в спокої. Додається після ваг, тож Bone Heat її не бачить.
+if _cap_v:
+    _cc = [obj.data.vertices[i].co for i in _cap_v]
+    _cx = sum(c.x for c in _cc) / len(_cc); _cy = sum(c.y for c in _cc) / len(_cc)
+    _z0, _z1 = min(c.z for c in _cc), max(c.z for c in _cc)
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    _cb = arm_data.edit_bones.new("cap")
+    _cb.head = Vector((_cx, _cy, _z0 + 0.01))
+    _cb.tail = Vector((_cx, _cy, max(_z1, _z0 + 0.06)))
+    _cb.roll = 0.0
+    _cb.use_deform = True
+    _cb.parent = arm_data.edit_bones["head"]
+    _cb.use_connect = False
+    bpy.ops.object.mode_set(mode="OBJECT")
+    _cg = obj.vertex_groups.new(name="cap")
+    for _g in obj.vertex_groups:
+        if _g.name != "cap":
+            _g.remove(_cap_v)
+    _cg.add(_cap_v, 1.0, "REPLACE")
+    print("CAP bone: %d verts, z %.3f..%.3f m" % (len(_cap_v), _z0, _z1))
+else:
+    print("УВАГА: кашкета (матеріали cap*) не знайдено - кістку cap пропущено")
 
 # ------------------------------------------------------------------ 5b. сантиметри для UE5 (як у Сані)
 U = 100.0

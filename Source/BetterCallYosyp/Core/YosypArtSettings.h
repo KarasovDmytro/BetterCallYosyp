@@ -69,6 +69,10 @@ struct FYosypCharacterArtEntry
 	UPROPERTY(EditAnywhere, Config, Category = "Art")
 	FName FaceSlot;
 
+	/** Слот вусів і брів зі скалярним параметром Soot (0…1): перцівка обпалює їх до сажі. Порожньо — без нього. */
+	UPROPERTY(EditAnywhere, Config, Category = "Art")
+	FName HairSlot;
+
 	/** Анімації на скелеті цієї моделі (на місці, без root motion). Порожня — без неї. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> IdleAnim;
@@ -136,6 +140,22 @@ struct FYosypCharacterArtEntry
 	 *  Без неї задкує з WoozyAnim. Швидкість циклу — DrunkWalkSpeed у AYosypClient. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations")
 	TSoftObjectPtr<UAnimSequence> ShuffleAnim;
+
+	/** Перцівка (Art/Characters/Shared/fire_anims.py): «самовар» — заціпеніє, пара, кашкет злітає, як кришка (раз). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> BoilAnim;
+
+	/** Перцівка: набирає повітря й видихає вогонь уперед (раз). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> FireBreathAnim;
+
+	/** Перцівка: біжить із палаючою головою, гасить маківку долонею (цикл; швидкість — PanicRunSpeed у AYosypClient). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> PanicRunAnim;
+
+	/** Перцівка: пірнає головою в діжку з водою й виринає (раз; край діжки — DunkStandGap попереду). */
+	UPROPERTY(EditAnywhere, Config, Category = "Animations")
+	TSoftObjectPtr<UAnimSequence> DunkAnim;
 
 	/** Швидкість руху (см/с), під яку зроблено цикл ходьби: play rate = швидкість / це значення, щоб ступні не ковзали. */
 	UPROPERTY(EditAnywhere, Config, Category = "Animations", meta = (ClampMin = "1"))
