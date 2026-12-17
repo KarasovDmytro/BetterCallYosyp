@@ -207,29 +207,38 @@ def slouch(p, breath=0.0, extra=0.0):
     p.rot("neck_01", [(X, 6.0)])
 
 
-# Права рука з банкою: висить уздовж ноги, банка в кулаці
-R_REST = ((-0.300, 0.020, 1.115), (-0.335, -0.030, 0.830), (-0.340, -0.045, 0.715))
+# Права рука з банкою: лікоть зігнутий, передпліччя горизонтально вперед (-Y), банка стоїть вертикально кришкою вгору
+R_REST = ((-0.295, 0.015, 1.120), (-0.255, -0.265, 1.105), (-0.240, -0.375, 1.105))
 # ліва рука в кишені олімпійки; кулак на стегні; кулак уперед
 L_POCKET = ((0.315, 0.030, 1.120), (0.210, -0.110, 0.935), (0.160, -0.135, 0.880))
 L_HIP = ((0.420, 0.050, 1.135), (0.270, -0.050, 0.975), (0.225, -0.060, 0.935))
 L_FIST = ((0.320, -0.110, 1.175), (0.215, -0.390, 1.290), (0.195, -0.465, 1.325))
 MOUTH = (0.0, -0.118, 1.535)      # рот у кресленні Степана (для ковтка з банки)
+CAN_LOCAL_UP = (0.0, 1.0, 0.0)    # вісь кришки в локальних координатах SM_Dimon_Can (після rot(-90, 0, 0))
+
+
+def _can_lid(p):
+    """Світова позиція кришки банки на поточній позі руки (відтворює AttachHandProp)."""
+    d = (p.pos("hand_r") - p.pos("lowerarm_r")).normalized()
+    q = Vector((0.0, 0.0, 1.0)).rotation_difference(d)
+    can_up = q @ Vector(CAN_LOCAL_UP)
+    grip = p.pos("hand_r") + d * ((CAN_GRIP - 0.015) * K)
+    return grip + can_up * (CAN_LEN * K)
 
 
 def r_rest(t, swing=1.0):
-    """Банка в руці погойдується вперед-назад."""
-    s = 0.025 * swing * math.sin(2 * math.pi * t)
+    """Банка в руці злегка погойдується в такт музиці."""
+    s = 0.018 * swing * math.sin(2 * math.pi * t)
     e, w, h = R_REST
-    return e, (w[0], w[1] + s, w[2]), (h[0], h[1] + 1.3 * s, h[2])
+    return e, (w[0], w[1], w[2] + s), (h[0], h[1], h[2] + 1.2 * s)
 
 
 def r_sip(u):
-    """Права рука підносить банку кришкою до рота (u 0…1): передпліччя дивиться вгору-всередину на рот."""
-    d = Vector((0.30, 0.42, 0.86)).normalized()
-    m = Vector(MOUTH)
-    wrist = m - d * (CAN_GRIP + CAN_LEN + 0.015)
+    """Права рука піднімає вертикальну банку кришкою до рота (u 0…1)."""
+    d = Vector((0.55, -0.38, 0.74)).normalized()
+    wrist = Vector((-0.075, -0.220, 1.430))
     hand = wrist + d * 0.10
-    elbow = Vector((-0.300, -0.130, 1.180))
+    elbow = Vector((-0.285, -0.110, 1.190))
     e0, w0, h0 = R_REST
     return _lerp(e0, tuple(elbow), u), _lerp(w0, tuple(wrist), u), _lerp(h0, tuple(hand), u)
 
@@ -252,11 +261,10 @@ def pose_idle(p, t):
         p.rot("head", [(X, -2.0 + 5.0 * beat * (1 - u) - 16.0 * u), (Z, 6.0 * math.sin(a) * (1 - u))])
         e, w, h = (Vector(kv(q)) for q in r_sip(u))
         p.arm("_r", e, w, h)
-        # руки не дотягуються точно до цілі (aim лише повертає кістки): доводимо кришку банки до рота
+        # доводимо кришку вертикальної банки точно до рота
         for _ in range(4):
-            d = (p.pos("hand_r") - p.pos("lowerarm_r")).normalized()
-            lid = p.pos("hand_r") + d * (CAN_GRIP + CAN_LEN)
-            err = (p.follow("head", Vector(kv(MOUTH))) + Vector((0, -0.012, 0)) - lid) * u
+            lid = _can_lid(p)
+            err = (p.follow("head", Vector(kv(MOUTH))) + Vector((0, -0.014, 0.004)) - lid) * u
             e, w, h = e + err * 0.5, w + err, h + err
             p.arm("_r", e, w, h)
     else:
@@ -418,8 +426,7 @@ def build(rig):
     # перевірка: де кришка банки, коли відпиває в Idle (має бути біля рота)
     p.clear()
     pose_idle(p, 70 / 120.0)
-    d = (p.pos("hand_r") - p.pos("lowerarm_r")).normalized()
-    lid = p.pos("hand_r") + d * (CAN_GRIP + CAN_LEN)
+    lid = _can_lid(p)
     mouth = p.follow("head", Vector(kv(MOUTH)))
     print("CAN lid (m): x=%.3f y=%.3f z=%.3f, mouth x=%.3f y=%.3f z=%.3f, gap %.3f" % (lid.x, lid.y, lid.z, mouth.x, mouth.y, mouth.z, (lid - mouth).length))
     rig.animation_data.action = None

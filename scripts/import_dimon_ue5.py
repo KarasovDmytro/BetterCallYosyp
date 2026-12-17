@@ -345,7 +345,7 @@ def make_material(asset_name, face, hair=False):
     else:
         mel.connect_material_property(color_out, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
     rough = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 300)
-    rough.set_editor_property("r", 0.8)
+    rough.set_editor_property("r", 0.62)
     mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     mat.set_editor_property("used_with_skeletal_mesh", True)
     mel.recompile_material(mat)
@@ -402,8 +402,10 @@ if can_path != DEST + "/" + CAN_NAME:
     if not assets.rename_asset(can_path, DEST + "/" + CAN_NAME):
         fail("cannot rename %s to %s" % (can_path, CAN_NAME))
     can = unreal.load_asset(DEST + "/" + CAN_NAME)
-size = can.get_bounds().box_extent * 2.0
-unreal.log("import_dimon: %s %.1f x %.1f x %.1f cm (expected ~7 x 7 x 16)" % (CAN_NAME, size.x, size.y, size.z))
+bounds = can.get_bounds()
+size = bounds.box_extent * 2.0
+origin = bounds.origin
+unreal.log("import_dimon: %s %.1f x %.1f x %.1f cm origin=(%.2f, %.2f, %.2f)" % (CAN_NAME, size.x, size.y, size.z, origin.x, origin.y, origin.z))
 
 # ---------------------------------------------------------------- 5. save assets (never the map)
 saved = 0
