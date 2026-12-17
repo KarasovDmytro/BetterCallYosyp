@@ -566,7 +566,8 @@ void AYosypPolice::TickChase(float DeltaSeconds)
 
 bool AYosypPolice::MoveTowards(const FVector& Destination, float DeltaSeconds)
 {
-	if (bUseNavigation)
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (bUseNavigation && Now >= DirectMoveUntil)
 	{
 		if (AAIController* AI = Cast<AAIController>(GetController()))
 		{
@@ -583,9 +584,11 @@ bool AYosypPolice::MoveTowards(const FVector& Destination, float DeltaSeconds)
 				bMovingWithNav = true;
 				return false;
 			}
-			// Шляху немає (точка поза NavMesh, сітку ще не збудовано) — іти напряму, а не стояти.
-			UE_CLOG(bMovingWithNav, LogYosyp, Verbose, TEXT("%s: no path to %s, moving directly"), *GetName(), *Destination.ToCompactString());
+			// Шляху немає (точка поза NavMesh, сітку ще не добудовано) — якийсь час іти напряму, а не стояти.
+			// Повторний невдалий запит щокадру гасить швидкість, тож NavMesh питаємо знову лише за секунду.
+			UE_LOG(LogYosyp, Verbose, TEXT("%s: no path to %s, moving directly"), *GetName(), *Destination.ToCompactString());
 			bMovingWithNav = false;
+			DirectMoveUntil = Now + 1.f;
 		}
 	}
 	const FVector Direction = (Destination - GetActorLocation()).GetSafeNormal2D();

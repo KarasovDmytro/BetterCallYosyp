@@ -173,6 +173,8 @@ private:
 	bool bChaseAfterStun = false;
 	bool bUseNavigation = false;
 	bool bMovingWithNav = false;
+	/** До цього часу йти напряму: NavMesh не знайшов шляху. */
+	float DirectMoveUntil = 0.f;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> SirenAudio;
